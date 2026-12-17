@@ -19,8 +19,8 @@ tokens (catalogs, branches, CI command) are configuration.
 | destructive_deletions | BLOCKER | files deleted vs merge-base | `merge_base_health.py` flags `D` lines; block until confirmed | ADR-0002 / 031 |
 | dropped_bundle_resource | BLOCKER | DAB resource renamed off `.yml` | `merge_base_health.py` flags `.yml`→`.yml.t` (or any non-`.yml`) | ADR-0003 / 031 |
 | bundle_validate | BLOCKER | `resources/` changed without a passing validate | `bundle_validate.py` must print `Validation OK!` | ADR-0003 |
-| exact_ci_repro | MAJOR | CI not reproduced (approximated) | `run_ci.py` with the repo's exact command | ADR-0001 / 047 |
-| zero_tests_no_data | BLOCKER | `Ran 0 tests` / "No data was collected" | `run_ci.py` parse | ADR-0004 / 047 |
+| exact_ci_repro | MAJOR | CI not reproduced (approximated) | `run_ci.py` with the repo's exact command, run as argv with no shell; a multi-step CI sequence is one `run_ci.py` call per step; a program outside the allowlist needs `--allow-program <name>` | ADR-0001 / 047 |
+| zero_tests_no_data | BLOCKER | `Ran 0 tests` / "no tests ran" / "No data was collected" | `run_ci.py` parse | ADR-0004 / 047 |
 | test_discoverability | MAJOR | `*_test.py` suffix, missing `__init__.py`, or logic only in a notebook | discovery in `run_ci.py` / inspect the diff | ADR-0004 / 047 |
 | unverified_claim | MAJOR | hedging language in the draft ("probably", "I assume", "should be fine", "no access", "must be because") | `lang_scan.py` / self-review; replace with a probe or "unknown" | ADR-0001 |
 | unverifiable_no_access | MAJOR | "no access" claimed without the preflight | `preflight.py` 8/8 before any such claim | ADR-0005 / 052 |

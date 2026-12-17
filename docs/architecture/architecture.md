@@ -30,8 +30,9 @@ This folder is the deep architecture wiki. Read it in order, or jump to the page
 ![ADRA adversarial loop](../images/loop.svg)
 
 The critic is **mandatory and blocking**: an artifact is `accepted` only when the critic is
-clean; otherwise it revises up to `max_rounds` and then **escalates to a human**; it never
-silently approves.
+clean; otherwise it revises up to `max_rounds` and then **escalates to a human**, or escalates
+at once when every blocker comes from deterministic grounding (no revision of the draft can clear
+it); it never silently approves.
 
 ## The module map
 

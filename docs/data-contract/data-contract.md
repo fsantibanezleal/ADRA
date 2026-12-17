@@ -1,8 +1,9 @@
 # Data contract
 
 The exact shapes that cross ADRA's boundaries: the **intake** a caller supplies per skill, the
-**connector** shapes (`PullRequest` / `Issue` / `DataProvider`), the immutable **`RunRecord`**
-(provenance), and, critically, **how missing / outlier data is handled** (degrade lanes, gating).
+**connector** shapes (`PullRequest` / `Issue` / `DataProvider`), the **run record** (provenance:
+the sealed `<run_id>.jsonl` event record and the `RunRecord` summary), and, critically, **how
+missing / outlier data is handled** (degrade lanes, gating).
 
 ## Read in order
 
@@ -10,8 +11,9 @@ The exact shapes that cross ADRA's boundaries: the **intake** a caller supplies 
    experiment / improve / document / decide), required vs optional fields, units.
 2. [02_connector-shapes.md](./02_connector-shapes.md): the `RepoProvider` / `DataProvider`
    Protocols and the `PullRequest` / `Issue` dataclasses; the intake builders.
-3. [03_run-record.md](./03_run-record.md): the immutable `RunRecord` schema (the deep
-   change-history / evidence layer) and the typed domain model it serializes.
+3. [03_run-record.md](./03_run-record.md): the run store layout, the record written event by
+   event (`adra-run` contract) and sealed with a SHA-256, how each event type maps to the
+   record and the `RunRecord` summary, and the typed domain model behind the events.
 4. [04_missing-and-outlier-data.md](./04_missing-and-outlier-data.md): degrade lanes
    (`ran=False`), NaN-safe predicates, the access preflight, fixtures, and the gating that turns a
    data gap into an honest "unknown" instead of a fabricated answer.
@@ -19,7 +21,9 @@ The exact shapes that cross ADRA's boundaries: the **intake** a caller supplies 
 ## The one contract
 
 Everything internal is a dataclass from `adra/state.py` (`Severity`, `Finding`, `ToolResult`,
-`CriticVerdict`, `RunState`), and all of them are JSON-serializable. The **intake** is the only
+`CriticVerdict`, `RunState`), and all of them are JSON-serializable. What leaves a run is typed:
+the run events and record lines are frozen pydantic models of the `adra-run` contract
+(`adra/events.py`, `docs/contracts/adra-run.schema.json`). The **intake** is the only
 loosely-typed boundary (a `dict` the caller supplies); each skill documents exactly which keys it
 reads. Output **artifacts** are markdown strings keyed by filename in `state.artifacts`.
 
@@ -28,7 +32,7 @@ reads. Output **artifacts** are markdown strings keyed by filename in `state.art
 | caller → engine | `intake: dict` (per skill) | [01](./01_intake-contracts.md) |
 | platform → engine | `PullRequest` / `Issue` / `{"columns","rows"}` | [02](./02_connector-shapes.md) |
 | tool → critic / record | `ToolResult` (+ `Finding`) | [03](./03_run-record.md) · [../architecture/03_data-flow.md](../architecture/03_data-flow.md) |
-| engine → disk | `RunRecord` → `runs/<id>.json` | [03](./03_run-record.md) |
+| engine → disk | run events → `<runs_dir>/<id>.jsonl` (as they happen, then sealed); `RunRecord` summary → `<runs_dir>/<id>.json` (at the end) | [03](./03_run-record.md) · [../run-api.md](../run-api.md) |
 
 ## What this section IS and is NOT
 

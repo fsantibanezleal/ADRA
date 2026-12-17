@@ -60,6 +60,24 @@ Stays `0.x` while connectors are partly untested-live.
   from the run's settings, so concurrent runs cannot share keys.
 - Tool commands ran through a shell (`ci_tools`) or without a timeout policy; every command
   is now an argv list under the allowlist, and a cancelled run kills its child processes.
+- The CI skill script (`skills/adra-applied/scripts/run_ci.py`) ran its `--command` string
+  through a shell. It now splits the string into argv the way the engine's command helper
+  does (vendored `split_argv`, `program_name`, `resolve_program` and `ALLOWED_PROGRAMS` in `_common.py`,
+  checked against the engine by `tests/test_skill_run_ci.py`), refuses a program outside
+  the allowlist unless named with the repeatable `--allow-program`, resolves a bare program
+  name on `PATH` only (never in the working directory, `PATHEXT` on Windows, as the
+  engine's `resolve_program`), refuses a `.bat`/`.cmd` program with cmd.exe metacharacters
+  on Windows, and reports a refused, unsplittable or not-found command as `ran: false`
+  with the reason. `&&`, `|`, `;` and `>` are plain arguments; a
+  multi-step CI sequence is one `run_ci.py` call per step. The test count also reads the
+  pytest summary line.
+- `docs/data-contract/03_run-record.md` described the old end-of-run record; it is rewritten
+  from the code: the run store layout, the record written event by event and sealed, how each
+  event type maps to the record and the summary, with file and line references.
+- Docs that still said the core has no third-party dependency (docs index, frameworks, the
+  standard library page, install guide, ADR-0003), that `.env` is loaded with
+  `os.environ.setdefault`, or that the loop always spends `max_rounds` before escalating
+  (architecture, methodologies, `pr_eval` use case, ADR-0002, ADR-0005) now match the run API.
 
 ## [0.06.000] · 2026-09-12
 

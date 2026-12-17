@@ -16,7 +16,7 @@ default, and escalates unresolved blockers to a human.
 
 - [`adra-applied/SKILL.md`](adra-applied/SKILL.md): the skill (frontmatter + lean body).
 - [`adra-applied/reference/`](adra-applied/reference/): phase playbooks (workflow, connections, rubric, experiments, documentation, pr-authoring), loaded on demand.
-- [`adra-applied/scripts/`](adra-applied/scripts/): deterministic tools (stdlib Python, dry-run by default, `--fixture` for offline replay): `resolve_target`, `merge_base_health`, `run_ci`, `bundle_validate`, `sql_probe`, `preflight`, `lang_scan`, `provenance`.
+- [`adra-applied/scripts/`](adra-applied/scripts/): deterministic tools (stdlib Python, dry-run by default, `--fixture` for offline replay): `resolve_target`, `merge_base_health`, `run_ci`, `bundle_validate`, `sql_probe`, `preflight`, `lang_scan`, `provenance`. `run_ci` runs the CI command as an argv list, never through a shell (one call per step of a multi-step CI sequence), under the engine's program allowlist; `--allow-program <name>` adds a program. A bare program name resolves on `PATH` only, never in the working directory.
 - [`adra-applied/assets/`](adra-applied/assets/): `env.example` + PR/experiment templates.
 - [`adra-applied/docs/diagrams/`](adra-applied/docs/diagrams/): architecture, control loop, entry/router, components, connections, experiment lifecycle, and safety diagrams (SVG).
 

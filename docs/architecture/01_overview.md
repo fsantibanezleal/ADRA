@@ -22,25 +22,29 @@ plan ─▶ ground ─▶ generate ─▶ CRITIC ─▶ (revise ─▶ CRITIC)* 
 | `ground` | **no** | Run the deterministic tools; each returns a typed `ToolResult` (findings + raw evidence). | `Skill.ground`, `adra/tools/` |
 | `generate` | yes | Produce the draft artifact (structured dict or markdown), grounded on the tool output. | `Skill.generate` |
 | `CRITIC` | yes + deterministic | Two passes over the **same rubric**: a deterministic red-team (the hard floor) then an LLM semantic attack. Returns a `CriticVerdict`. | `adra/critic.py` |
-| `revise` | yes | Address the critic's blocking findings and re-enter the critic. Bounded by `max_rounds`. | `Skill.revise` |
-| `decide` | no | `accepted` when the critic is clean; `escalate` when blockers survive `max_rounds`. Render artifacts; write the `RunRecord`. | `Orchestrator.run`, `Skill.finalize` |
+| `revise` | yes | Address the critic's semantic blocking findings and re-enter the critic. Bounded by `max_rounds`; skipped when every blocker comes from grounding. | `Skill.revise_draft` |
+| `decide` | no | `accepted` when the critic is clean; `escalate` at once when every blocker comes from deterministic grounding, else when blockers survive `max_rounds`. Render artifacts; close and seal the record, write the `RunRecord` summary. | `RunHandle._loop` (`adra/run.py`), `Skill.finalize` |
 
-The loop is implemented in `Orchestrator.run` (`adra/orchestrator.py`), a single readable
-method. Its core is literally:
+The loop is implemented in `RunHandle._loop` (`adra/run.py`), a single readable method that
+`Orchestrator.run` (`adra/orchestrator.py`) and the run API both drive. Its core, with each node
+wrapped in `ctx.node(...)` (which records `node.started` and `node.finished`), is:
 
 ```python
-state.plan = impl.plan(self._model("plan"), self.settings, state)
-state.grounding = impl.ground(self.settings, state)        # LLM-free
-state.draft = impl.generate(self._model("generate"), self.settings, state)
+state.plan = impl.plan(ctx.model("plan"), settings, state)
+for name, call in impl.ground_steps(settings, state):      # LLM-free, one tool.result each
+    state.grounding[name] = self._tool_step(ctx, name, call)
+state.draft = impl.generate(ctx.model("generate"), settings, state)
 while True:
-    verdict = critic_mod.criticize(self._model("critic"), state)
+    verdict = critic_mod.criticize(ctx.model("critic"), state, settings, refuter=ctx.model("refute"))
     if verdict.clean:
         state.decision = "accepted"; break
-    if state.rounds >= self.settings.max_rounds:
+    if verdict.grounding_only:          # no revision of the draft can clear a tool finding
+        state.decision = "escalate"; break
+    if state.rounds >= settings.max_rounds:
         state.decision = "escalate"; break
     state.rounds += 1
-    state.draft = impl.revise(self._model("generate"), self.settings, state, verdict)
-state.artifacts = impl.finalize(self.settings, state)
+    state.draft, mode = impl.revise_draft(ctx.model("generate"), settings, state, verdict)
+state.artifacts = impl.finalize(settings, state)
 ```
 
 ## Why a hand-rolled state machine (not an agent framework)
@@ -50,8 +54,9 @@ for a planner that invents arbitrary tool call sequences, and a heavy runtime wo
 property that matters most: **the critic is mandatory, blocking, and the last gate.** A
 framework-free loop is:
 
-- **Readable and auditable**: you can see in ~45 lines that nothing bypasses the critic and
-  that every node writes a provenance event (`record.event(...)`).
+- **Readable and auditable**: you can see in ~60 lines (`RunHandle._loop`, `adra/run.py`) that
+  nothing bypasses the critic and that every node emits typed events into the run record
+  (`ctx.node(...)` writes `node.started` and `node.finished`, `adra/runtime.py`).
 - **Deterministic offline**: every LLM call is tagged with its `Node` (`adra/nodes.py`), so the
   offline `mock` provider answers per node and the loop runs identically with no key.
 - **Stable under wrapping**: if a richer runtime is ever desired, the node contracts

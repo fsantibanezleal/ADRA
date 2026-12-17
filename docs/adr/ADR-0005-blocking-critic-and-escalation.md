@@ -10,7 +10,9 @@ The value of adversarial review is lost if the critic is advisory. High-conseque
 The critic is **mandatory and blocking**, run in two passes (deterministic hard-floor + LLM
 semantic attacks) over the same rubric. An artifact is `accepted` only when no blocking
 finding survives; otherwise the loop revises up to `max_rounds` and then `escalate`s to a
-human with the evidence and a recommendation. The judge uses a separate model with
+human with the evidence and a recommendation (amended 2026-12-17, issue 36: when every blocker
+comes from deterministic grounding, the run escalates after one critic pass, since no revision
+of the draft can clear it). The judge uses a separate model with
 swap-and-average + reference anchoring; disagreement under position swap routes to escalation.
 
 ## Consequences

@@ -30,5 +30,8 @@ seam later but is never load-bearing.
 - Anyone can use ADRA with their own provider, paid or **local/free**, or with no LLM at
   all (offline). It is never tied to one vendor.
 - The flow can mix providers per role; the run record shows which model did what.
-- The engine core keeps **zero required third-party dependencies** (a provider is an extra).
+- No provider SDK is a required dependency of the engine core (a provider is an extra).
+  Amended 2026-12-17 (issue 36, run API): the core's one required package is pydantic, for the
+  typed `adra-run` run events and the per-run settings; the offline `mock` path needs nothing
+  else.
 - The `ChatModel` seam is the factory's interface, not a reduction of capability.

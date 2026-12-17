@@ -29,12 +29,15 @@ and (b) the evidence persisted in layer 3 (ADR-0001).
 | `adra/critic.py` | The blocking adversarial critic: deterministic red-team pass + LLM semantic pass, both rubric-driven. Produces a `CriticVerdict`. |
 | `adra/judge.py` | Rubric-weighted scoring with **swap-and-average** + reference anchoring (its own module so it is reusable outside the loop). |
 | `adra/llm.py` | The tiny `ChatModel` seam: `mock` (offline, node-keyed canned answers) or a real provider via pydantic-ai. A `ModelRouter` resolves a model per role. |
-| `adra/orchestrator.py` | The framework-free state machine; threads `RunState`, writes the `RunRecord`. |
-| `adra/provenance.py` | The immutable `RunRecord` (append-only event log) written to `runs/<id>.json`. |
+| `adra/run.py` | The run API and the framework-free state machine (`RunHandle._loop`): threads `RunState` on the run's own worker thread, emits each event to the record and the sinks, writes the `RunRecord` summary; `RunStore` lists and re-opens runs. |
+| `adra/events.py` | The `adra-run` contract: typed, frozen run events, record lines and the run summary (JSON Schema in `docs/contracts/`). |
+| `adra/orchestrator.py` | The earlier entry point, `Orchestrator.run` returning `(RunState, RunRecord)`, built on the run handle. |
+| `adra/provenance.py` | The record writer (`runs/<id>.jsonl`: each event appended and synced as it happens, then sealed with a SHA-256), `read_record`, and the `RunRecord` summary written to `runs/<id>.json`. |
+| `adra/tools/commands.py` | The one command helper: argv lists only (no shell), a program allowlist, a timeout, process-tree kill on timeout or cancel. |
 | `adra/connectors/*` | The connector `Protocol` family + adapters (GitHub, Azure DevOps, Databricks, Azure) + the offline emulator. |
 | `adra/clients/*` | Client governance suites (the bundled fictional Northwind Data Platform); selected by `ADRA_CLIENT_DIR`. |
 | `adra/nodes.py` | The fixed `Node` enum; every LLM call is tagged with the node it serves. |
-| `adra/config.py` | Env-driven `Settings` (provider, model, per-role routing, `max_rounds`, `allow_external_calls`, `client_dir`). |
+| `adra/config.py` | Per-run `Settings` (provider, model, per-role routing, `max_rounds`, `allow_external_calls`, `client_dir`, secret keys, credential sources, command policy, limits), built once from an environment snapshot by `load_settings`; a run never reads `os.environ`. |
 | `cli/__main__.py` | The `adra` command (`review` / `pr-eval` / `experiment` / `improve` / `document` / `decide` / `github-review` / `emu`). |
 
 ## How the pieces interrelate

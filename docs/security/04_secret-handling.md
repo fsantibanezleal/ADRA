@@ -14,9 +14,13 @@ Landing: [security.md](./security.md).
 - They are **never persisted** by ADRA: nothing writes a key to disk, the run record
   (`provenance.py`) logs `provider` + `model` but no credential, and the connectors set the auth
   header without logging the token.
-- The `.env` loader (`config._load_dotenv`) uses `os.environ.setdefault`, so explicit env vars
-  always win and a committed `.env` is never relied upon (and never committed; only `.env.example`
+- The `.env` loader (`config.read_dotenv`) reads the file into a snapshot without touching the
+  process environment; `load_settings` lays the environment over it, so explicit env vars always
+  win, and a committed `.env` is never relied upon (and never committed; only `.env.example`
   ships).
+- Keys are `SecretStr` values in the per-run `Settings`: a run takes a snapshot when it is created
+  and never reads `os.environ`, so two concurrent runs never see each other's keys, and keys
+  never appear in a `repr`, an event or the record (`run.started` records `public_dict()` only).
 
 ## English-only + AI-authorship-leak scan
 
