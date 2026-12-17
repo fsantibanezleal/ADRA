@@ -17,7 +17,7 @@ class ScriptedModel(ChatModel):
         self._responses = list(responses)
         self.calls = 0
 
-    def generate(self, system: str, user: str) -> str:  # noqa: D401
+    def generate(self, system: str, user: str) -> str:
         self.calls += 1
         return self._responses.pop(0) if self._responses else '{"clean": true, "blocking": []}'
 

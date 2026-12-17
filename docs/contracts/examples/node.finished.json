@@ -1,0 +1,16 @@
+{
+  "run_id": "20261217-120000-0123456789",
+  "seq": 3,
+  "ts": "2026-12-17T12:00:00.750000Z",
+  "type": "node.finished",
+  "payload": {
+    "node": "plan",
+    "round": 0,
+    "outcome": "ok",
+    "duration_ms": 0.4,
+    "detail": {
+      "skill": "code_review",
+      "model": "mock:claude-haiku-4-5"
+    }
+  }
+}

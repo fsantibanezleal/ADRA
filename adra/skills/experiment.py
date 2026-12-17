@@ -8,12 +8,13 @@ nothing is concluded that the probe data does not support.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from adra.config import Settings
 from adra.llm import invoke_text
 from adra.nodes import Node
-from adra.skills.base import Skill, load_prompt
+from adra.skills.base import GroundStep, Skill, load_prompt
 from adra.state import RunState, ToolResult
 from adra.tools import sql_tools
 from adra.utils import parse_json
@@ -25,14 +26,17 @@ class ExperimentSkill(Skill):
     def plan(self, model, settings, state):
         return {"skill": self.name, "tools": ["sql_probe"]}
 
-    def ground(self, settings: Settings, state: RunState) -> dict[str, ToolResult]:
-        results: dict[str, ToolResult] = {}
-        for i, probe in enumerate(state.intake.get("probes", []), 1):
-            results[f"probe_{i:02d}"] = sql_tools.sql_probe(
-                probe.get("sql", ""), warehouse_id=state.intake.get("warehouse_id", ""),
+    def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
+        warehouse = state.intake.get("warehouse_id", "")
+
+        def probe_step(probe: dict[str, Any]) -> Callable[[], ToolResult]:
+            return lambda: sql_tools.sql_probe(
+                probe.get("sql", ""), warehouse_id=warehouse,
                 profile=probe.get("profile", "prod"),
                 allow_external=settings.allow_external_calls, fixture=probe.get("fixture"))
-        return results
+
+        return [(f"probe_{i:02d}", probe_step(probe))
+                for i, probe in enumerate(state.intake.get("probes", []), 1)]
 
     def generate(self, model, settings, state) -> dict[str, Any]:
         system = load_prompt("experiment") or "You design validation experiments."

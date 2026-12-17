@@ -13,9 +13,9 @@ from typing import Any
 from adra.config import Settings
 from adra.llm import invoke_text
 from adra.nodes import Node
-from adra.skills.base import Skill, load_prompt
-from adra.state import RunState, ToolResult
-from adra.tools import bundle_tools, git_tools, lang_tools
+from adra.skills.base import GroundStep, Skill, load_prompt
+from adra.state import RunState
+from adra.tools import bundle_tools, ci_tools, git_tools, lang_tools
 from adra.utils import parse_json
 
 PR_BODY_TEMPLATE = """## Objective
@@ -45,19 +45,28 @@ class PrEvalSkill(Skill):
     name = "pr_eval"
 
     def plan(self, model, settings, state):
-        return {"skill": self.name, "tools": ["merge_base_health", "bundle_validate", "lang_scan"]}
+        tools = ["merge_base_health", "bundle_validate", "lang_scan"]
+        if state.intake.get("ci_command"):
+            tools.append("ci_command")
+        return {"skill": self.name, "tools": tools}
 
-    def ground(self, settings: Settings, state: RunState) -> dict[str, ToolResult]:
+    def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
         i = state.intake
-        return {
-            "merge_base_health": git_tools.merge_base_health(
+        steps: list[GroundStep] = [
+            ("merge_base_health", lambda: git_tools.merge_base_health(
                 settings.repo_path, source=i.get("source_branch", "HEAD"),
-                target=i.get("target_branch", "develop"), fixture=i.get("git_fixture")),
-            "bundle_validate": bundle_tools.bundle_validate(
+                target=i.get("target_branch", "develop"), fixture=i.get("git_fixture"))),
+            ("bundle_validate", lambda: bundle_tools.bundle_validate(
                 settings.repo_path, target=i.get("bundle_target", "dev"),
-                allow_external=settings.allow_external_calls, fixture=i.get("bundle_fixture")),
-            "lang_scan": lang_tools.scan_language(i.get("pr_body_draft", "")),
-        }
+                allow_external=settings.allow_external_calls, fixture=i.get("bundle_fixture"))),
+            ("lang_scan", lambda: lang_tools.scan_language(i.get("pr_body_draft", ""))),
+        ]
+        # A declared CI command is reproduced too (the exact CI rule then applies).
+        if (ci_cmd := i.get("ci_command")):
+            steps.append(("ci_command", lambda: ci_tools.run_ci_command(
+                ci_cmd, repo=settings.repo_path, allow_external=settings.allow_external_calls,
+                fixture=i.get("ci_fixture"), policy=settings.command_policy)))
+        return steps
 
     def generate(self, model, settings, state) -> dict[str, Any]:
         system = load_prompt("pr_eval") or "You are a PR reviewer for a data platform."
@@ -66,11 +75,16 @@ class PrEvalSkill(Skill):
             "'approve'|'changes-requested', summary, objective, changes, not_touched, "
             "validation, risks, test_plan, work_item}.\n\n"
             f"GROUNDING: {state.to_dict()['grounding']}\nINTAKE: {state.intake}")
-        data = parse_json(invoke_text(model, system, user, node=Node.PR_EVAL))
+        return self.enforce(settings, state, parse_json(
+            invoke_text(model, system, user, node=Node.PR_EVAL)))
+
+    def enforce(self, settings, state: RunState, draft: Any) -> Any:
         # A deterministic blocker forces changes-requested, regardless of the model.
-        has_blocker = any(r.blocking for r in state.grounding.values())
-        data["verdict"] = "changes-requested" if has_blocker else data.get("verdict", "changes-requested")
-        return data
+        if isinstance(draft, dict):
+            has_blocker = any(r.blocking for r in state.grounding.values())
+            draft = {**draft, "verdict": "changes-requested" if has_blocker
+                     else draft.get("verdict", "changes-requested")}
+        return draft
 
     def finalize(self, settings, state: RunState) -> dict[str, str]:
         d = state.draft or {}

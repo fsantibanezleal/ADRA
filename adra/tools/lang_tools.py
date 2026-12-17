@@ -55,11 +55,13 @@ def scan_language(text: str) -> ToolResult:
         findings.append(finding(
             Severity.MAJOR, "language",
             "Spanish content detected; the deliverable must be English.",
-            evidence=f"markers={spanish} accents={accents}", source="lang_scan"))
+            evidence=f"markers={spanish} accents={accents}", source="lang_scan",
+            rubric_id="language_leak"))
     if leaks:
         findings.append(finding(
             Severity.BLOCKER, "session-leak",
             "AI-session leak detected; scrub before any commit / PR.",
-            evidence=f"patterns={leaks}", source="lang_scan"))
+            evidence=f"patterns={leaks}", source="lang_scan",
+            rubric_id="language_leak"))
     return ToolResult(tool="lang_scan", findings=findings,
                       data={"spanish_markers": spanish, "has_accents": accents, "leaks": leaks})

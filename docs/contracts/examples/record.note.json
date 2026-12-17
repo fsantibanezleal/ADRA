@@ -1,0 +1,8 @@
+{
+  "type": "record.note",
+  "ts": "2026-12-17T12:00:04.750000Z",
+  "kind": "sink_error",
+  "sink": "console_sink",
+  "message": "ValueError: sink exploded",
+  "after_seq": 1
+}

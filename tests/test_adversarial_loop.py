@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from adra import Finding, Orchestrator, Severity, load_settings  # noqa: E402
+from adra import Finding, Orchestrator, Severity, load_settings
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def orch(tmp_path):
 
 
 def test_stale_base_pr_is_escalated(orch):
-    state, rec = orch.run("pr_eval", {
+    state, _ = orch.run("pr_eval", {
         "source_branch": "task/x", "target_branch": "develop",
         "git_fixture": {"behind": 12, "deletions": ["nb.py"],
                         "renames": ["R\ta.yml\ta.yml.t"]},
@@ -148,7 +148,11 @@ def test_connectors_emulator_and_intakes():
     import pytest as _pytest
 
     from adra.connectors import (
-        PullRequest, code_review_intake, get_data_provider, get_repo_provider, pr_eval_intake,
+        PullRequest,
+        code_review_intake,
+        get_data_provider,
+        get_repo_provider,
+        pr_eval_intake,
     )
     repo = get_repo_provider({"provider": "emulator"})
     prs = repo.list_pull_requests()

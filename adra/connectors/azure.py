@@ -9,7 +9,10 @@ The :meth:`run_sql` method takes **KQL** (not ANSI SQL) and returns the engine's
 ``{"columns": [...], "rows": [[...]]}`` shape, so it composes with the experiment skill's
 probe runner. A ``workspace_id`` (Log Analytics workspace GUID) scopes the query.
 
-Degrades cleanly: missing ``azure-identity`` → clear error at construction; missing
+A ``credential`` (any object with ``get_token``) or a credential source
+(``credentials=``, for example ``AzureCliBearerSource(resource=LOG_ANALYTICS_RESOURCE)``)
+can be passed in; ``azure-identity`` is imported only when neither is given. Degrades cleanly: missing ``azure-identity`` (and no
+credential) → clear error at construction; missing
 ``azure-monitor-query`` → clear error only when a KQL probe is actually run; missing /
 unusable credentials → a clear error from the credential chain at query time, never an
 opaque failure. Requires the ``azure`` extra: ``pip install adra[azure]``.
@@ -18,7 +21,43 @@ opaque failure. Requires the ``azure`` extra: ``pip install adra[azure]``.
 from __future__ import annotations
 
 import os
+import time
+from dataclasses import dataclass
 from datetime import timedelta
+
+from adra.connectors.credentials import CredentialSource
+from adra.health import Health, timed
+
+_LOG_ANALYTICS_SCOPE = "https://api.loganalytics.io/.default"
+
+
+@dataclass(frozen=True)
+class _AccessToken:
+    token: str
+    expires_on: int
+
+
+class SourceTokenCredential:
+    """Adapts a :class:`CredentialSource` that yields a bearer token (for example an
+    ``AzureCliBearerSource`` for the Log Analytics resource) to the ``get_token``
+    interface the Azure SDK clients call."""
+
+    def __init__(self, source: CredentialSource) -> None:
+        self.source = source
+
+    def get_token(self, *scopes: str, **kwargs: object) -> _AccessToken:
+        cred = self.source.resolve()
+        if cred is None or not cred.value():
+            status = self.source.status()
+            raise PermissionError(f"no credential from source {status.source}: {status.reason}")
+        try:
+            expires = int(float(cred.expires_at)) if cred.expires_at else 0
+        except ValueError:
+            expires = 0
+        return _AccessToken(cred.value(), expires or int(time.time()) + 300)
+
+    def __repr__(self) -> str:
+        return f"SourceTokenCredential({self.source!r})"
 
 
 class AzureMonitorData:
@@ -32,14 +71,18 @@ class AzureMonitorData:
         *,
         credential=None,
         timespan_hours: int = 24,
+        credentials: CredentialSource | None = None,
     ) -> None:
-        try:
-            from azure.identity import DefaultAzureCredential
-        except ImportError as exc:  # pragma: no cover - only when extra missing
-            raise RuntimeError(
-                "the Azure connector requires `pip install adra[azure]` "
-                "(azure-identity, azure-monitor-query)."
-            ) from exc
+        if credential is None and credentials is not None:
+            credential = SourceTokenCredential(credentials)
+        if credential is None:
+            try:
+                from azure.identity import DefaultAzureCredential
+            except ImportError as exc:  # pragma: no cover - only when extra missing
+                raise RuntimeError(
+                    "the Azure connector requires `pip install adra[azure]` "
+                    "(azure-identity, azure-monitor-query)."
+                ) from exc
         self.workspace_id = workspace_id or os.environ.get("AZURE_LOG_ANALYTICS_WORKSPACE_ID")
         if not self.workspace_id:
             raise RuntimeError(
@@ -52,6 +95,16 @@ class AzureMonitorData:
         # chain can't resolve a usable identity).
         self._credential = credential or DefaultAzureCredential()
         self._client = None  # built lazily so a missing monitor-query extra is query-time
+
+    def health(self) -> Health:
+        """Acquire a Log Analytics token from the credential; no query is run."""
+        def probe() -> tuple[str, str]:
+            try:
+                self._credential.get_token(_LOG_ANALYTICS_SCOPE)
+            except Exception as exc:  # noqa: BLE001 - any credential failure means unusable
+                return "unavailable", f"{type(exc).__name__}: {exc}"
+            return "ok", f"token acquired for workspace {self.workspace_id}"
+        return timed(f"azure:{self.workspace_id}", probe)
 
     def _logs_client(self):
         if self._client is None:

@@ -10,7 +10,10 @@ sibling modules and are imported lazily by :func:`get_repo_provider`.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from adra.health import Health
 
 
 @dataclass
@@ -55,6 +58,7 @@ class RepoProvider(Protocol):
     def get_pull_request(self, number: int) -> PullRequest: ...
     def create_issue(self, title: str, body: str) -> Issue: ...                 # gated write
     def comment_on_pull_request(self, number: int, body: str) -> str: ...        # gated write
+    def health(self) -> Health: ...                                              # read-only
 
 
 @runtime_checkable
@@ -64,11 +68,12 @@ class DataProvider(Protocol):
     name: str
 
     def run_sql(self, sql: str) -> dict: ...   # -> {"columns": [...], "rows": [[...]]}
+    def health(self) -> Health: ...           # read-only
 
 
 # --- intake builders: turn a PullRequest into an engine intake -------------------------
 
-def code_review_intake(pr: PullRequest, ci_command: str | None = None) -> dict:
+def code_review_intake(pr: PullRequest, ci_command: str | list[str] | None = None) -> dict:
     """Build a ``code_review`` intake from a pull request."""
     intake: dict = {"diff": pr.diff}
     if ci_command:

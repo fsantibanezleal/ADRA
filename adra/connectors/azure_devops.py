@@ -6,9 +6,11 @@ endpoints we need). Lists repositories and pull requests, fetches a PR with its 
 diff, and, only when ``allow_external`` is set (a deliberate, human-gated action),
 posts a pull-request comment thread.
 
-Auth is a Personal Access Token (Basic auth, empty username) or an Entra bearer token;
-the credential is read from the environment / passed in and is never logged. Requires the
-``azuredevops`` extra: ``pip install adra[azuredevops]`` (httpx).
+Auth is a Personal Access Token (Basic auth, empty username) or an Entra bearer token.
+It comes from a credential source (:mod:`adra.connectors.credentials`: an environment
+snapshot, the Azure CLI bearer, or a static value) or is passed in, and is never logged.
+Without a source and a token the conventional PAT variables are read once, at
+construction. Requires the ``azuredevops`` extra: ``pip install adra[azuredevops]`` (httpx).
 
 API reference:
 - PRs:            GET  /{org}/{project}/_apis/git/repositories/{repo}/pullrequests
@@ -22,9 +24,10 @@ All calls pin ``api-version=7.1``.
 from __future__ import annotations
 
 import base64
-import os
 
 from adra.connectors.base import Issue, PullRequest
+from adra.connectors.credentials import CredentialSource, EnvCredentialSource
+from adra.health import Health, http_status_health, timed, unavailable
 
 _API_VERSION = "7.1"
 _DEFAULT_BASE = "https://dev.azure.com"
@@ -50,6 +53,7 @@ class AzureDevOpsRepo:
         bearer: bool = False,
         base_url: str | None = None,
         allow_external: bool = False,
+        credentials: CredentialSource | None = None,
     ) -> None:
         try:
             import httpx
@@ -61,12 +65,17 @@ class AzureDevOpsRepo:
         self.project = project
         self.repo = repo
         self.allow_external = allow_external
-        self._token = (
-            token
-            or os.environ.get("AZURE_DEVOPS_EXT_PAT")
-            or os.environ.get("AZURE_DEVOPS_PAT")
-            or os.environ.get("AZURE_DEVOPS_TOKEN")
-        )
+        if not token:
+            source = credentials if credentials is not None else EnvCredentialSource(
+                "AZURE_DEVOPS_EXT_PAT", "AZURE_DEVOPS_PAT", "AZURE_DEVOPS_TOKEN")
+            self.credential_source = getattr(source, "name", type(source).__name__)
+            cred = source.resolve()
+            if cred is not None:
+                token = cred.value()
+                bearer = bearer or cred.kind == "bearer"
+        else:
+            self.credential_source = "token"
+        self._token = token or None
         base = (base_url or _DEFAULT_BASE).rstrip("/")
         headers = {"Accept": "application/json", "User-Agent": "adra"}
         if self._token:
@@ -92,6 +101,21 @@ class AzureDevOpsRepo:
         return params
 
     # ---- reads -------------------------------------------------------------------------
+    def health(self) -> Health:
+        """Read the project (``GET /{org}/_apis/projects/{project}``); without a credential
+        it is ``unavailable`` without a request."""
+        target = f"azure_devops:{self.organization}/{self.project}"
+        if not self._token:
+            return unavailable(target, f"no credential configured (source: "
+                                       f"{self.credential_source}); use a PAT, the Azure CLI "
+                                       "bearer or a static token")
+
+        def probe() -> tuple[str, str]:
+            r = self._client.get(f"/{self.organization}/_apis/projects/{self.project}",
+                                 params=self._v())
+            return http_status_health(r.status_code, f"Azure DevOps project {self.project}")
+        return timed(target, probe)
+
     def list_repositories(self) -> list[dict]:
         """List repositories in the project (id + name + default branch + url)."""
         r = self._client.get(f"{self._proj()}/git/repositories", params=self._v())

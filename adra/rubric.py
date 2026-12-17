@@ -46,7 +46,7 @@ class RubricItem:
 
     def to_finding(self, evidence: str = "", source: str = "critic") -> Finding:
         return finding(self.severity, self.category, f"{self.title}: {self.method}",
-                       evidence=evidence, source=source)
+                       evidence=evidence, source=source, rubric_id=self.id)
 
 
 RUBRIC: tuple[RubricItem, ...] = (
@@ -227,6 +227,11 @@ def get(item_id: str) -> RubricItem:
     return _BY_ID[item_id]
 
 
+def find(item_id: str) -> RubricItem | None:
+    """Return the rubric item with ``item_id``, or ``None`` when it is not in the rubric."""
+    return _BY_ID.get(item_id)
+
+
 def for_skill(skill: str, kind: str | None = None) -> list[RubricItem]:
     """Items applicable to ``skill`` (cross-cutting items included).
 
@@ -239,9 +244,10 @@ def for_skill(skill: str, kind: str | None = None) -> list[RubricItem]:
 
 
 def prompt_block(skill: str) -> str:
-    """Render the criteria applicable to ``skill`` for injection into a prompt."""
+    """Render the criteria applicable to ``skill`` for injection into a prompt. Each line
+    names the item id in backticks, the id a model finding must carry."""
     lines = []
     for it in for_skill(skill):
         tag = "MUST-BLOCK" if it.severity.is_blocking else "FLAG"
-        lines.append(f"- [{tag}] {it.title} · {it.method} (learned: {it.incident})")
+        lines.append(f"- [{tag}] `{it.id}` {it.title} · {it.method} (learned: {it.incident})")
     return "\n".join(lines)

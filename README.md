@@ -117,6 +117,38 @@ adra pr-eval --source task/123/x --repo /path/to/repo --external
 `--external` (or `ADRA_ALLOW_EXTERNAL=1`) lets the tools actually run git / the CI command.
 Default is **dry-run / read-only**.
 
+## Run API
+
+An application drives runs through `adra.run`: typed live events, a run handle with status
+and cancel, an incremental record, and per-run settings.
+
+```python
+from adra import PullRequestSource, Settings, start_run
+
+handle = await start_run("code_review", settings=Settings(runs_dir="runs"),
+                         source=PullRequestSource(number=101, binding={"provider": "emulator"}))
+async for event in handle.events():          # run.started ... run.decided, seq 1..n
+    print(event.seq, event.type)
+result = await handle.wait()                 # status, decision, artifacts, record_path
+```
+
+- **Handle**: `id`, `status` (`queued`, `running`, `accepted`, `escalated`, `failed`,
+  `cancelled`), `cancel()`, `wait()`, `events()`, `record_path`; `start_run_sync` and
+  `run_skill` are the synchronous forms, `RunStore` lists runs and re-opens one from its record.
+- **Events** follow the versioned contract `adra-run` 1.0.0 (`adra/events.py`, schema in
+  `docs/contracts/adra-run.schema.json`): every node emits `node.started` / `node.finished`,
+  tools emit `tool.result` (argv, exit code, duration, output hash), the critic emits
+  `critic.verdict` (rubric id and severity per finding), and exactly one terminal event ends a run.
+- **Record**: `runs/<run_id>.jsonl`, one event per line, flushed as it happens, closed by a
+  `record.seal` line with the SHA-256 of the whole record; `runs/<run_id>.json` is the summary.
+- **Settings** are per run: provider keys are secret values, connectors take credential
+  sources (environment, Azure CLI bearer, GitHub CLI token, Databricks CLI profile), commands
+  run as argv lists under an allowlist policy, and nothing inside a run reads `os.environ`.
+
+From a terminal: `python -m adra run code_review --emulator-pr 101 --events` streams the
+events as JSON lines. The full reference, with the event table and an offline example, is
+[`docs/run-api.md`](docs/run-api.md).
+
 ## Client-agnostic grounding
 
 A *client* = a governance suite (conventions, ADRs, CI standards, glossary, incident cases)

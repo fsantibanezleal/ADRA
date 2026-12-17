@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 from adra.connectors.base import Issue, PullRequest
+from adra.health import Health
 
 # Synthetic PRs across industries. The fixtures (git_state / ci) reproduce real failure
 # modes the deterministic floor catches even offline; the diffs are industry-flavored.
@@ -37,8 +38,8 @@ SYNTHETIC_PRS: dict[int, PullRequest] = {
         author="dev-ecom", url="emulator://ecommerce/pull/102",
         diff="(stale-base diff; see git_state)",
         git_state={"behind": 8, "deletions": ["catalog/refined/nb-merch-scoring.py"],
-                   "renames": ["R100\tcatalog/resources/bundle.resources.schemas.yml\t"
-                               "catalog/resources/bundle.resources.schemas.yml.t"]},
+                   "renames": [("R100\tcatalog/resources/bundle.resources.schemas.yml\t"
+                                "catalog/resources/bundle.resources.schemas.yml.t")]},
         ci={"bundle_fixture": {"stdout": "Error: schema resource not found", "returncode": 1}},
     ),
     103: PullRequest(
@@ -84,6 +85,10 @@ class EmulatorRepo:
 
     name = "emulator"
 
+    def health(self) -> Health:
+        return Health(target="emulator:repo", status="ok",
+                      reason=f"{len(SYNTHETIC_PRS)} synthetic pull requests", latency_ms=0.0)
+
     def list_pull_requests(self, state: str = "open") -> list[PullRequest]:
         return list(SYNTHETIC_PRS.values())
 
@@ -109,6 +114,10 @@ class EmulatorData:
         for stmt in SEED_SQL:
             self._conn.execute(stmt)
         self._conn.commit()
+
+    def health(self) -> Health:
+        return Health(target="emulator:data", status="ok", reason="seeded SQLite warehouse",
+                      latency_ms=0.0)
 
     def run_sql(self, sql: str) -> dict:
         cur = self._conn.execute(sql)

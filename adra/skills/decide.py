@@ -13,8 +13,8 @@ from typing import Any
 from adra.config import Settings
 from adra.llm import invoke_text
 from adra.nodes import Node
-from adra.skills.base import Skill, load_prompt
-from adra.state import RunState, ToolResult
+from adra.skills.base import GroundStep, Skill, load_prompt
+from adra.state import RunState
 from adra.tools import lang_tools
 from adra.utils import parse_json
 
@@ -25,8 +25,8 @@ class DecideSkill(Skill):
     def plan(self, model, settings, state):
         return {"skill": self.name, "tools": ["lang_scan"]}
 
-    def ground(self, settings: Settings, state: RunState) -> dict[str, ToolResult]:
-        return {"lang_scan": lang_tools.scan_language(state.intake.get("problem", ""))}
+    def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
+        return [("lang_scan", lambda: lang_tools.scan_language(state.intake.get("problem", "")))]
 
     def generate(self, model, settings, state) -> dict[str, Any]:
         system = load_prompt("decide") or "You produce route analyses with trade-offs."

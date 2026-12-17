@@ -2,8 +2,10 @@
 
 Reads pull requests + their unified diff, lists PRs, and, only when ``allow_external``
 is set (a deliberate, human-gated action), creates an issue or comments on a PR. The
-token is read from the environment / passed in and is never logged. Requires the
-``github`` extra: ``pip install adra[github]``.
+token comes from a credential source (:mod:`adra.connectors.credentials`: an environment
+snapshot, the GitHub CLI, or a static value), or is passed in, and is never logged.
+Without a source and a token the conventional ``GITHUB_TOKEN`` / ``GH_TOKEN`` variables
+are read once, at construction. Requires the ``github`` extra: ``pip install adra[github]``.
 
 This is intentionally a thin REST client (full control, small surface); a richer client
 (githubkit) or GraphQL can back line-level review composition later.
@@ -11,9 +13,9 @@ This is intentionally a thin REST client (full control, small surface); a richer
 
 from __future__ import annotations
 
-import os
-
 from adra.connectors.base import Issue, PullRequest
+from adra.connectors.credentials import CredentialSource, env_source
+from adra.health import Health, http_status_health, timed
 
 _API = "https://api.github.com"
 _JSON = "application/vnd.github+json"
@@ -27,7 +29,8 @@ class GitHubRepo:
     name = "github"
 
     def __init__(self, owner: str, repo: str, token: str | None = None,
-                 allow_external: bool = False) -> None:
+                 allow_external: bool = False, *,
+                 credentials: CredentialSource | None = None) -> None:
         try:
             import httpx
         except ImportError as exc:  # pragma: no cover - only when extra missing
@@ -35,7 +38,11 @@ class GitHubRepo:
         self.owner = owner
         self.repo = repo
         self.allow_external = allow_external
-        self._token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if not token:
+            source = credentials if credentials is not None else env_source("github")
+            cred = source.resolve()
+            token = cred.value() if cred is not None else None
+        self._token = token or None
         headers = {"Accept": _JSON, "X-GitHub-Api-Version": _VER, "User-Agent": "adra"}
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
@@ -45,6 +52,16 @@ class GitHubRepo:
     # ---- reads -------------------------------------------------------------------------
     def _base(self) -> str:
         return f"/repos/{self.owner}/{self.repo}"
+
+    def health(self) -> Health:
+        """Read the repository (``GET /repos/{owner}/{repo}``); no write, no side effect."""
+        def probe() -> tuple[str, str]:
+            r = self._client.get(self._base())
+            status, reason = http_status_health(r.status_code, f"GitHub {self.owner}/{self.repo}")
+            if status == "unavailable" and not self._token:
+                reason += " (no token configured; a private repository needs one)"
+            return status, reason
+        return timed(f"github:{self.owner}/{self.repo}", probe)
 
     def get_pull_request(self, number: int) -> PullRequest:
         r = self._client.get(f"{self._base()}/pulls/{number}")

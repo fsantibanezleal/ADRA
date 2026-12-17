@@ -6,22 +6,27 @@ The graph is deliberately a readable, framework-free state machine rather than a
 heavy agent runtime; node contracts stay stable if it is ever wrapped. The critic is
 mandatory and blocking: an artifact is only ``accepted`` when the critic returns
 clean; otherwise the loop revises up to ``max_rounds`` and then ``escalate``s to a
-human (it never silently approves). Every node writes a provenance event.
+human (it never silently approves). A run whose blockers all come from deterministic
+grounding escalates after one critic pass, since no revision of the draft can clear
+them. Every node emits typed events into the run record.
+
+The loop itself lives in :mod:`adra.run` (the run handle); :class:`Orchestrator` is the
+earlier entry point, kept and rebuilt on the handle.
 """
 
 from __future__ import annotations
 
-from adra import critic as critic_mod
+from typing import Any
+
 from adra.config import Settings
 from adra.llm import ChatModel, ModelRouter
 from adra.provenance import RunRecord
-from adra.skills import SKILLS
+from adra.run import RunCancelled, RunHandle, start_run_sync
 from adra.state import RunState
-from adra.utils import clip
 
 
 class Orchestrator:
-    """Runs one skill through the adversarial loop and returns the run record."""
+    """Runs one skill through the adversarial loop and returns the state and the record."""
 
     def __init__(self, settings: Settings, model: ChatModel | None = None):
         self.settings = settings
@@ -30,55 +35,21 @@ class Orchestrator:
         self._fixed = model
         self.router = ModelRouter(settings)
 
-    def _model(self, role: str) -> ChatModel:
-        return self._fixed or self.router.for_role(role)
+    def start(self, skill: str, intake: dict[str, Any] | None = None, **kwargs: Any) -> RunHandle:
+        """Start a run on its own thread and return its handle (see :mod:`adra.run`)."""
+        return start_run_sync(skill, intake, settings=self.settings, model=self._fixed,
+                              **kwargs)
 
-    def _model_id(self, role: str) -> str:
-        return "fixed" if self._fixed is not None else self.settings.model_id(role)
-
-    def run(self, skill: str, intake: dict) -> tuple[RunState, RunRecord]:
-        if skill not in SKILLS:
-            raise ValueError(f"unknown skill {skill!r}; available: {sorted(SKILLS)}")
-        impl = SKILLS[skill]
-        state = RunState(skill=skill, intake=intake)
-        record = RunRecord(
-            skill=skill, intake=intake,
-            provider=self.settings.provider, model=self.settings.model,
-        )
-
-        # plan -> ground -> generate
-        state.plan = impl.plan(self._model("plan"), self.settings, state)
-        record.event("plan", "plan", {**(state.plan or {}), "model": self._model_id("plan")})
-
-        state.grounding = impl.ground(self.settings, state)
-        record.event("ground", "ground",
-                     {k: v.log_dict() for k, v in state.grounding.items()})
-
-        state.draft = impl.generate(self._model("generate"), self.settings, state)
-        record.event("generate", "generate",
-                     {"draft_preview": clip(state.draft), "model": self._model_id("generate")})
-
-        # CRITIC -> revise loop
-        while True:
-            verdict = critic_mod.criticize(
-                self._model("critic"), state, self.settings, refuter=self._model("refute"))
-            state.critic_history.append(verdict)
-            record.event("critic", "critic", {**verdict.to_dict(), "model": self._model_id("critic")})
-            if verdict.clean:
-                state.decision = "accepted"
-                break
-            if state.rounds >= self.settings.max_rounds:
-                state.decision = "escalate"
-                break
-            state.rounds += 1
-            state.draft = impl.revise(self._model("generate"), self.settings, state, verdict)
-            record.event("revise", "revise",
-                         {"round": state.rounds, "draft_preview": clip(state.draft)})
-
-        # finalize artifacts (skill renders the accepted/escalated draft)
-        state.artifacts = impl.finalize(self.settings, state)
-        record.final_decision = state.decision
-        record.artifacts = state.artifacts
-        record.event("decide", "decide", {"decision": state.decision})
-        record.write(self.settings.runs_dir)
-        return state, record
+    def run(self, skill: str, intake: dict[str, Any]) -> tuple[RunState, RunRecord]:
+        """Run to the end and return ``(state, record)``. A failed run re-raises its
+        original exception; a cancelled run raises :class:`adra.run.RunCancelled`."""
+        handle = self.start(skill, intake)
+        result = handle.result()
+        if result.status == "failed":
+            if handle.exception is not None:
+                raise handle.exception
+            raise RuntimeError(result.error.message if result.error else "run failed")
+        if result.status == "cancelled":
+            raise RunCancelled(None)
+        assert result.state is not None and result.record is not None
+        return result.state, result.record
