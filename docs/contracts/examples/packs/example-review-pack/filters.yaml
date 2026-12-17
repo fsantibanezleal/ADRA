@@ -1,0 +1,12 @@
+rules:
+  # The team's CI runs pytest, whose default discovery also collects *_test.py files, so
+  # a suffix test file is reachable there. The finding stays visible as a minor one.
+  - id: pytest_suffix_discovery
+    match:
+      rubric_ids: [test_discoverability]
+      paths: ["**/*_test.py"]
+    action: downgrade
+    to: minor
+    reason: >-
+      The repositories of this pack run pytest, whose default discovery also collects
+      *_test.py files; confirm the CI command before relying on it.

@@ -34,7 +34,7 @@ minimal: a tiny `ChatModel` seam over a provider-agnostic model layer.
   `provider:model` seam, the same lane used by other agentic apps in this stack, so the pattern is
   shared.
 - **Provider selection by audience**: the default model is chosen by audience:
-  `claude-haiku-4-5` is the cost-appropriate default for private/quality apps; switch to a
+  `claude-haiku-5-5` is the cost-appropriate default for private/quality apps; switch to a
   stronger model (e.g. `claude-sonnet-4-6` or `claude-opus-4-8`) when reasoning depth matters.
   Per-role routing makes "strong for the critic, cheap for generation" a one-line config.
 

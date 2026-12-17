@@ -1,0 +1,45 @@
+name: dependency_review
+version: 1.0.0
+description: >-
+  Review a dependency change: added lines in an allowed language and without session
+  markers, no hidden deletion, no removed configuration key, and a named rollback.
+intake:
+  type: object
+  required: [diff]
+  properties:
+    diff: {type: string}
+    intended_change: {type: object}
+ground:
+  - name: lang_scan
+    tool: lang_scan_diff
+    args: {diff: $intake.diff}
+  - name: deletion_scan
+    tool: deletion_scan
+    args: {diff: $intake.diff}
+  - name: removed_keys
+    tool: removed_keys
+    args: {diff: $intake.diff, allowed: $intake.intended_change.removed_keys}
+rubric: [language_leak, destructive_deletions, over_deletion_regression, contract_drift,
+         rollback_named]
+prompt: >-
+  You review a dependency change. Check that the new versions keep the public contract
+  the code relies on and that the change names its rollback.
+artifacts:
+  dependency_review.md: |
+    # Dependency review: {{skill}} ({{decision}})
+
+    ## Intended change
+
+    {{intended_change}}
+
+    ## Summary
+
+    {{summary}}
+
+    ## Findings
+
+    {{findings}}
+
+    ## Filtered findings
+
+    {{filtered}}

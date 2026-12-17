@@ -5,7 +5,7 @@
   "description": "ADRA run events (contract adra-run). The root validates one run event; $defs/RecordLine validates one line of a run record file; $defs/RunSummary is what a run store reports per run.",
   "x-contract": {
     "name": "adra-run",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "owner": "adra/events.py"
   },
   "$ref": "#/$defs/RunEvent",
@@ -88,6 +88,13 @@
           "default": "",
           "title": "Notes",
           "type": "string"
+        },
+        "filtered": {
+          "items": {
+            "$ref": "#/$defs/FilteredFindingRecord"
+          },
+          "title": "Filtered",
+          "type": "array"
         }
       },
       "required": [
@@ -97,6 +104,69 @@
         "blocking"
       ],
       "title": "CriticVerdictPayload",
+      "type": "object"
+    },
+    "FilteredFindingRecord": {
+      "additionalProperties": false,
+      "description": "A finding the filter stage acted on (since 1.1.0): ``drop`` (no longer in the\nverdict), ``downgrade`` (kept at ``new_severity``) or ``refused`` (a filter request\nthe engine refused, such as an intent declaration aimed at a deterministic blocker;\nthe finding stays in the verdict).",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/FindingRecord"
+        },
+        "action": {
+          "enum": [
+            "drop",
+            "downgrade",
+            "refused"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "origin": {
+          "title": "Origin",
+          "type": "string"
+        },
+        "original_severity": {
+          "enum": [
+            "blocker",
+            "major",
+            "minor",
+            "nit"
+          ],
+          "title": "Original Severity",
+          "type": "string"
+        },
+        "new_severity": {
+          "anyOf": [
+            {
+              "enum": [
+                "blocker",
+                "major",
+                "minor",
+                "nit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "New Severity"
+        }
+      },
+      "required": [
+        "finding",
+        "action",
+        "reason",
+        "origin",
+        "original_severity"
+      ],
+      "title": "FilteredFindingRecord",
       "type": "object"
     },
     "FindingRecord": {
@@ -144,6 +214,11 @@
         "source": {
           "default": "",
           "title": "Source",
+          "type": "string"
+        },
+        "impact": {
+          "default": "",
+          "title": "Impact",
           "type": "string"
         }
       },
@@ -1009,6 +1084,31 @@
           ],
           "default": null,
           "title": "Source"
+        },
+        "rules": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rules"
+        },
+        "skill_origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skill Origin"
         }
       },
       "required": [

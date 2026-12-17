@@ -15,10 +15,11 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Quality Assurance",
 ]
-# The engine core needs only pydantic (the typed run events of the `adra-run` contract,
-# the per-run settings and secret values); it runs offline via the deterministic `mock`
-# provider. Real providers and platform connectors are opt-in extras below.
-dependencies = ["pydantic>=2.7,<3"]
+# The engine core needs pydantic (the typed run events of the `adra-run` contract, the
+# per-run settings and secret values), PyYAML (rules packs and playbooks, read with the
+# safe loader) and jsonschema (playbook intake schemas); it runs offline via the
+# deterministic `mock` provider. Real providers and platform connectors are opt-in extras.
+dependencies = ["pydantic>=2.7,<3", "pyyaml>=6", "jsonschema>=4"]
 
 [project.optional-dependencies]
 # House standard for the LLM layer (ADR-0007 lane-c, ADR-0053): pydantic-ai (+ its provider
@@ -46,6 +47,11 @@ dev = [
 [project.scripts]
 adra = "cli.__main__:main"
 
+# Skills contributed by other distributions (I-08): `name = "package.module:factory"`; the
+# factory returns an `adra.skills.base.Skill`. A name already taken is refused with both
+# origins. ADRA itself registers its six built-in skills in code, not here.
+[project.entry-points."adra.skills"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -54,7 +60,7 @@ build-backend = "setuptools.build_meta"
 include = ["adra*", "cli*"]
 
 [tool.setuptools.package-data]
-adra = ["prompts/*.md", "clients/synthetic/**/*"]
+adra = ["prompts/*.md", "clients/synthetic/**/*", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

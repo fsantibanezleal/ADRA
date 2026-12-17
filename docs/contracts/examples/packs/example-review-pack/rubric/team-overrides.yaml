@@ -1,0 +1,22 @@
+items:
+  # Override: this team treats a swallowed error as a blocker.
+  - id: swallowed_error
+    severity: blocker
+    method: >-
+      Flag every broad except that neither re-raises nor logs the exception with its
+      context; a retry wrapper must surface the last failure to its caller.
+  # Disable: the team's linters already enforce minimum-functional changes.
+  - id: minimum_functional
+    disabled: true
+  # Add: a new semantic criterion (a pack can add semantic items only).
+  - id: rollback_named
+    title: Rollback named
+    severity: major
+    category: risk
+    kind: semantic
+    applies_to: [code_review, pr_eval]
+    method: >-
+      A change to a deployed component names how it is rolled back (the previous
+      version, the flag to turn off, or the migration to revert).
+    impact: A failed deploy has no prepared way back and the outage lasts longer.
+    incident: Example incident; a release without a rollback path stayed broken for hours.

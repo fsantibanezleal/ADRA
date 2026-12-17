@@ -17,6 +17,9 @@ missing / outlier data is handled** (degrade lanes, gating).
 4. [04_missing-and-outlier-data.md](./04_missing-and-outlier-data.md): degrade lanes
    (`ran=False`), NaN-safe predicates, the access preflight, fixtures, and the gating that turns a
    data gap into an honest "unknown" instead of a fabricated answer.
+5. [05_review-report-and-filter.md](./05_review-report-and-filter.md): the review report table,
+   the finding filter (kept and filtered findings, the deterministic BLOCKER protections) and
+   the deletion and removed-keys checks.
 
 ## The one contract
 

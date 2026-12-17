@@ -31,6 +31,35 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(**{"provider": "mock", "runs_dir": tmp_path / "runs", **overrides})
 
 
+PACK_EXAMPLES_DIR = REPO_ROOT / "docs" / "contracts" / "examples" / "packs"
+PACK_SCHEMA_PATH = REPO_ROOT / "docs" / "contracts" / "adra-rules-pack.schema.json"
+
+
+def write_pack(root: Path, name: str, files: dict[str, str] | None = None,
+               version: str = "1.0.0", manifest: bool = True) -> Path:
+    """Write a rules pack directory ``root/name`` with ``pack.yaml`` and ``files``
+    (relative path -> text) and return its path."""
+    pack = root / name
+    pack.mkdir(parents=True, exist_ok=True)
+    if manifest:
+        (pack / "pack.yaml").write_text(
+            f"name: {name}\nversion: {version}\ndescription: test pack {name}\n",
+            encoding="utf-8")
+    for rel, text in (files or {}).items():
+        path = pack / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return pack
+
+
+def events_of(result, event_type: str) -> list:
+    """The events of one type from a finished run's record."""
+    from adra.run import RunStore
+
+    events = RunStore(result.record_path.parent).open(result.run_id).snapshot()
+    return [ev for ev in events if ev.type == event_type]
+
+
 class ScriptedModel(ChatModel):
     """Returns queued responses per node tag; falls back to the offline mock answer.
 

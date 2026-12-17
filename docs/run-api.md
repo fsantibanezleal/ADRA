@@ -2,7 +2,9 @@
 
 The run API lets an application start an ADRA run, follow it event by event, cancel it,
 and re-open it later from its record. It lives in `adra.run`; the event contract it
-emits is `adra-run` 1.0.0, owned by `adra/events.py`.
+emits is `adra-run` 1.1.0, owned by `adra/events.py` (1.1.0, 2026-12-17, adds optional
+fields only: `run.started.rules` and `skill_origin`, `critic.verdict.filtered` and `impact` on
+every finding; a 1.0.0 record still validates).
 
 ## Starting a run
 
@@ -18,8 +20,11 @@ emits is `adra-run` 1.0.0, owned by `adra/events.py`.
 ci_command=...)` takes the intake from a pull request instead (skills `code_review` and
 `pr_eval`), through a connector built with the run's own credential sources. `on_event`
 is a callable (sync or async) or a list of them. `model` fixes one chat model for every
-role (tests, single-model runs). An unknown skill, a source for a skill that takes none,
-or an unsafe or reused `run_id` raises `ValueError` before any handle or record exists.
+role (tests, single-model runs). An unknown skill (the message lists the available ones),
+a source for a skill that takes none, an invalid rules pack or playbook, or an unsafe or
+reused `run_id` raises `ValueError` before any handle or record exists. The skill name may be
+a built-in, a skill registered through the `adra.skills` entry points or `register_skill`,
+or a playbook from `Settings.rules_packs` or `Settings.playbook_dirs`.
 
 ## The handle
 
@@ -47,12 +52,12 @@ Every event is a frozen pydantic model with `run_id`, `seq` (starts at 1, no gap
 
 | Type | When | Payload |
 |---|---|---|
-| `run.started` | first event of every run | `skill`, `provider` (`mock` when no key is configured), `model`, `models` per role, `adra_version`, `contract_version`, public `settings` (no secret), `intake` (text blob), `source` (connector and number, never a token) |
+| `run.started` | first event of every run | `skill`, `provider` (`mock` when no key is configured), `model`, `models` per role, `adra_version`, `contract_version`, public `settings` (no secret), `intake` (text blob), `source` (connector and number, never a token), `skill_origin` (`built-in`, `entry point <module:attr>`, `register_skill <module>.<name>` or `playbook <pack>:<file>`), `rules` (the loaded packs and every rubric, prompt, standard, language, filter and playbook item with its origin) |
 | `node.started` | a loop node begins | `node` (`intake`, `plan`, `ground`, `generate`, `critic`, `revise`, `finalize`), `round` |
 | `node.finished` | the node ends, whatever happened | `node`, `round`, `outcome` (`ok`, `failed`, `cancelled`), `duration_ms`, `detail` |
-| `tool.result` | each grounding tool returns | `name`, `tool`, `ran`, `reason`, `command` (argv list), `exit_code`, `duration_ms`, `timed_out`, `output` (text blob), `findings` (with `rubric_id`), `data` |
-| `model.call` | each chat-model call returns or raises | `node`, `model`, `duration_ms`, `system`, `user`, `response` (text blobs), `usage` (tokens, when the provider reports it), `error` |
-| `critic.verdict` | each critic pass | `round`, `clean`, `grounding_only`, `blocking` and `advisories` (each with `severity` and `rubric_id`), `attacks_tried`, `notes` |
+| `tool.result` | each grounding tool returns | `name`, `tool`, `ran`, `reason`, `command` (argv list), `exit_code`, `duration_ms`, `timed_out`, `output` (text blob), `findings` (with `rubric_id`, `location` and `impact`), `data` |
+| `model.call` | each chat-model call returns or raises | `node` (a loop node, or `playbook` for a playbook's generate call), `model`, `duration_ms`, `system`, `user`, `response` (text blobs), `usage` (tokens, when the provider reports it), `error` |
+| `critic.verdict` | each critic pass | `round`, `clean`, `grounding_only`, `blocking` and `advisories` (each with `severity`, `rubric_id` and `impact`), `filtered` (each with the `finding`, `action` of `drop`, `downgrade` or `refused`, `reason`, `origin`, `original_severity`, `new_severity`), `attacks_tried`, `notes` |
 | `revise` | each revision round | `round`, `mode` (`model`, `deterministic` or `custom`), `unresolved`, `draft` (text blob) |
 | `run.decided` | terminal: the critic decided | `status` (`accepted` or `escalated`), `reason`, `rounds`, `critic_passes`, `duration_ms`, `artifacts` (text blobs) |
 | `run.failed` | terminal: an exception stopped the run | `error_type`, `message`, `node`, `duration_ms` |
@@ -192,8 +197,9 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-It prints 20 events (`run.started`; the `intake` node that reads the pull request, `plan`,
-`ground` with three `tool.result`, `generate` and `critic` with their `model.call` and the
+It prints 21 events (`run.started`; the `intake` node that reads the pull request, `plan`,
+`ground` with four `tool.result` (language scan of the added lines, test discovery, deletion
+scan, the exact CI command), `generate` and `critic` with their `model.call` and the
 `critic.verdict`, `finalize`; then `run.decided`) and ends `escalated`: the emulator pull request 101 carries an AI-authorship
 leak, a test file CI never collects and a CI run with zero tests, all settled by
 deterministic tools, so the run escalates after one critic pass.
@@ -204,7 +210,13 @@ The same run from a terminal, printing each event as a JSON line:
 python -m adra run code_review --emulator-pr 101 --events --runs-dir runs
 python -m adra runs list --runs-dir runs
 python -m adra runs show <run_id> --runs-dir runs
+python -m adra runs compare <run_a> <run_b> --runs-dir runs   # judge, outside the loop
+python -m adra run code_review --emulator-pr 101 --pack <pack_dir> --runs-dir runs
+python -m adra models                                         # model catalog, offline
 ```
+
+`--pack` (repeatable) adds a rules pack and `--playbooks` (repeatable) a folder of playbook
+files; both are read once into the run's settings.
 
 Exit codes: 0 accepted, 2 escalated, 1 failed, 130 cancelled (Ctrl+C cancels the run).
 

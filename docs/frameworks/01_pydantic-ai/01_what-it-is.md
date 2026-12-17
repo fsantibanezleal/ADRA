@@ -21,9 +21,9 @@ _PYDANTIC_AI_PREFIX = {
 }
 ```
 
-So ADRA's `anthropic` + `claude-haiku-4-5` becomes the pydantic-ai model string
-`anthropic:claude-haiku-4-5`. Anthropic model ids are bare (no date suffix):
-`anthropic:claude-haiku-4-5`, `anthropic:claude-opus-4-8`, `anthropic:claude-sonnet-4-6`.
+So ADRA's `anthropic` + `claude-haiku-5-5` becomes the pydantic-ai model string
+`anthropic:claude-haiku-5-5`. Anthropic model ids are bare (no date suffix):
+`anthropic:claude-haiku-5-5`, `anthropic:claude-opus-4-8`, `anthropic:claude-sonnet-4-6`.
 
 Any provider **not** in that native map is reached as an **OpenAI-compatible** endpoint instead
 (`xai` / `deepseek` / `openrouter` / `together` / local `ollama`, or any custom base URL); see

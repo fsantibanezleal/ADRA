@@ -14,6 +14,7 @@ check" never diverges between code and prompts:
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 
 from adra.state import Finding, Severity, finding
@@ -33,6 +34,7 @@ class RubricItem:
         applies_to: Skills this item applies to; empty tuple == all skills.
         method: How to check it, the operational depth, also shown to the LLM.
         incident: The real case it was learned from.
+        impact: What goes wrong when a violation ships (the report's Impact column).
     """
 
     id: str
@@ -43,13 +45,16 @@ class RubricItem:
     applies_to: tuple[str, ...]
     method: str
     incident: str
+    impact: str = ""
 
-    def to_finding(self, evidence: str = "", source: str = "critic") -> Finding:
+    def to_finding(self, evidence: str = "", source: str = "critic",
+                   location: str = "") -> Finding:
         return finding(self.severity, self.category, f"{self.title}: {self.method}",
-                       evidence=evidence, source=source, rubric_id=self.id)
+                       evidence=evidence, source=source, rubric_id=self.id,
+                       impact=self.impact, location=location)
 
 
-RUBRIC: tuple[RubricItem, ...] = (
+_BASE: tuple[RubricItem, ...] = (
     RubricItem(
         "stale_merge_base", "Stale merge-base", Severity.MAJOR, "merge-base",
         "deterministic", ("pr_eval",),
@@ -219,35 +224,110 @@ RUBRIC: tuple[RubricItem, ...] = (
         "Recurring: one setpoint had three conflicting documented values."),
 )
 
+# What goes wrong when a violation ships: the Impact column of the review report.
+_IMPACT: dict[str, str] = {
+    "stale_merge_base": "The merge replays an old base and can revert work merged since.",
+    "destructive_deletions": "Files, tables or public functions disappear; consumers break "
+                             "and the loss may be unrecoverable.",
+    "dropped_bundle_resource": "The resource leaves the deployed bundle and is removed from "
+                               "the workspace on the next deploy.",
+    "bundle_validate": "The bundle fails to deploy, or deploys a broken configuration.",
+    "exact_ci_repro": "The build state is unverified; a red CI can merge as green.",
+    "zero_tests_no_data": "Coverage reports no data and the CI fails, or the logic ships "
+                          "untested.",
+    "test_discoverability": "The test never runs; its checks give false confidence.",
+    "unverified_claim": "A decision rests on an unproven cause and the real cause stays.",
+    "unverifiable_no_access": "Work stops on a false 'no access' while the real problem is "
+                              "a profile or grant mismatch.",
+    "conclusion_beyond_evidence": "A conclusion the probes do not support drives the next "
+                                  "change.",
+    "convention_conformance": "The change diverges from the repository's convention and "
+                              "costs every later reader.",
+    "contract_drift": "Downstream consumers of the contract break without warning.",
+    "swallowed_error": "Failures stay silent; partial results look complete.",
+    "minimum_functional": "Filler grows the maintenance surface without advancing the result.",
+    "blast_radius": "A failure reaches consumers beyond the change's scope and is hard to "
+                    "roll back.",
+    "language_leak": "Non-English content or AI-session markers reach a persisted artifact.",
+    "overclaim_language": "Readers act on a guarantee the output cannot give.",
+    "fixed_by_deletion": "The defect leaves the review without being fixed.",
+    "over_deletion_regression": "Unrelated declared keys vanish and behavior silently "
+                                "changes, for example a governed source falling back to a "
+                                "file.",
+    "feature_self_activates": "The feature turns itself on in production at merge.",
+    "validated_config_mismatch": "The shipped configuration was never validated.",
+    "premise_vs_prod": "The change rests on premises production does not hold.",
+    "aggressive_threshold_no_fallback": "Valid data is dropped silently with no fallback path.",
+    "driver_collect_oom": "The driver runs out of memory on a full-table collect.",
+    "temporary_exception_not_fix": "The exception expires and the problem returns.",
+    "warm_cache_not_evidence": "A cached result is taken as proof and the real path stays "
+                               "unverified.",
+    "conflicting_reference_values": "The value used is arbitrary among conflicting sources.",
+}
+
+RUBRIC: tuple[RubricItem, ...] = tuple(
+    dataclasses.replace(item, impact=_IMPACT[item.id]) for item in _BASE)
+
 _BY_ID = {item.id: item for item in RUBRIC}
+DETERMINISTIC_IDS: frozenset[str] = frozenset(
+    item.id for item in RUBRIC if item.kind == "deterministic")
+
+
+def _active():
+    """The rule set of the current run (``None`` outside a run): rubric overrides and
+    additions from the run's rules packs, read when its settings were built."""
+    from adra import runtime
+
+    ctx = runtime.current()
+    return getattr(ctx.settings, "rules", None) if ctx is not None else None
 
 
 def get(item_id: str) -> RubricItem:
-    """Return the rubric item with ``item_id`` (raises KeyError if unknown)."""
-    return _BY_ID[item_id]
+    """Return the rubric item with ``item_id`` (raises KeyError if unknown). Inside a run
+    the run's rules packs apply (a disabled item is still returned; its findings are
+    filtered out with the pack that disabled it)."""
+    rules = _active()
+    return rules.get(item_id) if rules is not None else _BY_ID[item_id]
 
 
 def find(item_id: str) -> RubricItem | None:
     """Return the rubric item with ``item_id``, or ``None`` when it is not in the rubric."""
-    return _BY_ID.get(item_id)
+    rules = _active()
+    return rules.find(item_id) if rules is not None else _BY_ID.get(item_id)
+
+
+def builtin_for_skill(skill: str, kind: str | None = None) -> list[RubricItem]:
+    """The built-in items applicable to ``skill`` (no pack applied)."""
+    out = [it for it in RUBRIC if not it.applies_to or skill in it.applies_to]
+    return [it for it in out if kind is None or it.kind == kind]
 
 
 def for_skill(skill: str, kind: str | None = None) -> list[RubricItem]:
-    """Items applicable to ``skill`` (cross-cutting items included).
+    """Items applicable to ``skill`` (cross-cutting items included; inside a run, with the
+    run's rules packs applied).
 
     Args:
         skill: The skill name.
         kind: Optional filter, ``"deterministic"`` or ``"semantic"``.
     """
-    out = [it for it in RUBRIC if not it.applies_to or skill in it.applies_to]
-    return [it for it in out if kind is None or it.kind == kind]
+    rules = _active()
+    if rules is not None:
+        return rules.for_skill(skill, kind)
+    return builtin_for_skill(skill, kind)
 
 
-def prompt_block(skill: str) -> str:
-    """Render the criteria applicable to ``skill`` for injection into a prompt. Each line
-    names the item id in backticks, the id a model finding must carry."""
+def render_block(items: list[RubricItem]) -> str:
+    """Render rubric items for a prompt; each line names the id a finding must carry."""
     lines = []
-    for it in for_skill(skill):
+    for it in items:
         tag = "MUST-BLOCK" if it.severity.is_blocking else "FLAG"
         lines.append(f"- [{tag}] `{it.id}` {it.title} · {it.method} (learned: {it.incident})")
     return "\n".join(lines)
+
+
+def prompt_block(skill: str, ids: tuple[str, ...] | None = None) -> str:
+    """Render the criteria applicable to ``skill`` (or exactly ``ids``, the rubric subset
+    of a playbook) for injection into a prompt."""
+    if ids is not None:
+        return render_block([it for i in ids if (it := find(i)) is not None])
+    return render_block(for_skill(skill))

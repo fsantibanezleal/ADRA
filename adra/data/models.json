@@ -1,0 +1,123 @@
+{
+  "schema_version": "adra-model-catalog/1",
+  "description": "Model catalog data. Each verified-doc value names the primary page it was read from and the date read; a value no primary page states is null. Config entries are the engine's configured provider defaults with every fact null. No credential is ever stored here.",
+  "sources": {
+    "anthropic-models-overview": {
+      "title": "Models overview",
+      "url": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "read_on": "2026-12-17"
+    },
+    "anthropic-pricing": {
+      "title": "Pricing",
+      "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "read_on": "2026-12-17"
+    }
+  },
+  "providers": {
+    "anthropic": {"live_listing": true},
+    "openai": {"live_listing": false},
+    "groq": {"live_listing": false},
+    "xai": {"live_listing": false},
+    "mistral": {"live_listing": false},
+    "deepseek": {"live_listing": false},
+    "openrouter": {"live_listing": false},
+    "together": {"live_listing": false},
+    "ollama": {"live_listing": false},
+    "google": {"live_listing": false}
+  },
+  "models": [
+    {
+      "id": "claude-fable-5-2",
+      "alias": "claude-fable-5-2",
+      "display_name": "Claude Fable 5.2",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 8.0,
+      "price_out_per_mtok": 40.0,
+      "source": "verified-doc",
+      "checked_at": "2026-12-17",
+      "sources": [
+        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {
+      "id": "claude-opus-5-5",
+      "alias": "claude-opus-5-5",
+      "display_name": "Claude Opus 5.5",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 4.0,
+      "price_out_per_mtok": 20.0,
+      "source": "verified-doc",
+      "checked_at": "2026-12-17",
+      "sources": [
+        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "alias": "claude-sonnet-5-5",
+      "display_name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 2.0,
+      "price_out_per_mtok": 10.0,
+      "source": "verified-doc",
+      "checked_at": "2026-12-17",
+      "sources": [
+        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "alias": "claude-haiku-5-5",
+      "display_name": "Claude Haiku 5.5",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 0.1,
+      "price_out_per_mtok": 0.5,
+      "source": "verified-doc",
+      "checked_at": "2026-12-17",
+      "sources": [
+        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"], "note": "the prices of prompts up to 100,000 tokens; the pricing page lists 0.50 in and 2.50 out per MTok for prompts over 100,000 tokens"}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {"id": "gpt-4o", "alias": null, "display_name": "gpt-4o", "provider": "openai", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "llama-3.3-70b-versatile", "alias": null, "display_name": "llama-3.3-70b-versatile", "provider": "groq", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "grok-4", "alias": null, "display_name": "grok-4", "provider": "xai", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "mistral-large-latest", "alias": null, "display_name": "mistral-large-latest", "provider": "mistral", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "deepseek-chat", "alias": null, "display_name": "deepseek-chat", "provider": "deepseek", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "openai/gpt-4o", "alias": null, "display_name": "openai/gpt-4o", "provider": "openrouter", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "alias": null, "display_name": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "provider": "together", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"},
+    {"id": "llama3.1", "alias": null, "display_name": "llama3.1", "provider": "ollama", "line": null, "context_window": null, "max_output": null, "price_in_per_mtok": null, "price_out_per_mtok": null, "source": "config", "checked_at": null, "sources": [], "notes": "the engine's configured default for this provider; no primary page was read, so every fact is null"}
+  ],
+  "defaults": {
+    "anthropic": {"plan": "claude-haiku-5-5", "generate": "claude-haiku-5-5", "critic": "claude-haiku-5-5", "judge": "claude-haiku-5-5", "refute": "claude-haiku-5-5"},
+    "mock": {"plan": "claude-haiku-5-5", "generate": "claude-haiku-5-5", "critic": "claude-haiku-5-5", "judge": "claude-haiku-5-5", "refute": "claude-haiku-5-5"},
+    "openai": {"plan": "gpt-4o", "generate": "gpt-4o", "critic": "gpt-4o", "judge": "gpt-4o", "refute": "gpt-4o"},
+    "groq": {"plan": "llama-3.3-70b-versatile", "generate": "llama-3.3-70b-versatile", "critic": "llama-3.3-70b-versatile", "judge": "llama-3.3-70b-versatile", "refute": "llama-3.3-70b-versatile"},
+    "xai": {"plan": "grok-4", "generate": "grok-4", "critic": "grok-4", "judge": "grok-4", "refute": "grok-4"},
+    "mistral": {"plan": "mistral-large-latest", "generate": "mistral-large-latest", "critic": "mistral-large-latest", "judge": "mistral-large-latest", "refute": "mistral-large-latest"},
+    "deepseek": {"plan": "deepseek-chat", "generate": "deepseek-chat", "critic": "deepseek-chat", "judge": "deepseek-chat", "refute": "deepseek-chat"},
+    "openrouter": {"plan": "openai/gpt-4o", "generate": "openai/gpt-4o", "critic": "openai/gpt-4o", "judge": "openai/gpt-4o", "refute": "openai/gpt-4o"},
+    "together": {"plan": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "generate": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "critic": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "judge": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "refute": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
+    "ollama": {"plan": "llama3.1", "generate": "llama3.1", "critic": "llama3.1", "judge": "llama3.1", "refute": "llama3.1"}
+  },
+  "fallback_provider": "mock"
+}

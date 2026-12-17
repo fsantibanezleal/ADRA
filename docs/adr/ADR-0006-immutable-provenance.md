@@ -15,3 +15,11 @@ memory. Aligns with internal-algorithmic-auditing, model-card, and W3C-PROV prac
 ## Consequences
 - Technical / operational / functional history all trace back to one auditable artifact.
 - Runs are replayable and diffable; nothing self-reported is taken on faith.
+
+## Amendment 2026-12-17 (issue 38): rules provenance and filtered findings
+`adra-run` 1.1.0 adds, additively: `run.started.rules` (the packs and every rubric, prompt,
+standard, language, filter and playbook item with its origin), `run.started.skill_origin`
+(built-in, entry point or the playbook file), `critic.verdict.filtered` (each filtered finding
+with its action, reason, origin and the severity before and after) and `impact` on every
+finding. A filtered finding never disappears: it is in the record and in the report's
+filtered table.

@@ -74,8 +74,9 @@ class DataProvider(Protocol):
 # --- intake builders: turn a PullRequest into an engine intake -------------------------
 
 def code_review_intake(pr: PullRequest, ci_command: str | list[str] | None = None) -> dict:
-    """Build a ``code_review`` intake from a pull request."""
-    intake: dict = {"diff": pr.diff}
+    """Build a ``code_review`` intake from a pull request (the title is the objective the
+    report's intended-change paragraph falls back to)."""
+    intake: dict = {"diff": pr.diff, "objective": pr.title}
     if ci_command:
         intake["ci_command"] = ci_command
     if pr.ci:

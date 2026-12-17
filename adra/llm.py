@@ -85,6 +85,11 @@ _CANNED: dict[Node, str] = {
         "rationale": "Smallest reversible scope, justified against an existing precedent (ADR-0008).",
         "open_question": "Confirm no other consumer needs the same cadence.",
         "decision_owner": "human"}),
+    Node.PLAYBOOK: json.dumps({
+        "summary": "Offline playbook run: deterministic findings carry the verdict; connect "
+                   "a provider for semantic findings.",
+        "semantic_findings": [],
+    }),
     Node.CRITIC: json.dumps({"clean": True, "blocking": [],
                              "notes": "Offline critic defers to the deterministic red-team checklist."}),
     Node.JUDGE: json.dumps({"scores": {}, "notes": "offline rubric judge"}),

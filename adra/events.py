@@ -1,5 +1,10 @@
-"""The ``adra-run`` contract, version 1.0.0: typed run events, run status, record lines,
+"""The ``adra-run`` contract, version 1.1.0: typed run events, run status, record lines,
 the run summary, and the run handle protocol.
+
+1.1.0 is additive over 1.0.0 (every 1.0.0 event still validates): a finding carries its
+``impact``; ``critic.verdict`` carries the ``filtered`` findings (dropped, downgraded, or
+a refused filter request, each with its reason and origin); ``run.started`` carries the
+run's ``rules`` provenance (packs and every pack-supplied item) and the ``skill_origin``.
 
 A run event is an immutable record with the run id, a per-run sequence number that
 starts at 1 and has no gaps, a timezone-aware UTC timestamp, a ``type`` and a typed
@@ -31,7 +36,7 @@ from pydantic import (
 )
 
 CONTRACT_NAME = "adra-run"
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "1.1.0"
 SCHEMA_ID = ("https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/"
              "adra-run.schema.json")
 
@@ -100,6 +105,21 @@ class FindingRecord(_Model):
     evidence: str = ""
     suggested_fix: str = ""
     source: str = ""
+    impact: str = ""
+
+
+class FilteredFindingRecord(_Model):
+    """A finding the filter stage acted on (since 1.1.0): ``drop`` (no longer in the
+    verdict), ``downgrade`` (kept at ``new_severity``) or ``refused`` (a filter request
+    the engine refused, such as an intent declaration aimed at a deterministic blocker;
+    the finding stays in the verdict)."""
+
+    finding: FindingRecord
+    action: Literal["drop", "downgrade", "refused"]
+    reason: str
+    origin: str
+    original_severity: SeverityName
+    new_severity: SeverityName | None = None
 
 
 class Usage(_Model):
@@ -124,6 +144,8 @@ class RunStartedPayload(_Model):
     settings: dict[str, Any]
     intake: TextBlob
     source: dict[str, Any] | None = None
+    rules: dict[str, Any] | None = None
+    skill_origin: str | None = None
 
 
 class NodeStartedPayload(_Model):
@@ -172,6 +194,7 @@ class CriticVerdictPayload(_Model):
     advisories: list[FindingRecord] = Field(default_factory=list)
     attacks_tried: list[str] = Field(default_factory=list)
     notes: str = ""
+    filtered: list[FilteredFindingRecord] = Field(default_factory=list)
 
 
 class RevisePayload(_Model):

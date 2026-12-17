@@ -6,9 +6,9 @@
 > A **client-agnostic, deterministic-first, adversarial-validation engine** that supports
 > the software lifecycle: it reviews PRs, designs and runs validation/refutation
 > experiments, writes documentation back, and **escalates to a human** exactly where a
-> senior engineer would. Governed by **LLM-as-Judge + a blocking adversarial critic**,
-> grounded by **deterministic tools**, with **immutable provenance**. Runs **offline with
-> no API key**.
+> senior engineer would. Governed by a **blocking adversarial critic**, grounded by
+> **deterministic tools**, with **immutable provenance**; a bias-mitigated judge compares
+> finished runs outside the loop. Runs **offline with no API key**.
 
 `pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.04.001`
 
@@ -75,7 +75,9 @@ intake ─▶ plan ─▶ ground (deterministic tools) ─▶ generate ─▶ CR
   the deterministic critic and the critic prompt, so "what we check" never drifts.
 - `adra/orchestrator.py` · the hand-rolled, **framework-free** state machine.
 - `adra/critic.py` · deterministic red-team pass (rubric-driven) + LLM semantic attacks.
-- `adra/judge.py` · rubric scoring with **swap-and-average** + reference anchoring.
+- `adra/judge.py` · a comparison API **outside the loop**: `compare_runs` scores the artifacts
+  of two stored runs with **swap-and-average** + reference anchoring, `rank_drafts` orders
+  candidate drafts; the run loop never calls it (accept or escalate stays with the critic).
 - `adra/llm.py` · the tiny ADRA-owned `ChatModel` seam: `mock` (offline) | any real provider
   via **pydantic-ai** (`provider:model`, config-only). No LangChain/LangGraph.
 - `adra/tools/` · each returns a `ToolResult` (git / CI / bundle / lang / discovery / sql).
@@ -135,7 +137,7 @@ result = await handle.wait()                 # status, decision, artifacts, reco
 - **Handle**: `id`, `status` (`queued`, `running`, `accepted`, `escalated`, `failed`,
   `cancelled`), `cancel()`, `wait()`, `events()`, `record_path`; `start_run_sync` and
   `run_skill` are the synchronous forms, `RunStore` lists runs and re-opens one from its record.
-- **Events** follow the versioned contract `adra-run` 1.0.0 (`adra/events.py`, schema in
+- **Events** follow the versioned contract `adra-run` 1.1.0 (`adra/events.py`, schema in
   `docs/contracts/adra-run.schema.json`): every node emits `node.started` / `node.finished`,
   tools emit `tool.result` (argv, exit code, duration, output hash), the critic emits
   `critic.verdict` (rubric id and severity per finding), and exactly one terminal event ends a run.
@@ -160,7 +162,44 @@ export ADRA_CLIENT_DIR=/path/to/your/standards   # or Settings(client_dir=...)
 ```
 
 The rubric references the suite by id and the prompts cite it; the engine code does not
-change per client.
+change per client. When the folder holds a `pack.yaml` it is also loaded as the first rules
+pack (below); a folder without one stays a plain standards suite.
+
+## Rules packs, playbooks and the model catalog
+
+A team adapts the review to its own rules with data, never with code:
+
+- **Rules pack** (`adra-rules-pack` 1.0.0, schema in
+  `docs/contracts/adra-rules-pack.schema.json`): a folder with `pack.yaml` and optional
+  `rubric/*.yaml` (override, disable or add semantic rubric items), `prompts/*.md`,
+  `standards/*.md`, `language.yaml` (per-path language rules, artifact kinds, leak
+  patterns), `filters.yaml` (drop or downgrade findings, each rule with its reason) and
+  `playbooks/*.yaml`. YAML is read with the safe loader, files outside the layout, links and
+  anything that looks like a credential are refused, and every pack is read once when the
+  settings are built, so a run never touches the pack folder.
+- **Playbook**: a declarative review flow (intake schema, deterministic tool steps, rubric
+  subset, prompt, artifact templates) that runs as a skill through the same loop. Skills
+  from other packages register through the `adra.skills` entry-point group; a name clash is
+  refused, never shadowed.
+- **Finding filter**: kept and filtered findings both reach the record and the report; a
+  deterministic BLOCKER is dropped only by a pack rule that names its rubric id, never by an
+  intent declaration.
+- **Report**: an intended-change paragraph, then one table with Severity, ID, Location,
+  Finding, Impact, Evidence and Source, then the filtered findings.
+- **Model catalog** (`adra/data/models.json`): ids, context windows, output limits and
+  prices taken only from the provider's pages, each with its URL and the date read, and null
+  otherwise; `python -m adra models` lists it offline, `--live` merges the provider's
+  model listing.
+
+```bash
+python -m adra run code_review --emulator-pr 101 \
+    --pack docs/contracts/examples/packs/example-review-pack
+python -m adra models
+```
+
+Guides: [`docs/guides/06_rules-packs-and-playbooks.md`](docs/guides/06_rules-packs-and-playbooks.md),
+[`docs/guides/07_model-catalog.md`](docs/guides/07_model-catalog.md) and
+[`docs/data-contract/05_review-report-and-filter.md`](docs/data-contract/05_review-report-and-filter.md).
 
 ## Connectors & emulator
 
@@ -194,10 +233,10 @@ can run anywhere with your own tokens; the console is the connected instance.
 
 ## Extending
 
-- **New criterion:** add a `RubricItem` to `adra/rubric.py` (it shows up in the critic
-  prompt and, if `kind="deterministic"`, wire its check in `critic.py`).
-- **New capability:** add a `Skill` subclass + a `prompts/<skill>.md`, register it in
-  `adra/skills/__init__.py`, add a `Node`.
+- **New criterion:** a semantic item goes in a rules pack (`rubric/*.yaml`); a deterministic
+  one is a `RubricItem` in `adra/rubric.py` with its check wired in `critic.py` or a tool.
+- **New capability:** a playbook in a rules pack, or a `Skill` subclass registered through
+  the `adra.skills` entry-point group (built-ins: `adra/skills/__init__.py`).
 - **New tool:** a function returning a `ToolResult`; call it from a skill's `ground`.
 - **New provider:** config only; set `ADRA_PROVIDER` / `ADRA_MODEL` / `ADRA_MODEL_<ROLE>`
   (pydantic-ai resolves the `provider:model`); no new code.

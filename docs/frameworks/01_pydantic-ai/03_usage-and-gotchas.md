@@ -16,7 +16,7 @@ auto-detects no provider and uses the offline `mock` (see [config](../../guides/
 export ADRA_PROVIDER=anthropic
 export ANTHROPIC_API_KEY=...           # BYOK; never stored by ADRA, never logged
 # optional: pin a model (defaults per provider otherwise)
-export ADRA_MODEL=claude-haiku-4-5
+export ADRA_MODEL=claude-haiku-5-5
 ```
 
 If `ADRA_PROVIDER` is unset, ADRA auto-detects the first provider whose key is present
@@ -27,7 +27,7 @@ If `ADRA_PROVIDER` is unset, ADRA auto-detects the first provider whose key is p
 
 | ADRA provider | How pydantic-ai reaches it | Default model (`adra/config.py`) | Key env |
 |---|---|---|---|
-| `anthropic` | native `anthropic:<model>` | `claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
+| `anthropic` | native `anthropic:<model>` | `claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
 | `openai` | native `openai:<model>` | `gpt-4o` | `OPENAI_API_KEY` |
 | `groq` | native `groq:<model>` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` |
 | `mistral` | native `mistral:<model>` | `mistral-large-latest` | `MISTRAL_API_KEY` |
@@ -38,7 +38,7 @@ If `ADRA_PROVIDER` is unset, ADRA auto-detects the first provider whose key is p
 | `together` | OpenAI-compatible base | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | `TOGETHER_API_KEY` |
 | `ollama` (local) | OpenAI-compatible base `http://localhost:11434/v1` | `llama3.1` | none |
 | any other | `ADRA_BASE_URL` + `ADRA_API_KEY` | n/a | n/a |
-| `mock` | offline, no network | `claude-haiku-4-5` (label only) | none |
+| `mock` | offline, no network | `claude-haiku-5-5` (label only) | none |
 
 The native vs OpenAI-compatible split is in `PydanticAIChatModel._model`: providers in
 `_PYDANTIC_AI_PREFIX` use the native model string; everything else builds an `OpenAIChatModel`
@@ -69,7 +69,7 @@ caches a `ChatModel` per `(provider, model)` and resolves it per role
 - **No per-call system_prompt API is assumed.** `generate` passes `f"{system}\n\n---\n\n{user}"`
   to `Agent.run_sync`, so the adapter stays framework-version-agnostic (it does not depend on a
   specific pydantic-ai `system_prompt` signature).
-- **Model ids are bare.** Use `claude-haiku-4-5`, not a date-suffixed variant.
+- **Model ids are bare.** Use `claude-haiku-5-5`, not a date-suffixed variant.
 - **Temperature / params are pydantic-ai's concern.** ADRA's `Settings.temperature`
   (default `0.0`) and `max_tokens` are passed through the factory; the seam does not pin any
   model-version-specific parameter.

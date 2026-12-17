@@ -15,18 +15,39 @@ _PROMPTS = Path(__file__).resolve().parent / "prompts"
 _DEFAULT_CLIENT = Path(__file__).resolve().parent / "clients" / "synthetic" / "northwind"
 
 
-def client_dir() -> Path:
-    """Resolve the active client's standards directory.
+def default_client_dir() -> Path:
+    """The bundled synthetic client's standards directory (no environment read)."""
+    return _DEFAULT_CLIENT
 
-    Defaults to the bundled synthetic client; override with ``ADRA_CLIENT_DIR`` to
-    ground ADRA on any client's governance suite (the engine stays client-agnostic).
+
+def client_dir() -> Path:
+    """Resolve the active client's standards directory for a caller outside a run.
+
+    Defaults to the bundled synthetic client; ``ADRA_CLIENT_DIR`` overrides it. Inside a
+    run the directory is the run's own ``Settings.client_dir`` (read once, when the
+    settings were built), never the process environment.
     """
+    run = _run_settings()
+    if run is not None:
+        return Path(run.client_dir)
     env = os.environ.get("ADRA_CLIENT_DIR")
     return Path(env) if env else _DEFAULT_CLIENT
 
 
+def _run_settings():
+    from adra import runtime
+
+    ctx = runtime.current()
+    return ctx.settings if ctx is not None else None
+
+
 def load_prompt(name: str) -> str:
-    """Load a prompt template from ``adra/prompts/<name>.md`` ('' if absent)."""
+    """Load a prompt template: inside a run, a rules pack's ``prompts/<name>.md`` when
+    one supplies it; otherwise ``adra/prompts/<name>.md`` ('' if absent)."""
+    run = _run_settings()
+    rules = getattr(run, "rules", None) if run is not None else None
+    if rules is not None and (text := rules.prompt(name)) is not None:
+        return text
     path = _PROMPTS / f"{name}.md"
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
@@ -40,7 +61,7 @@ def load_standard(relpath: str) -> str:
 
     Returns:
         The document text, or '' if it does not exist. Point ADRA at a different client
-        with the ``ADRA_CLIENT_DIR`` environment variable (or ``Settings.client_dir``).
+        with ``Settings.client_dir`` (``ADRA_CLIENT_DIR`` when the settings are built).
     """
     path = client_dir() / relpath
     return path.read_text(encoding="utf-8") if path.exists() else ""

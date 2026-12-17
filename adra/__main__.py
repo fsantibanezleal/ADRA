@@ -1,16 +1,23 @@
 """``python -m adra``: drive the run API from a terminal.
 
     python -m adra run code_review --emulator-pr 101 --events
+    python -m adra run code_review --emulator-pr 101 --pack path/to/pack
     python -m adra run improve --intake intake.json --runs-dir runs
+    python -m adra run <playbook> --intake intake.json --playbooks path/to/playbooks
     python -m adra runs list
     python -m adra runs show <run_id>
+    python -m adra runs compare <run_a> <run_b>
+    python -m adra models [--provider anthropic] [--live]
     python -m adra version
 
 ``run`` streams the run's events (``--events`` prints each one as a JSON line), writes
 the record under ``--runs-dir`` and exits 0 when accepted, 2 when escalated, 1 when
 failed and 130 when cancelled (Ctrl+C cancels the run, which ends with
-``run.cancelled``). Settings come from the environment and ``.env``
-(:func:`adra.load_settings`); offline by default.
+``run.cancelled``). ``--pack`` (repeatable, in order) adds a rules pack and
+``--playbooks`` a playbook directory. Settings come from the environment and ``.env``
+(:func:`adra.load_settings`); offline by default. ``runs compare`` prints the judge's
+comparison of two stored runs as JSON; ``models`` prints the model catalog as JSON (a
+live listing only with ``--live`` and a configured key).
 """
 
 from __future__ import annotations
@@ -60,20 +67,42 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--events", action="store_true", help="print every event as a JSON line")
     run.add_argument("--external", action="store_true",
                      help="allow tools and connectors to call out (default: read-only)")
+    run.add_argument("--pack", action="append", default=[],
+                     help="a rules pack directory (repeatable; a later pack wins by id)")
+    run.add_argument("--playbooks", action="append", default=[],
+                     help="a directory of playbooks (repeatable)")
 
-    runs = sub.add_parser("runs", help="list or show recorded runs")
-    runs.add_argument("action", choices=["list", "show"])
+    runs = sub.add_parser("runs", help="list, show or compare recorded runs")
+    runs.add_argument("action", choices=["list", "show", "compare"])
     runs.add_argument("run_id", nargs="?")
+    runs.add_argument("other_run_id", nargs="?")
     runs.add_argument("--runs-dir", default="runs")
+
+    models = sub.add_parser("models", help="print the model catalog as JSON")
+    models.add_argument("--provider", help="only this provider's models")
+    models.add_argument("--live", action="store_true",
+                        help="also read the provider's live listing (needs a key)")
 
     sub.add_parser("version", help="print the engine and contract versions")
     return p
 
 
+def _models(args: argparse.Namespace) -> int:
+    from adra.catalog import list_models
+
+    catalog = list_models(load_settings(), provider=args.provider, live=args.live)
+    print(catalog.model_dump_json(indent=2))
+    return 0
+
+
 def _run(args: argparse.Namespace) -> int:
-    overrides = {"allow_external_calls": True} if args.external else {}
+    overrides: dict = {"allow_external_calls": True} if args.external else {}
     if args.runs_dir:
         overrides["runs_dir"] = Path(args.runs_dir)
+    if args.pack:
+        overrides["rules_packs"] = [Path(p) for p in args.pack]
+    if args.playbooks:
+        overrides["playbook_dirs"] = [Path(p) for p in args.playbooks]
     settings = load_settings(**overrides)
     intake = json.loads(Path(args.intake).read_text(encoding="utf-8")) if args.intake else None
     source = None
@@ -108,8 +137,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "version":
         print(f"adra {resolve_version()}  contract adra-run {CONTRACT_VERSION}")
         return 0
+    if args.cmd == "models":
+        return _models(args)
     if args.cmd == "runs":
         store = RunStore(args.runs_dir)
+        if args.action == "compare":
+            if not (args.run_id and args.other_run_id):
+                print("runs compare <run_a> <run_b>: pass two run ids", file=sys.stderr)
+                return 1
+            try:
+                comparison = store.compare(args.run_id, args.other_run_id,
+                                           settings=load_settings())
+            except (KeyError, ValueError) as exc:
+                print(f"cannot compare: {exc}", file=sys.stderr)
+                return 1
+            print(json.dumps(comparison.to_dict(), indent=2, sort_keys=True))
+            return 0
         if args.action == "list":
             for s in store.list():
                 print(f"{s.run_id}  {s.skill:<12} {s.status:<10} events={s.events} "

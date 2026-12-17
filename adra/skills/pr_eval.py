@@ -10,13 +10,26 @@ from __future__ import annotations
 
 from typing import Any
 
+from adra import report
 from adra.config import Settings
 from adra.llm import invoke_text
 from adra.nodes import Node
 from adra.skills.base import GroundStep, Skill, load_prompt
 from adra.state import RunState
-from adra.tools import bundle_tools, ci_tools, git_tools, lang_tools
+from adra.tools import bundle_tools, ci_tools, git_tools, lang_tools, revision_tools
 from adra.utils import parse_json
+
+
+def _has_removed_lines(diff: str) -> bool:
+    return any(line.startswith("-") and not line.startswith("--- ")
+               for line in (diff or "").splitlines())
+
+
+def _declared_removals(intake: dict[str, Any]) -> list[str]:
+    declared = intake.get("intended_change")
+    if isinstance(declared, dict):
+        return [str(k) for k in declared.get("removed_keys") or []]
+    return []
 
 PR_BODY_TEMPLATE = """## Objective
 {objective}
@@ -46,9 +59,15 @@ class PrEvalSkill(Skill):
 
     def plan(self, model, settings, state):
         tools = ["merge_base_health", "bundle_validate", "lang_scan"]
+        if self._resolves_keys(state.intake):
+            tools.append("removed_keys")
         if state.intake.get("ci_command"):
             tools.append("ci_command")
         return {"skill": self.name, "tools": tools}
+
+    @staticmethod
+    def _resolves_keys(intake: dict[str, Any]) -> bool:
+        return bool(intake.get("revisions")) or _has_removed_lines(intake.get("diff", ""))
 
     def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
         i = state.intake
@@ -59,8 +78,17 @@ class PrEvalSkill(Skill):
             ("bundle_validate", lambda: bundle_tools.bundle_validate(
                 settings.repo_path, target=i.get("bundle_target", "dev"),
                 allow_external=settings.allow_external_calls, fixture=i.get("bundle_fixture"))),
-            ("lang_scan", lambda: lang_tools.scan_language(i.get("pr_body_draft", ""))),
+            ("lang_scan", lambda: lang_tools.scan_language(i.get("pr_body_draft", ""),
+                                                           kind="doc")),
         ]
+        # Removed declared keys (over_deletion_regression), resolved across the intake's
+        # revisions or the two sides of the diff; a key the intake declares is not a blocker.
+        if self._resolves_keys(i):
+            revisions = i.get("revisions") or {}
+            steps.append(("removed_keys", lambda: revision_tools.removed_keys(
+                before=revisions.get("before"), after=revisions.get("after"),
+                diff="" if revisions else i.get("diff", ""),
+                allowed=_declared_removals(i))))
         # A declared CI command is reproduced too (the exact CI rule then applies).
         if (ci_cmd := i.get("ci_command")):
             steps.append(("ci_command", lambda: ci_tools.run_ci_command(
@@ -94,6 +122,7 @@ class PrEvalSkill(Skill):
             changes=d.get("changes", ""), not_touched=d.get("not_touched", ""),
             validation=d.get("validation", ""), risks=d.get("risks", ""),
             test_plan=d.get("test_plan", ""), work_item=d.get("work_item", i.get("work_item", "")))
-        verdict = (f"# PR evaluation: {d.get('verdict','?')} ({state.decision})\n\n"
-                   f"{d.get('summary','')}\n")
+        verdict = report.render_for(
+            state, f"PR evaluation: {d.get('verdict', '?')} ({state.decision})",
+            summary=str(d.get("summary", "")))
         return {"pr_verdict.md": verdict, "pr_body.md": body}

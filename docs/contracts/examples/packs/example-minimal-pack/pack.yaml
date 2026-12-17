@@ -1,0 +1,3 @@
+name: example-minimal-pack
+version: 1.0.0
+description: The smallest useful pack, one rubric file that disables a built-in item.

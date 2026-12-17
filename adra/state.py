@@ -48,6 +48,8 @@ class Finding:
         source: Where the finding came from, e.g. a tool name or ``"critic"``.
         rubric_id: The :mod:`adra.rubric` item the finding violates (``"semantic"`` for a
             model finding outside the rubric; empty when no item applies).
+        impact: What goes wrong if the finding is left as is (from the rubric item, or
+            stated by the model for a semantic finding).
     """
 
     severity: Severity
@@ -58,6 +60,7 @@ class Finding:
     suggested_fix: str = ""
     source: str = ""
     rubric_id: str = ""
+    impact: str = ""
 
     @property
     def is_blocking(self) -> bool:
@@ -156,6 +159,9 @@ class CriticVerdict:
     notes: str = ""
     advisories: list[Finding] = field(default_factory=list)
     grounding_only: bool = False
+    #: The finding filter's actions (adra.filters.FilteredFinding): dropped, downgraded
+    #: and refused filter requests, each with its reason and origin.
+    filtered: list[Any] = field(default_factory=list)
 
     @property
     def messages(self) -> list[str]:
@@ -170,6 +176,7 @@ class CriticVerdict:
             "advisories": [f.to_dict() for f in self.advisories],
             "attacks_tried": self.attacks_tried,
             "notes": self.notes,
+            "filtered": [e.to_record().model_dump() for e in self.filtered],
         }
 
 

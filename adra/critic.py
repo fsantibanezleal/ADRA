@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from adra import rubric
+from adra.filters import apply_filters
 from adra.llm import ChatModel, invoke_text
 from adra.nodes import Node
 from adra.state import CriticVerdict, Finding, RunState, Severity
@@ -36,22 +37,42 @@ SEMANTIC = "semantic"
 
 
 def _draft_text(state: RunState) -> str:
-    """Flatten the current draft (str or structured) to searchable text."""
+    """Flatten the authored part of the current draft (str or structured) to searchable
+    text; the tool findings a skill copies into its draft are tool output, not authored
+    text, so they are left out."""
     draft = state.draft
     if isinstance(draft, dict):
-        return " ".join(str(v) for v in draft.values())
+        return " ".join(str(v) for k, v in draft.items() if k != "deterministic_findings")
     return str(draft or "")
+
+
+def _skill(state: RunState) -> Any:
+    from adra.skills import resolve_skill
+
+    try:
+        return resolve_skill(state.skill)
+    except (KeyError, ValueError):
+        return None
+
+
+def rubric_items(state: RunState) -> list[rubric.RubricItem]:
+    """The rubric items of the run's skill: a playbook's own subset, or every item that
+    applies to the skill (packs applied, disabled items left out)."""
+    ids = getattr(_skill(state), "rubric_ids", None)
+    if ids is None:
+        return rubric.for_skill(state.skill)
+    enabled = {it.id for it in rubric.for_skill(state.skill)} | set(ids)
+    disabled = set(getattr(rubric._active(), "disabled", {}) or {})
+    return [it for i in ids if i in enabled and i not in disabled
+            and (it := rubric.find(i)) is not None]
 
 
 def requires_ci_reproduction(state: RunState) -> bool:
     """The exact CI reproduction check applies when the skill grounds CI itself or the
     intake declares a CI command (and the rubric item applies to the skill)."""
-    item = rubric.get("exact_ci_repro")
-    if item.applies_to and state.skill not in item.applies_to:
+    if "exact_ci_repro" not in {it.id for it in rubric_items(state)}:
         return False
-    from adra.skills import SKILLS
-
-    skill = SKILLS.get(state.skill)
+    skill = _skill(state)
     return bool(getattr(skill, "grounds_ci", False) or state.intake.get("ci_command"))
 
 
@@ -95,14 +116,21 @@ def deterministic_attacks(state: RunState) -> list[Finding]:
                 break
 
     # Language + AI-session-leak scan over the draft text itself.
-    blocking.extend(lang_tools.scan_language(text).blocking)
+    blocking.extend(lang_tools.scan_language(text, kind="doc", location="draft").blocking)
     return blocking
 
 
-def _system(skill: str) -> str:
-    """Build the critic system prompt: the externalized role + the skill's rubric."""
+def _system(skill: str, state: RunState | None = None) -> str:
+    """Build the critic system prompt: the externalized role (a pack may supply it), the
+    skill's rubric, and the standards the run's rules packs supply."""
     base = load_prompt("critic") or "You are an adversarial reviewer. Break the draft."
-    return f"{base}\n\n## Criteria for `{skill}` (the rubric)\n{rubric.prompt_block(skill)}"
+    items = rubric_items(state) if state is not None else rubric.for_skill(skill)
+    text = f"{base}\n\n## Criteria for `{skill}` (the rubric)\n{rubric.render_block(items)}"
+    standards = getattr(rubric._active(), "standards", ()) or ()
+    if standards:
+        text += "\n\n## Standards (rules packs)\n" + "\n\n".join(
+            f"### {name}\n{body.strip()}" for name, body, _ in standards)
+    return text
 
 
 def map_model_finding(raw: Any) -> Finding:
@@ -115,19 +143,20 @@ def map_model_finding(raw: Any) -> Finding:
         location = str(raw.get("location") or "")
         evidence = str(raw.get("evidence") or "")
         fix = str(raw.get("suggested_fix") or "")
+        impact = str(raw.get("impact") or "")
     else:
-        rid, message, location, evidence, fix = "", str(raw), "", "", ""
+        rid, message, location, evidence, fix, impact = "", str(raw), "", "", "", ""
     item = rubric.find(rid) if rid else None
     if item is not None:
         return Finding(severity=item.severity, category=item.category, message=message,
                        location=location, evidence=evidence, suggested_fix=fix,
-                       source="critic-llm", rubric_id=item.id)
+                       source="critic-llm", rubric_id=item.id, impact=impact or item.impact)
     if rid and rid != SEMANTIC:
         note = f"model rubric_id {rid!r} is not in the rubric"
         evidence = f"{note}; {evidence}" if evidence else note
     return Finding(severity=Severity.MAJOR, category=SEMANTIC, message=message,
                    location=location, evidence=evidence, suggested_fix=fix,
-                   source="critic-llm", rubric_id=SEMANTIC)
+                   source="critic-llm", rubric_id=SEMANTIC, impact=impact)
 
 
 def llm_critique(model: ChatModel, system: str, state: RunState) -> tuple[list[Finding], str]:
@@ -157,11 +186,12 @@ def _rank(findings: list[Finding]) -> list[Finding]:
 
 
 def _dedupe(findings: list[Finding]) -> list[Finding]:
-    """Drop duplicates by (category, message), preserving order."""
-    seen: set[tuple[str, str]] = set()
+    """Drop duplicates by (category, message, location), preserving order: one rubric
+    item at two locations is two findings."""
+    seen: set[tuple[str, str, str]] = set()
     out: list[Finding] = []
     for f in findings:
-        key = (f.category, f.message)
+        key = (f.category, f.message, f.location)
         if key not in seen:
             seen.add(key)
             out.append(f)
@@ -229,7 +259,7 @@ def criticize(model: ChatModel, state: RunState, settings=None,
         finding survives. Findings are deduped by (category, message) and ranked
         most-severe first; non-blocking model findings are kept as advisories.
     """
-    system = _system(state.skill)
+    system = _system(state.skill, state)
     runs = max(1, getattr(settings, "critic_runs", 1)) if settings is not None else 1
 
     # Semantic candidates, optionally aggregated over independent passes (recall).
@@ -249,8 +279,20 @@ def criticize(model: ChatModel, state: RunState, settings=None,
             and getattr(settings, "provider", "mock") != "mock"):
         semantic = refute_candidates(refuter or model, state, semantic)
 
-    blocking = _rank(_dedupe(deterministic_attacks(state) + semantic))
-    attacks = [it.id for it in rubric.for_skill(state.skill)]
+    found = _dedupe(deterministic_attacks(state) + semantic)
+    # The finding filter (I-11): after the critic, before the decision. Kept and filtered
+    # findings both reach the record; the decision reads the filtered verdict.
+    rules = getattr(settings, "rules", None) or rubric._active()
+    if rules is None:
+        from adra.rules_pack import builtin_rules
+
+        rules = builtin_rules()
+    outcome = apply_filters(found + advisories, intake=state.intake, rules=rules,
+                            deterministic_ids=rubric.DETERMINISTIC_IDS)
+    blocking = _rank([f for f in outcome.kept if f.is_blocking])
+    advisories = [f for f in outcome.kept if not f.is_blocking]
+    attacks = [it.id for it in rubric_items(state)]
     return CriticVerdict(clean=not blocking, blocking=blocking, attacks_tried=attacks,
                          notes=" ".join(notes_parts), advisories=advisories,
-                         grounding_only=is_grounding_only(blocking, state))
+                         grounding_only=is_grounding_only(blocking, state),
+                         filtered=outcome.filtered)

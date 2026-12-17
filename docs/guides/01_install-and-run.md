@@ -40,7 +40,7 @@ A `.env` is loaded if present (a minimal built-in loader; explicit env vars alwa
 | Env var | Default | Meaning |
 |---|---|---|
 | `ADRA_PROVIDER` | auto (first present key, else `mock`) | LLM provider: `mock`/`anthropic`/`openai`/`groq`/`xai`/`mistral`/`deepseek`/`openrouter`/`together`/`ollama` |
-| `ADRA_MODEL` | per-provider default | model id (e.g. `claude-haiku-4-5`, `gpt-4o`) |
+| `ADRA_MODEL` | per-provider default | model id (e.g. `claude-haiku-5-5`, `gpt-4o`) |
 | `ADRA_MODEL_{PLAN,GENERATE,CRITIC,JUDGE}` | – | per-role override, `provider:model` or `model` |
 | `ADRA_TEMPERATURE` | `0.0` | sampling temperature |
 | `ADRA_MAX_TOKENS` | `4096` | max tokens |
