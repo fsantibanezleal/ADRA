@@ -13,7 +13,7 @@ from typing import Any
 from adra.config import Settings
 from adra.llm import invoke_text
 from adra.nodes import Node
-from adra.skills.base import Skill, load_prompt
+from adra.skills.base import GroundStep, Skill, load_prompt
 from adra.state import RunState, ToolResult
 from adra.tools import lang_tools
 
@@ -53,14 +53,14 @@ class DocumentSkill(Skill):
     def plan(self, model, settings, state):
         return {"skill": self.name, "doc_type": state.intake.get("doc_type", "pr")}
 
-    def ground(self, settings: Settings, state: RunState) -> dict[str, ToolResult]:
+    def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
         # Grounding for documentation = the source-of-truth gap table + a leak scan
         # of the material we are about to write.
         gaps = state.intake.get("doc_gaps", [])
-        return {
-            "doc_gap": ToolResult(tool="doc_gap", data={"gaps": gaps}),
-            "lang_scan": lang_tools.scan_language(state.intake.get("summary", "")),
-        }
+        return [
+            ("doc_gap", lambda: ToolResult(tool="doc_gap", data={"gaps": gaps})),
+            ("lang_scan", lambda: lang_tools.scan_language(state.intake.get("summary", ""))),
+        ]
 
     def generate(self, model, settings, state) -> Any:
         doc_type = state.intake.get("doc_type", "pr")

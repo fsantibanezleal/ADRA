@@ -143,9 +143,9 @@ def run_sequence(bk, W, H):
         ("gear", "Tools", "merge-base health · bundle validate · lang scan → ToolResult[]", T.BLUE),
         ("spark", "Skill", "generate verdict + PR body (a blocker forces changes-requested)", T.DPURPLE),
         ("shield", "Critic", "deterministic rubric + LLM attacks → CriticVerdict", T.RED),
-        ("loop", "Loop", "revise → critic, until clean or max_rounds (else escalate)", T.AMBER),
+        ("loop", "Loop", "revise → critic, until clean or max_rounds; grounding-only blockers escalate at once", T.AMBER),
         ("doc", "Finalize", "pr_verdict.md · pr_body.md", T.GREEN),
-        ("clock", "Provenance", "write runs/<id>.json", T.CYAN),
+        ("clock", "Provenance", "append runs/<id>.jsonl, seal, verify", T.CYAN),
     ]
     x, y, w, h, gap = 80, 96, 1120, 64, 14
     for i, (ic, who, what, acc) in enumerate(steps):

@@ -19,4 +19,5 @@ class Node(str, Enum):
     DOCUMENT = "document"
     DECIDE = "decide"
     CRITIC = "critic"
+    REVISE = "revise"
     JUDGE = "judge"

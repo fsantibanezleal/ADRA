@@ -37,8 +37,9 @@ prompt `adra/prompts/pr_eval.md`.
 
 A branch 8–12 commits behind `main`, deleting a notebook, renaming a resource `.yml → .yml.t`, with
 a failing `bundle validate`. Grounding raises MAJOR stale-base + BLOCKER deletion + BLOCKER dropped
-resource + BLOCKER bundle. Verdict forced to `changes-requested`; blockers survive `max_rounds`;
-decision **escalate**. This is the reference run traced in
+resource + BLOCKER bundle. Verdict forced to `changes-requested`; every blocker comes from
+grounding, so the run escalates after one critic pass with no revision round; decision
+**escalate**. This is the reference run traced in
 [../architecture/04_run-sequence.md](../architecture/04_run-sequence.md).
 
 ## Invoke

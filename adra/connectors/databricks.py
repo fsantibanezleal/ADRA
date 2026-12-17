@@ -14,14 +14,20 @@ Degrades cleanly: if the SDK is missing, or credentials/warehouse are absent, a 
 :class:`RuntimeError` is raised at construction / probe time rather than failing opaque.
 Requires the ``databricks`` extra: ``pip install adra[databricks]``.
 
-Auth: the SDK's unified config resolves host + token from the environment / a profile
-(``DATABRICKS_HOST`` + ``DATABRICKS_TOKEN``, OAuth, Azure CLI, etc.); the warehouse id
-comes from ``DATABRICKS_WAREHOUSE_ID`` or is passed in.
+Auth: a Databricks CLI profile (``profile=`` or a :class:`DatabricksProfileSource`), a
+credential source with a token and host, or an explicit host + token. Only when none of
+them is given does the SDK's unified config resolve the rest of its chain from the
+environment (``DATABRICKS_HOST`` + ``DATABRICKS_TOKEN``, OAuth, Azure CLI, etc.); the
+warehouse id is passed in or read from ``DATABRICKS_WAREHOUSE_ID`` in that legacy case.
 """
 
 from __future__ import annotations
 
 import os
+from typing import Any
+
+from adra.connectors.credentials import CredentialSource
+from adra.health import Health, timed
 
 # Statements that mutate state, rejected in-loop as a second line of defence behind a
 # SELECT-only grant. The connector is for read-only experiment probes only.
@@ -46,6 +52,8 @@ class DatabricksData:
         schema: str | None = None,
         wait_timeout: str = "30s",
         allow_external: bool = False,
+        profile: str | None = None,
+        credentials: CredentialSource | None = None,
     ) -> None:
         try:
             from databricks.sdk import WorkspaceClient
@@ -57,17 +65,36 @@ class DatabricksData:
         self.catalog = catalog
         self.schema = schema
         self.wait_timeout = wait_timeout
-        self.warehouse_id = warehouse_id or os.environ.get("DATABRICKS_WAREHOUSE_ID")
+        explicit = bool(profile or token or credentials is not None)
+        self.warehouse_id = warehouse_id or (
+            None if explicit else os.environ.get("DATABRICKS_WAREHOUSE_ID"))
         if not self.warehouse_id:
             raise RuntimeError(
                 "Databricks needs a SQL warehouse id (pass warehouse_id= or set "
                 "DATABRICKS_WAREHOUSE_ID)."
             )
-        kwargs = {}
-        if host or os.environ.get("DATABRICKS_HOST"):
-            kwargs["host"] = host or os.environ["DATABRICKS_HOST"]
-        if token or os.environ.get("DATABRICKS_TOKEN"):
-            kwargs["token"] = token or os.environ["DATABRICKS_TOKEN"]
+        kwargs: dict[str, Any] = {}
+        if profile:
+            kwargs["profile"] = profile
+        elif credentials is not None:
+            cred = credentials.resolve()
+            if cred is not None and cred.kind == "profile":
+                kwargs["profile"] = cred.profile
+                if cred.host:
+                    kwargs["host"] = cred.host
+            elif cred is not None:
+                if host or cred.host:
+                    kwargs["host"] = host or cred.host
+                kwargs["token"] = cred.value()
+        elif token:
+            kwargs["token"] = token
+        if host and "host" not in kwargs and "profile" not in kwargs:
+            kwargs["host"] = host
+        if not explicit and not host and os.environ.get("DATABRICKS_HOST"):
+            kwargs["host"] = os.environ["DATABRICKS_HOST"]
+        if not explicit and os.environ.get("DATABRICKS_TOKEN"):
+            kwargs["token"] = os.environ["DATABRICKS_TOKEN"]
+        self.profile = kwargs.get("profile")
         try:
             # The SDK resolves the rest of the auth chain (profile, OAuth, Azure CLI…).
             self._client = WorkspaceClient(**kwargs)
@@ -75,6 +102,18 @@ class DatabricksData:
             raise RuntimeError(
                 f"Databricks auth failed (no usable credentials): {exc}"
             ) from exc
+
+    def health(self) -> Health:
+        """Ask the workspace who the caller is (``current_user.me``); read-only."""
+        target = f"databricks:{self.profile or 'workspace'}"
+
+        def probe() -> tuple[str, str]:
+            try:
+                me = self._client.current_user.me()
+            except Exception as exc:  # noqa: BLE001 - any SDK auth failure means unusable
+                return "unavailable", f"{type(exc).__name__}: {exc}"
+            return "ok", f"authenticated as {getattr(me, 'user_name', None) or getattr(me, 'userName', '?')}"
+        return timed(target, probe)
 
     def _guard(self, sql: str) -> None:
         head = sql.lstrip().lower()

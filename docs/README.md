@@ -7,8 +7,8 @@ to a human** exactly where a senior engineer would. The substance lives in **det
 tools** + a **shared typed rubric**; an LLM is the semantic layer on top, so the whole engine,
 and its test suite, **runs offline with no API key** (the deterministic `mock` provider).
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · the engine core has **zero required
-third-party dependencies**.
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · the engine core requires **one third-party
+package, pydantic** (typed run events, per-run settings); providers and connectors are extras.
 
 ```
 intake ─▶ plan ─▶ ground (deterministic tools) ─▶ generate ─▶ CRITIC ─┐

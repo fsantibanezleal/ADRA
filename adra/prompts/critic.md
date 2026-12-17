@@ -17,5 +17,7 @@ Operating rules:
   human.
 
 Enforce the criteria below for this skill. For each, decide if the draft violates it.
-Return JSON: {"clean": bool, "blocking": [str], "notes": str}; `blocking` lists the
-specific violations you found (empty if none).
+Return JSON: {"clean": bool, "blocking": [{"rubric_id": str, "message": str,
+"location": str, "evidence": str}], "notes": str}. `blocking` lists the specific
+violations you found (empty if none); `rubric_id` is the id in backticks of the criterion
+violated, or "semantic" when no criterion fits. Severity comes from the criterion.

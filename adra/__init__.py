@@ -16,21 +16,45 @@ platform or a synthetic one.
 
 The package runs offline with a deterministic ``mock`` provider (no API key required)
 and switches to a real provider (e.g. Anthropic Claude) when its key is present.
+
+The run API (:mod:`adra.run`) lets an application drive runs: typed live events
+(:mod:`adra.events`, contract ``adra-run``), a handle with status and cancel, an
+incremental record, and per-run settings.
 """
 
-from adra.config import Settings, load_settings
+from adra._version import resolve_version
+from adra.config import Limits, Settings, load_settings
 from adra.orchestrator import Orchestrator
+from adra.run import (
+    PullRequestSource,
+    RunHandle,
+    RunResult,
+    RunStore,
+    run_skill,
+    start_run,
+    start_run_sync,
+)
 from adra.state import CriticVerdict, Finding, RunState, Severity, ToolResult
 
 __all__ = [
-    "Settings",
-    "load_settings",
-    "Orchestrator",
+    "CriticVerdict",
     "Finding",
+    "Limits",
+    "Orchestrator",
+    "PullRequestSource",
+    "RunHandle",
+    "RunResult",
+    "RunState",
+    "RunStore",
+    "Settings",
     "Severity",
     "ToolResult",
-    "CriticVerdict",
-    "RunState",
+    "load_settings",
+    "run_skill",
+    "start_run",
+    "start_run_sync",
 ]
 
-__version__ = "0.4.1"  # PEP 440 package version; display/tag version is v0.04.001 (see VERSION)
+# PEP 440 version of the installed distribution (the VERSION file is the fallback for an
+# uninstalled source tree; its display form is X.XX.XXX).
+__version__ = resolve_version()

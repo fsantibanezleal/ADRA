@@ -8,10 +8,12 @@ Read order: 04 → **05**. Landing: [methodologies.md](./methodologies.md).
 
 ## The escalation mechanic
 
-In `orchestrator.run`, after the critic loop:
+In the run loop (`RunHandle._loop`, `adra/run.py`), after the critic loop:
 
 - `decision = "accepted"` only when the critic returns clean.
-- `decision = "escalate"` when blocking findings survive `max_rounds` (default 3) revisions.
+- `decision = "escalate"` at once when every blocking finding comes from deterministic grounding
+  (a revision of the draft cannot clear it), else when blocking findings survive `max_rounds`
+  (default 3) revisions. The `run.decided` event and the summary carry the reason.
 
 The default `revise` (`skills/base.py`) records the unresolved blockers on the draft, so the loop
 **cannot mask** a blocker into a false "accepted". The CLI returns a non-zero exit code on

@@ -1,8 +1,9 @@
 """Databricks SQL warehouse probe (deterministic).
 
 The first-choice tool for validation experiments: an ad-hoc SQL statement against
-the shared SQL warehouse (no interactive cluster). Real mode shells out to the
-``databricks`` CLI; ``fixture`` mode replays a captured ``data_array`` so
+the shared SQL warehouse (no interactive cluster). Real mode runs the ``databricks``
+CLI as an argv list through the command helper (the statement travels inside one JSON
+argument, never through a shell); ``fixture`` mode replays a captured ``data_array`` so
 experiments are reproducible offline.
 
 Encodes the access-troubleshooting contract: never conclude "no access" without
@@ -12,10 +13,10 @@ checking profile / warehouse / grants first (the :data:`PREFLIGHT` checklist).
 from __future__ import annotations
 
 import json
-import subprocess
 from typing import Any
 
 from adra.state import ToolResult
+from adra.tools.commands import CommandError, run_command
 
 PREFLIGHT = [
     "profile matches the catalog env (prod for prod_*, dev for dev_*)",
@@ -61,13 +62,19 @@ def sql_probe(
 
     payload = json.dumps({"warehouse_id": warehouse_id, "statement": statement,
                           "wait_timeout": "30s", "format": "JSON_ARRAY"})
-    proc = subprocess.run(
-        ["databricks", "api", "post", "/api/2.0/sql/statements", "--profile", profile,
-         "--json", payload], capture_output=True, text=True, timeout=120)
+    argv = ["databricks", "api", "post", "/api/2.0/sql/statements", "--profile", profile,
+            "--json", payload]
     try:
-        rows = json.loads(proc.stdout or "{}").get("result", {}).get("data_array", [])
-    except json.JSONDecodeError:
+        result = run_command(argv, timeout_s=120)
+    except CommandError as exc:
+        return ToolResult(tool="sql_probe", ran=False, command=argv, reason=f"not run: {exc}",
+                          data={"statement": statement, "preflight": PREFLIGHT})
+    try:
+        rows = json.loads(result.output or "{}").get("result", {}).get("data_array", [])
+    except (json.JSONDecodeError, AttributeError):
         rows = []
-    return ToolResult(tool="sql_probe",
+    return ToolResult(tool="sql_probe", command=argv, exit_code=result.exit_code,
+                      duration_ms=result.duration_ms, timed_out=result.timed_out,
+                      output=result.output,
                       data={"statement": statement, "profile": profile, "rows": rows,
                             "row_count": len(rows), "preflight": PREFLIGHT})

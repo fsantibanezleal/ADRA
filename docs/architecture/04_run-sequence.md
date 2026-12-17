@@ -1,6 +1,6 @@
 # 04 · A run, step by step (`pr_eval`)
 
-This traces one concrete run from intake to the written `RunRecord`, using the `pr_eval` skill on
+This traces one concrete run from intake to the sealed run record, using the `pr_eval` skill on
 the stale-base PR that the offline demo (`scripts/demo_offline.py`) exercises. It is the same
 sequence for every skill; only the grounding tools and the prompt differ.
 
@@ -32,7 +32,8 @@ offline as they would against a live repo (see
 ### 1 · `plan`
 
 `PrEvalSkill.plan` declares the tools: `merge_base_health`, `bundle_validate`, `lang_scan`. The
-orchestrator records a `plan` event with the resolved plan model id.
+run records `node.started` and `node.finished` for `plan`, the latter with the plan and the
+resolved plan model id.
 
 ### 2 · `ground` (deterministic, no LLM)
 
@@ -42,7 +43,8 @@ orchestrator records a `plan` event with the resolved plan model id.
 | `bundle_tools.bundle_validate` | the `bundle_fixture` | BLOCKER: `databricks bundle validate` did not return `Validation OK`. |
 | `lang_tools.scan_language` | `pr_body_draft` | clean here (English, no leak). |
 
-These `ToolResult`s land in `state.grounding` and are logged as a `ground` event.
+These `ToolResult`s land in `state.grounding`; each one is recorded as a `tool.result` event as it
+returns, and the `ground` node's `node.finished` carries the per-tool counts.
 
 ### 3 · `generate`
 
@@ -62,17 +64,25 @@ the mock returns a thin "see deterministic grounding for blockers" body.
 Blocking findings are deduped by `(category, message)`. Because blockers survive, `verdict.clean
 == False`.
 
-### 5 · `revise` ↔ CRITIC, bounded by `max_rounds`
+### 5 · No `revise` round here: every blocker comes from grounding
 
-The loop revises and re-criticizes. The default `revise` records the unresolved blockers on the
-draft (it cannot mask them); with the offline mock the blockers cannot actually be fixed, so the
-loop exhausts `max_rounds` (default 3).
+Every blocker of this run (stale merge-base, destructive deletion, dropped bundle resource,
+failed `bundle validate`) comes from a deterministic tool, so `verdict.grounding_only == True`.
+No revision of the draft can clear a grounding finding, so the loop does not spend revision
+rounds: it escalates after this one critic pass. When a blocker is semantic (the model's critique
+or the draft's own text), the loop revises and re-criticizes up to `max_rounds` (default 3): a
+configured provider rewrites the draft for its blockers, and the offline mock keeps the
+deterministic revise that records the unresolved blockers on the draft (it cannot mask them).
 
 ### 6 · `decide` + finalize + write
 
-`state.rounds >= max_rounds` with surviving blockers → `decision = "escalate"`.
-`PrEvalSkill.finalize` renders `pr_verdict.md` (`changes-requested (escalate)`) and `pr_body.md`.
-The `RunRecord` is written to `runs/<run_id>.json` with every step's payload.
+Surviving grounding-only blockers lead to `decision = "escalate"`, with the reason naming them
+(`bundle_validate, destructive_deletions, dropped_bundle_resource, stale_merge_base`) and
+"escalated after 1 critic pass(es)". `PrEvalSkill.finalize` renders `pr_verdict.md`
+(`changes-requested (escalate)`) and `pr_body.md`. The record `runs/<run_id>.jsonl` already holds
+every event, written as it happened; `run.decided` closes it and a `record.seal` line seals it.
+The `RunRecord` summary is written to `runs/<run_id>.json` with one step per node (`plan`,
+`ground`, `generate`, `critic`, `finalize`) plus `decide`.
 
 ## The clean-path contrast
 

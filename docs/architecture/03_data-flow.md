@@ -20,7 +20,7 @@ Read order: 02 → **03** → 04. Landing: [architecture.md](./architecture.md).
 | any check → verdict | `Finding` | `severity`, `category`, `message`, `location`, `evidence`, `suggested_fix`, `source`. |
 | critic → orchestrator | `CriticVerdict` | `clean`, `blocking: list[Finding]`, `attacks_tried`, `notes`. |
 | orchestrator (mutable run state) | `RunState` | `skill`, `intake`, `plan`, `grounding: dict[str, ToolResult]`, `draft`, `findings`, `critic_history`, `rounds`, `decision`, `artifacts`. |
-| orchestrator → disk | `RunRecord` | append-only `steps` (one event per node) + `final_decision` + `artifacts` → `runs/<id>.json`. |
+| run → disk | run events, `RunRecord` | each typed event (`adra-run` contract) appended to `runs/<id>.jsonl` as it happens, then a `record.seal` with the SHA-256; at the end the summary (`steps` per node, `final_decision`, `artifacts`, usage, record hash) → `runs/<id>.json`. |
 
 The full shapes are documented in [data-contract/03_run-record.md](../data-contract/03_run-record.md).
 

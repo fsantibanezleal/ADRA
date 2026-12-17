@@ -96,8 +96,9 @@ Pick the phase from the request and follow its playbook:
 
 - **Review** a PR / diff / reported issue → [reference/workflow.md](reference/workflow.md) (Review).
   Ground with merge-base health, bundle validate (if `resources/` changed), the
-  exact CI command, test discovery, and the language scan; add semantic findings;
-  any blocker → changes requested.
+  exact CI command (`run_ci.py` runs it without a shell: one call per command of a
+  multi-step CI sequence), test discovery, and the language scan; add semantic
+  findings; any blocker → changes requested.
 - **Experiment**: confirm/refute a hypothesis or evaluate data/pipeline/job/
   resource → [reference/experiments.md](reference/experiments.md). Ranked
   falsifiable hypotheses, probes on the shared SQL warehouse, the 8-point access
@@ -120,7 +121,7 @@ accepts `--fixture <json>` to replay offline, and prints JSON.
 | Script | Grounds | Reference |
 |---|---|---|
 | `scripts/merge_base_health.py` | stale base, deletions, `.yml`→`.yml.t` renames | ADR-0002/0003 |
-| `scripts/run_ci.py` | exact CI command; test count, coverage, "no data collected" | ADR-0004 |
+| `scripts/run_ci.py` | exact CI command, run as an argv list with no shell (allowlist: git, databricks, python, python3, py, pytest, coverage; `--allow-program <name>` adds one; a bare program name resolves on `PATH` only, never in the working directory); test count, coverage, "no data collected" | ADR-0004 |
 | `scripts/bundle_validate.py` | `databricks bundle validate -t <env>` verdict | ADR-0003 |
 | `scripts/sql_probe.py` | a SQL statement on the shared warehouse; captured rows | ADR-0005 |
 | `scripts/preflight.py` | the 8-point catalog access checklist | ADR-0005 |

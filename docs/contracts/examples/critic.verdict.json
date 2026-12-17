@@ -1,0 +1,29 @@
+{
+  "run_id": "20261217-120000-0123456789",
+  "seq": 11,
+  "ts": "2026-12-17T12:00:02.750000Z",
+  "type": "critic.verdict",
+  "payload": {
+    "round": 0,
+    "clean": false,
+    "grounding_only": true,
+    "blocking": [
+      {
+        "severity": "major",
+        "category": "ci",
+        "rubric_id": "exact_ci_repro",
+        "message": "Exact CI command reproduced: A 'green' verdict requires reproducing the exact CI command, not an approximation; otherwise the build state is unverified.",
+        "location": "",
+        "evidence": "no CI command declared for this review",
+        "suggested_fix": "",
+        "source": "critic"
+      }
+    ],
+    "advisories": [],
+    "attacks_tried": [
+      "exact_ci_repro",
+      "unverified_claim"
+    ],
+    "notes": ""
+  }
+}

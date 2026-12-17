@@ -1,8 +1,9 @@
 # 01 · Install & run
 
-ADRA is `pip install adra` (Python ≥ 3.11, Apache-2.0). The **engine core has no required
-third-party dependencies**: it runs offline on the standard library via the deterministic `mock`
-provider. Real providers and platform connectors are opt-in extras.
+ADRA is `pip install adra` (Python ≥ 3.11, Apache-2.0). The **engine core requires only
+pydantic** (for the typed run events and the per-run settings): it runs offline on the standard
+library plus pydantic via the deterministic `mock` provider, with no key and no network. Real
+providers and platform connectors are opt-in extras.
 
 Read order: **01** → 02. Landing: [guides.md](./guides.md).
 
@@ -64,8 +65,11 @@ print(state.artifacts["pr_body.md"])
 print(state.decision)            # "accepted" | "escalate"
 ```
 
-`Orchestrator.run(skill, intake)` returns `(RunState, RunRecord)`; the record is also written to
-`runs/<run_id>.json` (see [../data-contract/03_run-record.md](../data-contract/03_run-record.md)).
+`Orchestrator.run(skill, intake)` returns `(RunState, RunRecord)`. On disk, the run's events are
+written to `runs/<run_id>.jsonl` as they happen (then sealed with a SHA-256) and the `RunRecord`
+summary to `runs/<run_id>.json` at the end (see
+[../data-contract/03_run-record.md](../data-contract/03_run-record.md); to follow or cancel a run
+while it executes, see [../run-api.md](../run-api.md)).
 
 ## What this IS and is NOT
 
