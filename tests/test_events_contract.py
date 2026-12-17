@@ -43,13 +43,34 @@ def test_contract_identity() -> None:
     from adra import events
 
     assert events.CONTRACT_NAME == "adra-run"
-    assert events.CONTRACT_VERSION == "1.0.0"
+    assert events.CONTRACT_VERSION == "1.1.0"
     assert set(events.RUN_STATUSES) == {
         "queued", "running", "accepted", "escalated", "failed", "cancelled"}
     assert set(events.TERMINAL_EVENT_TYPES) == {"run.decided", "run.failed", "run.cancelled"}
     for required in ("run.started", "node.started", "node.finished", "tool.result",
                      "critic.verdict", "revise", "run.decided", "run.failed", "run.cancelled"):
         assert required in events.EVENT_TYPES
+
+
+def test_contract_1_1_0_is_additive_over_1_0_0() -> None:
+    """A 1.0.0 producer's events (without the new fields) still validate; the new fields
+    (finding impact, filtered findings, rules provenance, skill origin) are optional."""
+    from adra import events
+
+    finding = {"severity": "major", "category": "ci", "message": "m"}
+    old_verdict = {"round": 0, "clean": False, "grounding_only": True, "blocking": [finding]}
+    events.make_event("critic.verdict", run_id="r-1", seq=2, payload=old_verdict)
+    new_verdict = {**old_verdict, "blocking": [{**finding, "impact": "builds stay red"}],
+                   "filtered": [{"finding": finding, "action": "downgrade", "reason": "r",
+                                 "origin": "pack:filters.yaml#x", "original_severity": "major",
+                                 "new_severity": "minor"}]}
+    ev = events.make_event("critic.verdict", run_id="r-1", seq=2, payload=new_verdict)
+    assert ev.payload.filtered[0].finding.message == "m"
+    assert _started().payload.rules is None and _started().payload.skill_origin is None
+    for name in ("filtered",):
+        assert name in events.CriticVerdictPayload.model_fields
+    for name in ("rules", "skill_origin"):
+        assert name in events.RunStartedPayload.model_fields
 
 
 def test_events_are_frozen_and_forbid_extra_fields() -> None:

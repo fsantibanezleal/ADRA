@@ -65,7 +65,8 @@ from adra.events import (
 from adra.llm import ChatModel, ModelRouter, needs_key
 from adra.provenance import RecordWriter, RunRecord, jsonable, new_run_id, read_record
 from adra.runtime import RunCancelled, RunContext
-from adra.skills import SKILLS
+from adra.skills import available as available_skills
+from adra.skills import check_run_playbooks, resolve_skill, skill_origin
 from adra.skills.base import Skill
 from adra.state import CriticVerdict, Finding, RunState
 
@@ -276,16 +277,23 @@ class RunHandle:
                  settings: Settings | None = None, source: PullRequestSource | None = None,
                  on_event: Sink | Sequence[Sink] | None = None, model: ChatModel | None = None,
                  run_id: str | None = None) -> None:
-        if skill not in SKILLS:
-            raise ValueError(f"unknown skill {skill!r}; available: {sorted(SKILLS)}")
+        # The settings snapshot carries the rules (packs and playbooks) read when the
+        # caller built the settings; the run never reads them again.
+        self._settings = (settings if settings is not None else Settings()).snapshot()
+        check_run_playbooks(self._settings)
+        try:
+            impl = resolve_skill(skill, self._settings)
+        except ValueError:
+            raise ValueError(f"unknown skill {skill!r}; available: "
+                             f"{available_skills(self._settings)}") from None
         if source is not None and skill not in PR_SKILLS:
             raise ValueError(f"skill {skill!r} does not take a pull request source "
                              f"(only {', '.join(PR_SKILLS)})")
         if run_id is not None and (not _SAFE_RUN_ID.fullmatch(run_id) or ".." in run_id):
             raise ValueError(f"unsafe run id {run_id!r}: use letters, digits, '.', '_', '-'")
         self._skill_name = skill
-        self._impl: Skill = SKILLS[skill]
-        self._settings = (settings if settings is not None else Settings()).snapshot()
+        self._impl: Skill = impl
+        self._skill_origin = skill_origin(skill, self._settings)
         self._intake = copy.deepcopy(intake) if intake is not None else {}
         self._source = source
         self.id = run_id or new_run_id()
@@ -513,7 +521,9 @@ class RunHandle:
             models=dict(self._model_ids), adra_version=ADRA_VERSION,
             contract_version=CONTRACT_VERSION, settings=jsonable(public),
             intake=TextBlob.of(intake_text, self._settings.limits.max_text_chars),
-            source=self._source.descriptor() if self._source is not None else None)
+            source=self._source.descriptor() if self._source is not None else None,
+            rules=jsonable(self._settings.rules.provenance()) if self._settings.rules else None,
+            skill_origin=self._skill_origin)
 
     def _loop(self, ctx: RunContext) -> None:
         """plan -> ground -> generate -> CRITIC -> (revise -> CRITIC)* -> finalize."""
@@ -637,7 +647,8 @@ class RunHandle:
             round=round_, clean=verdict.clean, grounding_only=verdict.grounding_only,
             blocking=[_finding_record(f) for f in verdict.blocking],
             advisories=[_finding_record(f) for f in verdict.advisories],
-            attacks_tried=list(verdict.attacks_tried), notes=verdict.notes)
+            attacks_tried=list(verdict.attacks_tried), notes=verdict.notes,
+            filtered=[entry.to_record() for entry in verdict.filtered])
 
     # ---- the end -------------------------------------------------------------------------
     def _finish(self, status: RunStatus, error: ErrorInfo | None) -> None:
@@ -887,3 +898,12 @@ class RunStore:
         if not self.root.is_dir():
             return []
         return [StoredRun(p).summary for p in sorted(self.root.glob("*.jsonl"))]
+
+    def compare(self, run_a: str, run_b: str, *, model: ChatModel | None = None,
+                settings: Settings | None = None, reference: str = "") -> Any:
+        """Compare the artifacts of two stored runs with the judge (I-27); see
+        :func:`adra.judge.compare_runs`."""
+        from adra.judge import compare_runs
+
+        return compare_runs(self, run_a, run_b, model=model, settings=settings,
+                            reference=reference)

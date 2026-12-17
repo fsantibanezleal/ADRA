@@ -18,6 +18,7 @@ class Node(str, Enum):
     IMPROVE = "improve"
     DOCUMENT = "document"
     DECIDE = "decide"
+    PLAYBOOK = "playbook"  # the generate call of a declarative playbook skill
     CRITIC = "critic"
     REVISE = "revise"
-    JUDGE = "judge"
+    JUDGE = "judge"  # the comparison API (adra.judge), never a loop stage

@@ -36,6 +36,38 @@ Stays `0.x` while connectors are partly untested-live.
   `ConnectorUnavailable`.
 - **One command helper** (`adra/tools/commands.py`): argv lists only, an allowlist policy,
   a timeout, process-tree kill on timeout or cancel; intake text never reaches a shell.
+- **Model catalog** (`adra/catalog.py`, `adra/data/models.json`): ids, context windows,
+  output limits and prices only from the provider's pages, each with its URL and the date
+  read, null otherwise; role defaults per provider; `list_models(settings, provider, live)`
+  offline by default, with an optional live merge of the Anthropic Models API;
+  `python -m adra models [--provider P] [--live]`.
+- **Rules packs** (`adra/rules_pack.py`, contract `adra-rules-pack` 1.0.0 with
+  `docs/contracts/adra-rules-pack.schema.json`, `scripts/export_pack_schema.py --check` and
+  two example packs under `docs/contracts/examples/packs/`): rubric overrides, disables and
+  new semantic items, role prompts, review standards, a language policy, filter rules and
+  playbooks, read once with the safe YAML loader when the settings are built; code, links,
+  files outside the layout and credential-shaped values are refused. `--pack` on
+  `python -m adra run`, `Settings.rules_packs`.
+- **Playbooks and skill registration**: declarative skills from packs or `--playbooks`
+  folders (intake JSON Schema, deterministic steps from `adra/tools/registry.py`, rubric
+  subset, prompt, artifact templates); `register_skill`, `unregister_skill`, `registered()`
+  and the `adra.skills` entry-point group; a duplicate name raises `SkillConflict` naming
+  both origins.
+- **Finding filter** (`adra/filters.py`): disabled items, pack filter rules and intent
+  declarations, applied in the critic node; kept and filtered findings both reach
+  `critic.verdict` and the report. A deterministic BLOCKER is dropped only by a pack rule that
+  names its rubric id; an intent declaration never silences one.
+- **Review report** (`adra/report.py`): an intended-change paragraph, one table with
+  Severity, ID, Location, Finding, Impact, Evidence and Source, then the filtered findings,
+  for `review.md` and `pr_verdict.md`. Every rubric item has an `impact` sentence.
+- **Deterministic items**: `deletion_scan` (deleted files, `DROP`/`TRUNCATE` on added
+  lines, removed public functions, as `destructive_deletions` blockers) runs in every
+  `code_review`; `removed_keys` (configuration keys that disappeared, as
+  `over_deletion_regression` blockers at `path:line`, MINOR when declared in
+  `intended_change.removed_keys`) runs in `pr_eval` when the intake has revisions or the diff
+  removes lines.
+- **Judge comparison API**: `adra.judge.compare_runs`, `RunComparison`, `rank_drafts`,
+  `RunStore.compare` and `python -m adra runs compare A B`; the judge stays outside the loop.
 
 ### Changed
 - `adra.__version__` comes from the installed distribution metadata, with the `VERSION` file
@@ -52,6 +84,25 @@ Stays `0.x` while connectors are partly untested-live.
 - The exact CI reproduction check applies only where the skill grounds CI or the intake
   declares a command; `pr_eval` grounds a declared CI command and can be accepted without one.
 - `pydantic>=2.7` is a core dependency; `jsonschema` joins the `dev` extra.
+- The `adra-run` contract is 1.1.0, additive over 1.0.0: `run.started.rules` and
+  `skill_origin`, `critic.verdict.filtered`, and `impact` on every finding; the schema and
+  examples are regenerated.
+- The Anthropic default model for every role is `claude-haiku-5-5` (was `claude-haiku-4-5`),
+  read from the catalog; `config.py` holds no model literal.
+- `pyyaml>=6` and `jsonschema>=4` are core dependencies (rules packs and playbook intake
+  validation); `adra/data/*.json` ships as package data; `pyproject.toml` declares the
+  `adra.skills` entry-point group.
+- `ADRA_CLIENT_DIR` is read only by `load_settings`; a folder that holds a `pack.yaml` is
+  also loaded as the first rules pack. `Settings()` defaults to the bundled suite without
+  reading the environment.
+- The language scan reads added lines only, locates each finding at `path:line`, classifies
+  artifact kinds and takes per-path rules and leak patterns from the packs; context and
+  removed lines never block.
+- The `code_review` intake carries the pull request title as `objective`; the emulator pull
+  request 101 run has 21 events (a fourth `tool.result`, the deletion scan).
+- The critic deduplicates findings by category, message and location, and its draft
+  language scan skips the draft's copy of the deterministic findings.
+- An unknown skill name lists the available names.
 
 ### Fixed
 - The hard-floor pattern no longer rejects "likely", which the `overclaim_language` item asks
@@ -78,6 +129,9 @@ Stays `0.x` while connectors are partly untested-live.
   standard library page, install guide, ADR-0003), that `.env` is loaded with
   `os.environ.setdefault`, or that the loop always spends `max_rounds` before escalating
   (architecture, methodologies, `pr_eval` use case, ADR-0002, ADR-0005) now match the run API.
+- The README, the module map figure, the layered-design page and the judge and escalation
+  methodology pages presented the judge as a governing stage of the loop; the loop never
+  called it. They now describe it as the comparison API it is (ADR-0005 amendment).
 
 ## [0.06.000] · 2026-09-12
 

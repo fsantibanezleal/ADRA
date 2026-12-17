@@ -40,7 +40,8 @@ bias: "Am I More Pointwise or Pairwise? Revealing Position Bias in Rubric-Based 
 
    $$\text{winner} = \arg\max\big(\tfrac{s_a + s_a'}{2},\ \tfrac{s_b + s_b'}{2}\big)$$
 
-   Disagreement under swap is a signal to **escalate** (ADR-0005), not to pick arbitrarily.
+   Disagreement under swap is reported (`position_consistent=False`) for a human to read, not
+   resolved by an arbitrary pick.
    Toggle via `Settings.judge_swap_average` (default `True`).
 2. **Reference anchoring (taste/prior bias).** Scores are anchored to a concrete reference (the
    **exact CI command**, the **existing repo convention**, or the **data contract**), not the
@@ -52,10 +53,26 @@ bias: "Am I More Pointwise or Pairwise? Revealing Position Bias in Rubric-Based 
 
 ## Separation from the critic
 
-The judge is its **own module** so it can be reused outside the loop (scoring/comparison anywhere),
-and so the model that judges can differ from the model that generates or critiques (per-role
-routing: `ADRA_MODEL_JUDGE`). ADR-0005: "The judge uses a separate model … disagreement under
-position swap routes to escalation."
+The judge is its **own module** and runs outside the loop: the run loop never calls it, and
+accept or escalate is the blocking critic's decision alone (ADR-0005, amendment 2026-12-17).
+The model that judges can differ from the model that generates or critiques (per-role
+routing: `ADRA_MODEL_JUDGE`).
+
+The public entry points compare finished work:
+
+- `compare_runs(store, run_a, run_b, *, model=None, settings=None, reference="")` reads the
+  artifacts of two stored runs from their sealed records and runs `compare` on them. It
+  returns a `RunComparison`: `winner` (a run id, or `None` with `inconclusive=True` when the
+  averaged scores tie), `position_consistent`, `scores` per run, the judge `model` and the
+  raw `detail`. A run id without a record raises `KeyError`; a run without artifacts (failed
+  or cancelled) raises `ValueError`. Without settings, or with offline settings, the judge
+  is the offline mock.
+- `RunStore(root).compare(a, b)` and `python -m adra runs compare A B` are the same call.
+- `rank_drafts(model, drafts, reference="")` scores candidate drafts with `score` and returns
+  them best first (a tie keeps the input order).
+
+A comparison that is not stable under the position swap is reported as such
+(`position_consistent=False`) for a human to read; it changes no run's decision.
 
 ## What this IS and is NOT
 

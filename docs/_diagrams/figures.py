@@ -83,8 +83,9 @@ def module_map(bk, W, H):
     ex, ey, ew, eh = 40, 210, 760, 330
     bk.rect(ex, ey, ew, eh, fill="#F7F4FC", line=T.STROKE, line_w=1.4, radius=16)
     bk.text(ex + 18, ey + 14, 400, 20, [("ENGINE", T.DPURPLE, True, False)], size=12, valign="middle", spacing="0.6")
-    eng = [("loop", "orchestrator", T.PURPLE), ("spark", "skills (6)", T.GREEN),
-           ("shield", "critic", T.RED), ("scale", "judge", T.AMBER),
+    # The judge is a comparison API outside the loop (ADR-0005 amendment), not a stage.
+    eng = [("loop", "orchestrator", T.PURPLE), ("spark", "skills (6+)", T.GREEN),
+           ("shield", "critic", T.RED), ("scale", "judge (API)", T.AMBER),
            ("target", "rubric", T.CYAN), ("brain", "llm + mock", T.DPURPLE),
            ("clock", "provenance", T.BLUE), ("doc", "state (model)", T.MUTE)]
     for i, (ic, lab, acc) in enumerate(eng):
@@ -102,8 +103,8 @@ def module_map(bk, W, H):
     bk.rect(40, 560, 760, 132, fill=T.INK, line=T.STROKE, line_w=1.2, radius=14, shadow=True)
     C.icon_disc(bk, 80, 596, 17, "target", T.PURPLE)
     bk.text(108, 572, 660, 22, [("CLIENT KNOWLEDGE", T.WHITE, True, False)], size=12.5, valign="middle", spacing="0.5")
-    bk.text(108, 600, 680, 22, [("standards/ (ADRs · conventions · cases)  ·  prompts/*.md", T.MUTE, False, False)], size=11.5, valign="middle")
-    bk.text(108, 628, 680, 40, [("the rubric references standards by id; critic & skills load their prompts", T.BODY, False, False)], size=11, valign="top")
+    bk.text(108, 600, 680, 22, [("standards/ (ADRs · conventions · cases)  ·  prompts/*.md  ·  rules packs (pack.yaml)", T.MUTE, False, False)], size=11.5, valign="middle")
+    bk.text(108, 628, 680, 40, [("the rubric references standards by id; packs override items, add filters and playbooks", T.BODY, False, False)], size=11, valign="top")
     bk.arrow(420, 558, 420, 542, color=T.STROKE, w=2)
 
 
@@ -196,14 +197,15 @@ def capability_grounding(bk, W, H):
     _bg(bk, W, H)
     _caption(bk, 40, 36, "How a skill enforces criteria (code_review)")
     C.node(bk, 50, 150, 150, 90, "doc", "diff", ["the change set"], T.MUTE)
-    tools = [("globe", "lang scan", T.AMBER), ("doc", "test discovery", T.RED), ("gauge", "exact CI cmd", T.CYAN)]
+    tools = [("globe", "lang scan (added lines)", T.AMBER), ("doc", "test discovery", T.RED),
+             ("warning", "deletion scan", T.PURPLE), ("gauge", "exact CI cmd", T.CYAN)]
     for i, (ic, lab, acc) in enumerate(tools):
-        _chip(bk, 280, 110 + i * 70, 250, 56, lab, acc, ic)
-        bk.arrow(204, 195, 276, 138 + i * 70, color=T.STROKE, w=1.6)
+        _chip(bk, 280, 100 + i * 62, 250, 52, lab, acc, ic)
+        bk.arrow(204, 195, 276, 126 + i * 62, color=T.STROKE, w=1.6)
     # grounding
     C.node(bk, 580, 150, 190, 90, "gear", "grounding", ["ToolResult[]", "findings + evidence"], T.BLUE)
-    for i in range(3):
-        bk.arrow(534, 138 + i * 70, 576, 195, color=T.STROKE, w=1.6)
+    for i in range(len(tools)):
+        bk.arrow(534, 126 + i * 62, 576, 195, color=T.STROKE, w=1.6)
     # generate + critic
     C.node(bk, 840, 108, 190, 84, "spark", "generate", ["semantic findings"], T.DPURPLE)
     C.node(bk, 840, 214, 190, 84, "shield", "critic", ["blocking gate"], T.RED)
@@ -222,7 +224,7 @@ def rubric_sources(bk, W, H):
     _bg(bk, W, H)
     _caption(bk, 40, 36, "One shared rubric · single source for checks and prompts")
     C.icon_badge(bk, W / 2, 150, 40, "target", T.CYAN)
-    bk.text(W / 2 - 180, 200, 360, 20, [("rubric.py · 17 criteria as data", T.INK, True, False)], size=14, align="center", valign="middle")
+    bk.text(W / 2 - 220, 200, 440, 20, [("rubric.py · 27 criteria as data + rules packs", T.INK, True, False)], size=14, align="center", valign="middle")
     bk.text(W / 2 - 220, 220, 440, 18, [("severity · category · kind · applies_to · method · incident", T.MUTE2, False, False)], size=10.5, align="center", valign="middle")
     C.node(bk, 120, 300, 460, 110, "gear", "Deterministic enforcement", ["critic.deterministic_attacks", "mechanical, blocking (kind = deterministic)"], T.BLUE)
     C.node(bk, 700, 300, 460, 110, "shield", "Prompt enforcement", ["rubric.prompt_block(skill) → critic prompt", "semantic attacks (kind = semantic)"], T.RED)
@@ -255,10 +257,10 @@ def history_layers(bk, W, H):
 def extension_points(bk, W, H):
     _bg(bk, W, H)
     _caption(bk, 40, 36, "Extension points")
-    rows = [("target", "New criterion", "add a RubricItem → semantic auto-injected; deterministic wires a check", T.CYAN),
-            ("spark", "New capability", "Skill subclass + prompts/<skill>.md + register + Node", T.GREEN),
-            ("gear", "New tool", "a function returning ToolResult, called from a skill's ground()", T.BLUE),
-            ("doc", "New client", "replace standards/ + rubric incident refs, no code change", T.AMBER)]
+    rows = [("target", "New criterion", "semantic: a rules pack rubric/*.yaml item; deterministic: a RubricItem + its check", T.CYAN),
+            ("spark", "New capability", "a pack playbook (data), or a Skill registered through the adra.skills entry points", T.GREEN),
+            ("gear", "New tool", "a function returning ToolResult, listed in the tool registry for playbooks", T.BLUE),
+            ("doc", "New client", "a rules pack: overrides, filters, language policy, standards; no code change", T.AMBER)]
     for i, (ic, t, d, acc) in enumerate(rows):
         y = 110 + i * 84
         bk.rect(60, y, 1140, 68, fill=T.CARD, line=acc, line_w=1.3, radius=12, shadow=True)

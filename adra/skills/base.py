@@ -37,6 +37,9 @@ class Skill:
     #: True when the skill reproduces the project's CI itself, so a review without the
     #: exact CI command cannot be green (the ``exact_ci_repro`` rubric item).
     grounds_ci: bool = False
+    #: The rubric subset the critic attacks (a playbook's own list); ``None`` means every
+    #: item that applies to the skill's name.
+    rubric_ids: tuple[str, ...] | None = None
 
     def plan(self, model: ChatModel, settings: Settings, state: RunState) -> dict[str, Any]:
         """Classify the request and declare the tools this skill will ground on."""

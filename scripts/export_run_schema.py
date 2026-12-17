@@ -22,6 +22,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from adra import events
+from adra.catalog import data_default
 from adra.events import TextBlob
 
 CONTRACTS = REPO_ROOT / "docs" / "contracts"
@@ -29,6 +30,7 @@ SCHEMA_FILE = CONTRACTS / "adra-run.schema.json"
 EXAMPLES = CONTRACTS / "examples"
 
 _RUN_ID = "20261217-120000-0123456789"
+_MODEL = data_default("mock")
 _T0 = datetime(2026, 12, 17, 12, 0, 0, tzinfo=UTC)
 
 
@@ -42,7 +44,8 @@ def _blob(text: str, limit: int = 65536) -> dict:
 
 def _finding(**kw: str) -> dict:
     base = {"severity": "major", "category": "ci", "rubric_id": "", "message": "",
-            "location": "", "evidence": "", "suggested_fix": "", "source": ""}
+            "location": "", "evidence": "", "suggested_fix": "", "source": "",
+            "impact": ""}
     base.update(kw)
     return base
 
@@ -56,22 +59,34 @@ def _payloads() -> dict[str, tuple[int, dict]]:
         message="Exact CI command reproduced: A 'green' verdict requires reproducing the "
                 "exact CI command, not an approximation; otherwise the build state is "
                 "unverified.",
-        evidence="no CI command declared for this review", source="critic")
+        evidence="no CI command declared for this review", source="critic",
+        impact="The build state is unverified; a red CI can merge as green.")
     return {
         "run.started": (1, {
-            "skill": "code_review", "provider": "mock", "model": "claude-haiku-4-5",
-            "models": {"plan": "mock:claude-haiku-4-5", "generate": "mock:claude-haiku-4-5",
-                       "critic": "mock:claude-haiku-4-5", "judge": "mock:claude-haiku-4-5",
-                       "refute": "mock:claude-haiku-4-5"},
+            "skill": "code_review", "provider": "mock", "model": _MODEL,
+            "models": {"plan": f"mock:{_MODEL}", "generate": f"mock:{_MODEL}",
+                       "critic": f"mock:{_MODEL}", "judge": f"mock:{_MODEL}",
+                       "refute": f"mock:{_MODEL}"},
             "adra_version": "0.6.0", "contract_version": events.CONTRACT_VERSION,
             "settings": {"provider": "mock", "max_rounds": 3, "api_keys_present": []},
             "intake": _blob(intake),
-            "source": {"provider": "emulator", "number": 101}}),
+            "source": {"provider": "emulator", "number": 101},
+            "rules": {"contract": "adra-rules-pack 1.0.0",
+                      "packs": [{"name": "example-review-pack", "version": "1.0.0",
+                                 "description": "Example rules pack."}],
+                      "built_in_rubric_items": 26,
+                      "items": [{"kind": "rubric", "id": "swallowed_error",
+                                 "origin": "example-review-pack",
+                                 "file": "rubric/team-overrides.yaml", "severity": "blocker"},
+                                {"kind": "filter", "id": "pytest_suffix_discovery",
+                                 "origin": "example-review-pack", "file": "filters.yaml",
+                                 "action": "downgrade"}]},
+            "skill_origin": "built-in"}),
         "node.started": (2, {"node": "plan", "round": 0}),
         "node.finished": (3, {"node": "plan", "round": 0, "outcome": "ok",
                               "duration_ms": 0.4,
                               "detail": {"skill": "code_review",
-                                         "model": "mock:claude-haiku-4-5"}}),
+                                         "model": f"mock:{_MODEL}"}}),
         "tool.result": (5, {
             "name": "ci_command", "tool": "ci_command", "ran": True, "reason": "",
             "command": ["python", "-m", "pytest", "-q"], "exit_code": 0,
@@ -80,7 +95,7 @@ def _payloads() -> dict[str, tuple[int, dict]]:
                                      "tests": 4, "coverage_pct": None, "no_data": False,
                                      "replayed": False}}),
         "model.call": (8, {
-            "node": "code_review", "model": "mock:claude-haiku-4-5", "duration_ms": 0.2,
+            "node": "code_review", "model": f"mock:{_MODEL}", "duration_ms": 0.2,
             "system": _blob("You are a senior code reviewer.\n\n[[ADRA-NODE:code_review]]"),
             "user": _blob("Review this diff. Return JSON {summary, semantic_findings}."),
             "response": _blob('{"summary": "offline review", "semantic_findings": []}'),
@@ -89,8 +104,25 @@ def _payloads() -> dict[str, tuple[int, dict]]:
             "error": None}),
         "critic.verdict": (11, {
             "round": 0, "clean": False, "grounding_only": True, "blocking": [exact_ci],
-            "advisories": [], "attacks_tried": ["exact_ci_repro", "unverified_claim"],
-            "notes": ""}),
+            "advisories": [_finding(
+                severity="minor", category="ci", rubric_id="test_discoverability",
+                message="Test discoverability: Test files must match the CI discovery "
+                        "pattern.", location="src/app_test.py",
+                evidence="src/app_test.py", source="test_discovery",
+                impact="The test never runs; its checks give false confidence.")],
+            "attacks_tried": ["exact_ci_repro", "unverified_claim"],
+            "notes": "",
+            "filtered": [{
+                "finding": _finding(
+                    severity="major", category="ci", rubric_id="test_discoverability",
+                    message="Test discoverability: Test files must match the CI discovery "
+                            "pattern.", location="src/app_test.py",
+                    evidence="src/app_test.py", source="test_discovery",
+                    impact="The test never runs; its checks give false confidence."),
+                "action": "downgrade",
+                "reason": "The repositories of this pack run pytest.",
+                "origin": "example-review-pack:filters.yaml#pytest_suffix_discovery",
+                "original_severity": "major", "new_severity": "minor"}]}),
         "revise": (13, {
             "round": 1, "mode": "model",
             "unresolved": ["Contract drift: the change widens a public signature."],

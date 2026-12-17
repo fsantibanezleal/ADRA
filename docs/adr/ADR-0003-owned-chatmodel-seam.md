@@ -35,3 +35,13 @@ seam later but is never load-bearing.
   typed `adra-run` run events and the per-run settings; the offline `mock` path needs nothing
   else.
 - The `ChatModel` seam is the factory's interface, not a reduction of capability.
+
+## Amendment 2026-12-17 (issue 38): role defaults come from the model catalog
+The default model of each provider and role is no longer a literal in `config.py`; it is read
+from `adra/data/models.json` (`catalog.data_default`). The Anthropic default for every role is
+`claude-haiku-5-5` (it was `claude-haiku-4-5`), the lowest-cost current model on the provider's
+pricing page. Facts in the catalog (context window, output limit, prices) carry the URL of
+the provider page and the date it was read, and are null where no such page states them;
+`python -m adra models` lists the catalog offline, and `--live` merges the provider's model
+listing (Anthropic only) without changing a run. The core now also requires `pyyaml` (safe
+loading of rules packs) and `jsonschema` (playbook intake validation).

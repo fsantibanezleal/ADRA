@@ -18,29 +18,35 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from adra.catalog import data_default
 from adra.connectors.credentials import CredentialSource, source_from_spec
 from adra.connectors.credentials import env_source as _env_source
+from adra.rules_pack import RuleSet, load_packs
 from adra.tools.commands import CommandPolicy
-from adra.utils import client_dir as _client_dir
+from adra.utils import default_client_dir
 
-# Default Anthropic model: claude-haiku-4-5 per ADR-0053 (cost-appropriate default for
-# private/quality apps; switch to claude-sonnet-4-6 when reasoning depth matters). Overridable via ADRA_MODEL.
-DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5"
+# Default model ids live in the model catalog data (adra/data/models.json, I-07), one per
+# provider and flow role; this name keeps the Anthropic generate default for callers.
+DEFAULT_ANTHROPIC_MODEL = data_default("anthropic")
 
 # Built-in providers. Anthropic uses its native SDK; every entry below speaks the
 # OpenAI-compatible Chat Completions API, so OpenAI, Groq, xAI, Mistral, DeepSeek,
 # OpenRouter, Together AND local servers (Ollama / LM Studio / vLLM) all work; bring
 # whatever you have, or run a local model for free. Any other OpenAI-compatible service
-# works via ADRA_BASE_URL + ADRA_API_KEY.
+# works via ADRA_BASE_URL + ADRA_API_KEY. Each default model comes from the catalog data.
+_ENDPOINTS: dict[str, tuple[str, str]] = {
+    "openai":     ("https://api.openai.com/v1",      "OPENAI_API_KEY"),
+    "groq":       ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    "xai":        ("https://api.x.ai/v1",            "XAI_API_KEY"),
+    "mistral":    ("https://api.mistral.ai/v1",      "MISTRAL_API_KEY"),
+    "deepseek":   ("https://api.deepseek.com/v1",    "DEEPSEEK_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1",   "OPENROUTER_API_KEY"),
+    "together":   ("https://api.together.xyz/v1",    "TOGETHER_API_KEY"),
+    "ollama":     ("http://localhost:11434/v1",      ""),
+}
 PROVIDERS: dict[str, dict[str, str]] = {
-    "openai":     {"base_url": "https://api.openai.com/v1",      "key_env": "OPENAI_API_KEY",     "default_model": "gpt-4o"},
-    "groq":       {"base_url": "https://api.groq.com/openai/v1", "key_env": "GROQ_API_KEY",       "default_model": "llama-3.3-70b-versatile"},
-    "xai":        {"base_url": "https://api.x.ai/v1",            "key_env": "XAI_API_KEY",        "default_model": "grok-4"},
-    "mistral":    {"base_url": "https://api.mistral.ai/v1",      "key_env": "MISTRAL_API_KEY",    "default_model": "mistral-large-latest"},
-    "deepseek":   {"base_url": "https://api.deepseek.com/v1",    "key_env": "DEEPSEEK_API_KEY",   "default_model": "deepseek-chat"},
-    "openrouter": {"base_url": "https://openrouter.ai/api/v1",   "key_env": "OPENROUTER_API_KEY", "default_model": "openai/gpt-4o"},
-    "together":   {"base_url": "https://api.together.xyz/v1",    "key_env": "TOGETHER_API_KEY",   "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
-    "ollama":     {"base_url": "http://localhost:11434/v1",      "key_env": "",                   "default_model": "llama3.1"},
+    name: {"base_url": url, "key_env": key_env, "default_model": data_default(name)}
+    for name, (url, key_env) in _ENDPOINTS.items()
 }
 
 # Environment variable of each provider key (the native providers included).
@@ -58,11 +64,9 @@ CONNECTORS: tuple[str, ...] = ("github", "azure_devops", "databricks")
 
 
 def default_model(provider: str) -> str:
-    """The default model id for a provider (overridable with ADRA_MODEL)."""
-    if provider in ("anthropic", "mock"):
-        return DEFAULT_ANTHROPIC_MODEL
-    info = PROVIDERS.get(provider)
-    return info["default_model"] if info else DEFAULT_ANTHROPIC_MODEL
+    """The default model id for a provider (the catalog data's ``generate`` default;
+    overridable with ADRA_MODEL). Per-role defaults: :func:`adra.catalog.default_model`."""
+    return data_default(provider, "generate")
 
 
 class Limits(BaseModel):
@@ -99,7 +103,10 @@ class Settings:
     # layer). provider: mock | anthropic | openai | groq | xai | mistral | deepseek |
     # openrouter | together | ollama (local) | google. See adra.config.PROVIDERS.
     provider: str = "mock"
-    model: str = DEFAULT_ANTHROPIC_MODEL
+    # Empty means "the catalog default": each role then runs on the catalog data's default
+    # for the provider and role (model_defaulted records that the model was not chosen).
+    model: str = ""
+    model_defaulted: bool = field(default=False, repr=False)
     temperature: float = 0.0
     max_tokens: int = 4096
     # Per-role model overrides so one run can orchestrate across providers (e.g. a strong
@@ -129,8 +136,17 @@ class Settings:
     repo_path: Path | None = None
 
     # Active client governance suite (conventions / ADRs / CI standards / cases) the
-    # engine grounds on. Defaults to the bundled synthetic client; ADRA_CLIENT_DIR overrides.
-    client_dir: Path = field(default_factory=_client_dir)
+    # engine grounds on. Defaults to the bundled synthetic client; ADRA_CLIENT_DIR (read
+    # once, by load_settings) overrides it and, when it holds a pack.yaml, is also the
+    # first rules pack of the run.
+    client_dir: Path = field(default_factory=default_client_dir)
+
+    # Rules packs (I-09), merged in order (a later pack wins by id), and directories of
+    # standalone playbooks (I-08). Both are read when the settings are built, into
+    # ``rules``; a run never reads them again.
+    rules_packs: list[Path] = field(default_factory=list)
+    playbook_dirs: list[Path] = field(default_factory=list)
+    rules: RuleSet | None = field(default=None, repr=False, compare=False)
 
     # Safety: deterministic tools that mutate or call external services stay off
     # unless explicitly enabled (default is dry-run / read-only).
@@ -161,19 +177,34 @@ class Settings:
         if self.repo_path is not None:
             self.repo_path = Path(self.repo_path)
         self.client_dir = Path(self.client_dir)
+        if not self.model or self.model_defaulted:
+            self.model = data_default(self.provider, "generate")
+            self.model_defaulted = True
+        self.rules_packs = [Path(p) for p in self.rules_packs]
+        self.playbook_dirs = [Path(p) for p in self.playbook_dirs]
+        key = tuple(str(p.resolve()) for p in (*self.rules_packs, *self.playbook_dirs))
+        if self.rules is None or self.rules.paths != key:
+            self.rules = load_packs(self.rules_packs, self.playbook_dirs)
+
+    def _role_default(self, provider: str, role: str) -> str:
+        if self.model_defaulted or provider != self.provider:
+            return data_default(provider, role)
+        return self.model
 
     def role(self, role: str) -> tuple[str, str]:
         """Resolve (provider, model) for a flow role: 'plan'|'generate'|'critic'|'judge'|'refute'.
 
-        Falls back to the run's default provider/model; overridden per role via
-        ``role_models`` (``ADRA_MODEL_<ROLE>``), value ``"provider:model"`` or ``"model"``.
+        Falls back to the run's provider and its explicit model, or (when no model was
+        chosen) the catalog data's default for the provider and role; overridden per role
+        via ``role_models`` (``ADRA_MODEL_<ROLE>``), value ``"provider:model"`` or ``"model"``.
         """
         spec = self.role_models.get(role, "")
         if not spec:
-            return self.provider, self.model
+            return self.provider, self._role_default(self.provider, role)
         if ":" in spec:
             prov, _, mdl = spec.partition(":")
-            return (prov or self.provider), (mdl or self.model)
+            prov = prov or self.provider
+            return prov, (mdl or self._role_default(prov, role))
         return self.provider, spec
 
     def model_id(self, role: str) -> str:
@@ -198,7 +229,8 @@ class Settings:
         creation, so a later change by the caller never reaches the run)."""
         return dataclasses.replace(
             self, role_models=dict(self.role_models), api_keys=dict(self.api_keys),
-            credentials=dict(self.credentials))
+            credentials=dict(self.credentials), rules_packs=list(self.rules_packs),
+            playbook_dirs=list(self.playbook_dirs))
 
     def public_dict(self) -> dict[str, Any]:
         """The settings a run records: everything but secret values and machine paths."""
@@ -214,6 +246,9 @@ class Settings:
             "allow_external_calls": self.allow_external_calls,
             "repo_path_set": self.repo_path is not None,
             "client": self.client_dir.name,
+            "model_defaulted": self.model_defaulted,
+            "rules_packs": [p.name for p in (self.rules.packs if self.rules else ())],
+            "playbook_dirs": len(self.playbook_dirs),
             "base_url_set": self.base_url is not None,
             "api_keys_present": sorted(self.api_keys) + (["custom"] if self.api_key else []),
             "credentials": {name: getattr(src, "name", type(src).__name__)
@@ -293,7 +328,7 @@ def load_settings(*, environ: Mapping[str, str] | None = None,
                 if env.get(var, "").strip()}
     settings = Settings(
         provider=provider,
-        model=get("ADRA_MODEL") or default_model(provider),
+        model=get("ADRA_MODEL"),
         temperature=float(get("ADRA_TEMPERATURE", "0.0")),
         max_tokens=int(get("ADRA_MAX_TOKENS", "4096")),
         max_rounds=int(get("ADRA_MAX_ROUNDS", "3")),
@@ -309,15 +344,26 @@ def load_settings(*, environ: Mapping[str, str] | None = None,
                                      **({"search_pathext": env["PATHEXT"]}
                                         if env.get("PATHEXT") else {})),
     )
+    client_pack: Path | None = None
     if get("ADRA_CLIENT_DIR"):
         settings.client_dir = Path(get("ADRA_CLIENT_DIR"))
+        # The client directory is one more pack path when it holds a pack manifest; a
+        # suite without one stays a standards suite only (load_standard reads it).
+        if not settings.client_dir.exists() or (settings.client_dir / "pack.yaml").is_file():
+            client_pack = settings.client_dir
     if get("ADRA_REPO_PATH"):
         settings.repo_path = Path(get("ADRA_REPO_PATH"))
     if get("ADRA_RUNS_DIR"):
         settings.runs_dir = Path(get("ADRA_RUNS_DIR"))
     for key, value in overrides.items():
-        if not hasattr(settings, key):
+        if not hasattr(settings, key) or key in ("rules", "model_defaulted"):
             raise TypeError(f"unknown setting {key!r}")
         setattr(settings, key, value)
+        if key == "model":
+            settings.model_defaulted = not value
+    if client_pack is not None:
+        packs = [Path(p) for p in settings.rules_packs]
+        if all(p.resolve() != client_pack.resolve() for p in packs):
+            settings.rules_packs = [client_pack, *packs]
     settings.__post_init__()
     return settings
