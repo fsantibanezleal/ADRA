@@ -88,6 +88,15 @@ class Limits(BaseModel):
     sink_drain_timeout_s: float = Field(default=10.0, ge=0)
 
 
+def _data_provider_name(provider: Any) -> str | None:
+    """The recordable name of a data provider setting (never its credentials)."""
+    if provider is None:
+        return None
+    if isinstance(provider, dict):
+        return str(provider.get("provider", "emulator"))
+    return str(getattr(provider, "name", type(provider).__name__))
+
+
 def _secret(value: str | SecretStr | None) -> SecretStr | None:
     if value is None:
         return None
@@ -162,6 +171,13 @@ class Settings:
     # built by a run without an entry here gets no credential (it never falls back to
     # the process environment).
     credentials: dict[str, CredentialSource] = field(default_factory=dict)
+
+    # The DataProvider the data-grounded skills (experiment, data_validation,
+    # production_health, cost_review) run their probes through: a provider instance or a
+    # connector binding such as {"provider": "emulator"}. None: those skills stop before
+    # grounding with DataProviderMissing (an experiment whose probes all carry a fixture
+    # replays them instead).
+    data_provider: Any = field(default=None, repr=False, compare=False)
 
     # Which programs a tool may run, where they are found, and the default timeout.
     command_policy: CommandPolicy = field(default_factory=CommandPolicy)
@@ -255,6 +271,7 @@ class Settings:
                             for name, src in sorted(self.credentials.items())},
             "command_policy": self.command_policy.public(),
             "limits": self.limits.model_dump(),
+            "data_provider": _data_provider_name(self.data_provider),
         }
 
 

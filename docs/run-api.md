@@ -2,9 +2,14 @@
 
 The run API lets an application start an ADRA run, follow it event by event, cancel it,
 and re-open it later from its record. It lives in `adra.run`; the event contract it
-emits is `adra-run` 1.1.0, owned by `adra/events.py` (1.1.0, 2026-12-17, adds optional
+emits is `adra-run` 1.2.0, owned by `adra/events.py` (1.1.0, 2026-12-17, adds optional
 fields only: `run.started.rules` and `skill_origin`, `critic.verdict.filtered` and `impact` on
-every finding; a 1.0.0 record still validates).
+every finding; a 1.0.0 record still validates). 1.2.0 (2026-12-17, issue 40, additive):
+`FindingRecord.fingerprint`, and on `run.decided` the final `findings`, the review's draft
+comments (`drafts`), the re-review buckets (`re_review`) and the proposed `page_set`; see
+[data-contract/06_pull-requests-and-publishing.md](data-contract/06_pull-requests-and-publishing.md).
+A posted draft is recorded in the sidecar `<runs_dir>/posts/<run_id>.jsonl`, never in the
+sealed record.
 
 ## Starting a run
 

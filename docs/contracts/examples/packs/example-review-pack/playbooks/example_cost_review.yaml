@@ -1,0 +1,33 @@
+name: example_cost_review
+version: 1.0.0
+description: >-
+  Example specialization of the cost_review skeleton: each resource's latest daily cost
+  against the median of its previous seven days, with a team threshold of twice the median.
+  The check reads the run's DataProvider.
+intake:
+  type: object
+  properties:
+    intended_change: {type: object}
+ground:
+  - name: cost_by_resource
+    tool: cost_by_resource
+    args: {table: cost_daily, threshold: 2.0, window_days: 7}
+rubric: [cost_threshold_exceeded, unverifiable_no_access, conclusion_beyond_evidence]
+prompt: >-
+  You review daily cost per resource. Name each resource over the threshold with the day and
+  both values; a check that did not run is an open gap, never a cost within budget.
+artifacts:
+  example_cost_review.md: |
+    # Cost review: {{skill}} ({{decision}})
+
+    ## Summary
+
+    {{summary}}
+
+    ## Findings
+
+    {{findings}}
+
+    ## Filtered findings
+
+    {{filtered}}

@@ -43,7 +43,7 @@ def test_contract_identity() -> None:
     from adra import events
 
     assert events.CONTRACT_NAME == "adra-run"
-    assert events.CONTRACT_VERSION == "1.1.0"
+    assert events.CONTRACT_VERSION == "1.2.0"  # 1.2.0 (2026-12-17, issue 40): additive
     assert set(events.RUN_STATUSES) == {
         "queued", "running", "accepted", "escalated", "failed", "cancelled"}
     assert set(events.TERMINAL_EVENT_TYPES) == {"run.decided", "run.failed", "run.cancelled"}

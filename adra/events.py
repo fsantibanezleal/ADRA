@@ -1,10 +1,15 @@
-"""The ``adra-run`` contract, version 1.1.0: typed run events, run status, record lines,
+"""The ``adra-run`` contract, version 1.2.0: typed run events, run status, record lines,
 the run summary, and the run handle protocol.
 
 1.1.0 is additive over 1.0.0 (every 1.0.0 event still validates): a finding carries its
 ``impact``; ``critic.verdict`` carries the ``filtered`` findings (dropped, downgraded, or
 a refused filter request, each with its reason and origin); ``run.started`` carries the
 run's ``rules`` provenance (packs and every pack-supplied item) and the ``skill_origin``.
+
+1.2.0 is additive over 1.1.0 (every 1.1.0 event still validates): a finding may carry its
+content ``fingerprint``; ``run.decided`` carries the run's final ``findings``, the
+``drafts`` it proposes (never posted by the run), the ``re_review`` buckets when the run
+re-reviewed a prior run, and the ``page_set`` it proposes (never published by the run).
 
 A run event is an immutable record with the run id, a per-run sequence number that
 starts at 1 and has no gaps, a timezone-aware UTC timestamp, a ``type`` and a typed
@@ -35,8 +40,11 @@ from pydantic import (
     field_validator,
 )
 
+from adra.connectors.base import DraftComment, ReReview
+from adra.publish import PageSet
+
 CONTRACT_NAME = "adra-run"
-CONTRACT_VERSION = "1.1.0"
+CONTRACT_VERSION = "1.2.0"
 SCHEMA_ID = ("https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/"
              "adra-run.schema.json")
 
@@ -106,6 +114,7 @@ class FindingRecord(_Model):
     suggested_fix: str = ""
     source: str = ""
     impact: str = ""
+    fingerprint: str = ""
 
 
 class FilteredFindingRecord(_Model):
@@ -211,6 +220,10 @@ class RunDecidedPayload(_Model):
     critic_passes: int = Field(ge=0)
     duration_ms: float = Field(ge=0)
     artifacts: dict[str, TextBlob] = Field(default_factory=dict)
+    findings: list[FindingRecord] = Field(default_factory=list)
+    drafts: list[DraftComment] = Field(default_factory=list)
+    re_review: ReReview | None = None
+    page_set: PageSet | None = None
 
 
 class RunFailedPayload(_Model):

@@ -11,23 +11,23 @@ prompt `adra/prompts/experiment.md`.
 
 | Stage | Detail |
 |---|---|
-| **Input** (intake) | `slug`, optional `warehouse_id`, `probes: [{sql, profile, fixture?}]` |
-| **plan** | declares tool: `sql_probe` |
-| **ground** (deterministic) | one `sql_tools.sql_probe(sql, warehouse_id, profile, allow_external, fixture)` per probe → `probe_01`, `probe_02`, … |
-| **generate** | model returns `{title, hypotheses:[{id,hypothesis,probability,impact,probe}], design, synthesis}` |
-| **output** | `<slug>.md` (title + hypotheses table + design) and `<slug>__v0X-synthesis.md` (synthesis + evidence: probe count + total rows) |
+| **Input** (intake) | `slug`, `question`, optional `date`, `version` (default 1), `probes: [{id?, sql, purpose?, fixture?}]` |
+| **plan** | resolves the DataProvider (`Settings.data_provider`, CLI `--data`; `ReplayData` when every probe has a `fixture`; otherwise `DataProviderMissing` before grounding), then the model proposes probes from the question and the provider's schema (node `probe_plan`, ids `m01`...) |
+| **ground** (deterministic) | one `probe_tools.run_probe(provider, spec)` per probe (tool `data_probe`) as `probe_<id>` |
+| **generate** | after the probes; model returns `{title, hypotheses:[{id,hypothesis,probability,impact,probe}], design, synthesis}`; a failed probe reaches it marked `FAILED` with its reason |
+| **output** | the page set `<date>-<slug>`: `<root>.md`, `<root>/vNN.md` (question, hypotheses, design, one row per probe), `<root>/synthesis.md`, one CSV asset per probe that ran; also the run's artifacts |
 
-## Probe execution: fixture vs live
+## Probe execution through a DataProvider (2026-12-17, I-21)
 
-`sql_probe` runs in three modes (`adra/tools/sql_tools.py`):
+Every probe runs only through `DataProvider.run_sql` (`adra/tools/probe_tools.py`):
 
-- **fixture** · replays `{"rows": [...]}` offline (reproducible; the demo uses this).
-- **live** · only when `allow_external=True` **and** `warehouse_id` is set: posts the statement via
-  the `databricks` CLI (`/api/2.0/sql/statements`), parses `result.data_array`.
-- **dry-run** · neither → `ran=False, reason="external calls disabled or no warehouse_id"`, and
-  returns the **8-point access `PREFLIGHT`** in `data` (so "no access" is never concluded blindly).
-
-A probe carries **no findings**: it gathers evidence; the skill and critic interpret it.
+- a statement that is not one read-only statement is **refused** before it reaches the provider;
+- a failure is recorded with its kind (`permission`, `timeout`, `cli_error`, `error`) and reason,
+  `ran=False`, and no `rows` key: never zero rows;
+- a permission failure carries `unverifiable_no_access` with the 8-point access `PREFLIGHT`;
+- providers: the emulator's seeded warehouse (`EmulatorData`), `sql_tools.DatabricksCliData`
+  (the `databricks` CLI, only with `allow_external`), the Databricks SDK connector, or `ReplayData`
+  for captured fixtures. The former `sql_tools.sql_probe` is a deprecated wrapper.
 
 ## The rubric items it enforces
 

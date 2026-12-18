@@ -21,7 +21,10 @@ def _current_run_id() -> str | None:
         from adra import runtime
     except ImportError:  # before the run API exists (red phase)
         return None
-    ctx = runtime.current()
+    current = getattr(runtime, "current", None)
+    if current is None:  # adra.runtime is still being imported: no run can be active yet
+        return None
+    ctx = current()
     return ctx.run_id if ctx is not None else None
 
 

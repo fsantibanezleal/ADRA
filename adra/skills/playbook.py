@@ -20,7 +20,7 @@ from adra.nodes import Node
 from adra.rules_pack import TEMPLATE_FIELD_RE, PlaybookError, PlaybookSpec
 from adra.skills.base import GroundStep, Skill
 from adra.state import RunState
-from adra.tools.registry import TOOLS, resolve_args
+from adra.tools.registry import DATA_TOOLS, TOOLS, resolve_args
 from adra.utils import parse_json
 
 __all__ = ["PlaybookError", "PlaybookSkill"]
@@ -44,6 +44,16 @@ class PlaybookSkill(Skill):
         if errors:
             raise ValueError(f"the intake does not match playbook {self.name!r}: "
                              f"{errors[0].message}")
+        # A step that reads data needs the run's DataProvider: stop before grounding.
+        data_steps = [step.name for step in self.spec.ground if step.tool in DATA_TOOLS]
+        if data_steps:
+            from adra.connectors import data_provider_of
+            from adra.connectors.base import DataProviderMissing
+
+            if data_provider_of(settings) is None:
+                raise DataProviderMissing(
+                    f"playbook {self.name!r} reads data in step(s) {data_steps}: configure "
+                    "Settings.data_provider (CLI --data)")
         return {"skill": self.name, "playbook_version": self.spec.version,
                 "tools": [step.tool for step in self.spec.ground]}
 

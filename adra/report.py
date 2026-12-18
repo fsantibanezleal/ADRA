@@ -187,6 +187,11 @@ def render_for(state: RunState, title: str, summary: str = "") -> str:
     from adra import rubric
 
     rows, filtered = collect(state)
-    return render_review(title=title, intended=intended_change(state.intake), findings=rows,
+    text = render_review(title=title, intended=intended_change(state.intake), findings=rows,
                          deterministic_ids=rubric.DETERMINISTIC_IDS, filtered=filtered,
                          code_skill=True, summary=summary)
+    if getattr(state, "re_review", None) is not None:
+        from adra.rereview import render_section
+
+        text += "\n" + render_section(state.re_review)
+    return text

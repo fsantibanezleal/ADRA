@@ -20,6 +20,10 @@ missing / outlier data is handled** (degrade lanes, gating).
 5. [05_review-report-and-filter.md](./05_review-report-and-filter.md): the review report table,
    the finding filter (kept and filtered findings, the deterministic BLOCKER protections) and
    the deletion and removed-keys checks.
+6. [06_pull-requests-and-publishing.md](./06_pull-requests-and-publishing.md): the pull request
+   model (threads, iterations, diff, checks), the gated write operations and draft comments,
+   re-review buckets, the HTTP transport (retry, paging), experiment probes through a
+   `DataProvider`, page sets and the wiki publisher.
 
 ## The one contract
 

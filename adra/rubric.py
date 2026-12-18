@@ -222,6 +222,122 @@ _BASE: tuple[RubricItem, ...] = (
         "Multiple conflicting sources for a single value (operator vs config vs control system) "
         "mean the value is unresolved; reconcile them and name the authoritative one.",
         "Recurring: one setpoint had three conflicting documented values."),
+    # --- wave 2 (I-24): engineering items -----------------------------------------------
+    RubricItem(
+        "schema_change_by_alter", "Schema change by ALTER", Severity.MAJOR, "schema",
+        "deterministic", ("code_review", "pr_eval"),
+        "A new or changed column goes into the declared table schema and the job's own schema "
+        "evolution (merge with schema evolution), never an in-place `ALTER TABLE` that the "
+        "declared schema and the other environments do not know about.",
+        "Recurring: an ALTER TABLE run by hand left the declared schema and the other "
+        "environments behind the table."),
+    RubricItem(
+        "timezone_naive_datetime", "Timezone-naive timestamp", Severity.MAJOR, "time",
+        "deterministic", ("code_review", "pr_eval"),
+        "Timestamps are timezone-aware (`datetime.now(timezone.utc)`); `datetime.now()` "
+        "without a zone, `utcnow()` and `utcfromtimestamp()` produce naive values that shift "
+        "windows by the host's offset.",
+        "Recurring: a naive local timestamp shifted a daily window by the server's offset."),
+    RubricItem(
+        "job_dependency_order", "Job dependency order", Severity.MAJOR, "orchestration",
+        "semantic", ("code_review", "pr_eval"),
+        "A job that reads another job's output must depend on it (a task dependency or a "
+        "trigger on its completion), not on a clock offset that assumes the upstream run "
+        "already finished.",
+        "Recurring: a consumer scheduled 30 minutes after its producer read a partial table "
+        "on a slow day."),
+    RubricItem(
+        "schedule_change", "Schedule change", Severity.MINOR, "orchestration",
+        "deterministic", ("code_review", "pr_eval"),
+        "A cron or schedule expression added or changed alters a cadence consumers rely on; "
+        "confirm the new cadence with them and with the compute it needs.",
+        "Recurring: a cadence change doubled the cost of a job and starved a consumer."),
+    RubricItem(
+        "idempotent_write_key", "Idempotent write key", Severity.MAJOR, "data-integrity",
+        "semantic", ("code_review", "pr_eval"),
+        "A write that can run twice (a retry, a replay, a backfill) must be keyed (merge on "
+        "a business key, or overwrite of a partition); a plain append duplicates rows.",
+        "Recurring: a retried append doubled a day of rows."),
+    RubricItem(
+        "personal_notification_recipient", "Personal notification recipient", Severity.MAJOR,
+        "operations", "deterministic", ("code_review", "pr_eval"),
+        "Failure notifications go to a group or a configured variable, never a personal "
+        "mailbox that silently stops receiving when its owner moves on.",
+        "Recurring: failure alerts went to the mailbox of a person who had left the team."),
+    RubricItem(
+        "ignored_path_committed", "Path the ignore rules must exclude", Severity.MINOR,
+        "hygiene", "deterministic", ("code_review", "pr_eval"),
+        "Local environment files, caches, virtual environments and logs (`.env`, "
+        "`__pycache__`, `*.pyc`, `.venv`, `*.log`) never enter the repository; add the "
+        "ignore rule and drop them from the change.",
+        "Recurring: a committed environment file carried local settings into the repository."),
+    RubricItem(
+        "ci_time_margin", "CI time margin", Severity.MINOR, "ci",
+        "deterministic", ("code_review", "pr_eval"),
+        "The CI run keeps at least 20 % of its time limit free; a change that pushes the "
+        "duration close to the limit turns the next small addition into a timeout.",
+        "Recurring: a pipeline crept to within seconds of its limit and then failed "
+        "intermittently."),
+    RubricItem(
+        "source_read_grant", "Read grant of a new source", Severity.MAJOR, "access",
+        "semantic", ("code_review", "pr_eval"),
+        "A change that reads a new source table needs the production run identity's read "
+        "grant on it checked before promotion; the developer's own access proves nothing "
+        "about the job's.",
+        "Recurring: a promoted job failed on its first production run for a missing grant."),
+    # --- wave 2 (I-24): model items -----------------------------------------------------
+    RubricItem(
+        "model_leakage", "Target leakage", Severity.BLOCKER, "model",
+        "semantic", ("code_review", "pr_eval", "experiment"),
+        "No feature may carry the target or information from after the prediction time "
+        "(a rebuilt target, a future-window aggregate, a post-event field).",
+        "Recurring: a feature rebuilt from the target made offline scores unreachable live."),
+    RubricItem(
+        "temporal_split", "Temporal split", Severity.MAJOR, "model",
+        "deterministic", ("code_review", "pr_eval", "experiment"),
+        "Time-ordered data is split by time (train before validation before test, "
+        "`shuffle=False` or a time-based splitter); a random split lets the future train the "
+        "model.",
+        "Recurring: a shuffled split of time series data overstated accuracy."),
+    RubricItem(
+        "champion_gate", "Champion gate", Severity.MAJOR, "model",
+        "semantic", ("code_review", "pr_eval", "experiment"),
+        "A new model replaces the current one only after beating it on the same recent "
+        "evaluation window with the same metric; a better score on a different window is not "
+        "a gate.",
+        "Recurring: a challenger promoted on a different window underperformed the champion."),
+    RubricItem(
+        "drift_monitoring", "Drift monitoring", Severity.MINOR, "model",
+        "semantic", ("code_review", "pr_eval", "experiment"),
+        "A deployed model has input and output drift monitoring with a threshold and an "
+        "owner; without it the model degrades silently.",
+        "Recurring: a model's inputs drifted for weeks before anyone noticed."),
+    RubricItem(
+        "reproducibility_seed", "Reproducible randomness", Severity.MINOR, "model",
+        "deterministic", ("code_review", "pr_eval", "experiment"),
+        "Random splits and randomized estimators set `random_state`, so a result can be "
+        "reproduced and two runs compared.",
+        "Recurring: two runs of the same training could not be compared for an unset seed."),
+    # --- wave 2 (I-23): skeleton skill items --------------------------------------------
+    RubricItem(
+        "data_check_failed", "Data check failed", Severity.MAJOR, "data-quality",
+        "deterministic", ("data_validation",),
+        "Every declared data check (row count, nulls, uniqueness, range, freshness) passes on "
+        "the provider's data; a failing check names the table, the column and the measured "
+        "value.",
+        "Recurring: a null key column reached a report unnoticed."),
+    RubricItem(
+        "job_run_failures", "Job run failures", Severity.MAJOR, "operations",
+        "deterministic", ("production_health",),
+        "A job's recent runs succeed and keep their usual duration; failures or a duration "
+        "far above the median are reported with the run ids.",
+        "Recurring: an hourly job failed every third run for days."),
+    RubricItem(
+        "cost_threshold_exceeded", "Cost above threshold", Severity.MAJOR, "cost",
+        "deterministic", ("cost_review",),
+        "A resource's latest daily cost stays within the threshold over its recent median; a "
+        "jump is reported with the day, the resource and both values.",
+        "Recurring: a configuration change doubled a resource's daily cost."),
 )
 
 # What goes wrong when a violation ships: the Impact column of the review report.
@@ -263,6 +379,30 @@ _IMPACT: dict[str, str] = {
     "warm_cache_not_evidence": "A cached result is taken as proof and the real path stays "
                                "unverified.",
     "conflicting_reference_values": "The value used is arbitrary among conflicting sources.",
+    "schema_change_by_alter": "The declared schema and the other environments drift from "
+                              "the table; the next deploy or rebuild loses the column.",
+    "timezone_naive_datetime": "Windows and partitions shift by the host's offset; rows land "
+                               "in the wrong day or hour.",
+    "job_dependency_order": "A consumer reads a partial or stale output when its producer "
+                            "runs late.",
+    "schedule_change": "Consumers get data at a cadence they did not plan for; cost changes "
+                       "with the run count.",
+    "idempotent_write_key": "A retry or replay duplicates rows downstream.",
+    "personal_notification_recipient": "Failure alerts stop reaching anyone when the person "
+                                       "moves on.",
+    "ignored_path_committed": "Local settings, secrets or build output leak into the "
+                              "repository.",
+    "ci_time_margin": "The next small change makes the CI time out intermittently.",
+    "source_read_grant": "The job fails on its first production run for a missing grant.",
+    "model_leakage": "Offline scores are unreachable in production; decisions rest on a model "
+                     "that cannot perform.",
+    "temporal_split": "Validation scores are inflated by future information.",
+    "champion_gate": "A worse model replaces a better one.",
+    "drift_monitoring": "The model degrades silently.",
+    "reproducibility_seed": "Results cannot be reproduced or compared between runs.",
+    "data_check_failed": "Bad data reaches consumers.",
+    "job_run_failures": "Outputs go missing or late for the job's consumers.",
+    "cost_threshold_exceeded": "Spend grows unnoticed.",
 }
 
 RUBRIC: tuple[RubricItem, ...] = tuple(

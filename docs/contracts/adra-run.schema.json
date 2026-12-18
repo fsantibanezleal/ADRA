@@ -5,11 +5,139 @@
   "description": "ADRA run events (contract adra-run). The root validates one run event; $defs/RecordLine validates one line of a run record file; $defs/RunSummary is what a run store reports per run.",
   "x-contract": {
     "name": "adra-run",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "owner": "adra/events.py"
   },
   "$ref": "#/$defs/RunEvent",
   "$defs": {
+    "Asset": {
+      "additionalProperties": false,
+      "description": "One attachment; ``encoding`` says how ``content`` is stored (text or base64).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "media_type": {
+          "default": "text/plain",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "encoding": {
+          "default": "text",
+          "enum": [
+            "text",
+            "base64"
+          ],
+          "title": "Encoding",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "content"
+      ],
+      "title": "Asset",
+      "type": "object"
+    },
+    "BucketEntry": {
+      "additionalProperties": false,
+      "description": "One finding of a re-review, in exactly one bucket, with the reason it is there.\n\n``location`` is where the current run raised it (empty when it no longer fires);\n``prior_location`` is where the prior run raised it (empty for a new finding).\n``fingerprint`` is the content fingerprint used for matching (rubric id, file and the\nnormalized text at the location; never the line number alone). ``thread_id`` and\n``thread_status`` come from the thread the prior finding was posted to, when it was;\n``human_closed`` is True when that thread was settled by a person while the finding\nstill fires.",
+      "properties": {
+        "rubric_id": {
+          "title": "Rubric Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "major",
+            "minor",
+            "nit"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "location": {
+          "default": "",
+          "title": "Location",
+          "type": "string"
+        },
+        "prior_location": {
+          "default": "",
+          "title": "Prior Location",
+          "type": "string"
+        },
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Id"
+        },
+        "thread_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "active",
+                "fixed",
+                "closed",
+                "wont-fix",
+                "by-design",
+                "pending",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Status"
+        },
+        "human_closed": {
+          "default": false,
+          "title": "Human Closed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rubric_id",
+        "severity",
+        "message",
+        "fingerprint",
+        "reason"
+      ],
+      "title": "BucketEntry",
+      "type": "object"
+    },
     "CriticVerdictEvent": {
       "additionalProperties": false,
       "properties": {
@@ -104,6 +232,110 @@
         "blocking"
       ],
       "title": "CriticVerdictPayload",
+      "type": "object"
+    },
+    "DraftComment": {
+      "additionalProperties": false,
+      "description": "A comment a run proposes and never posts. ``post_comment(draft)`` on a provider\nis the only way it reaches the pull request; the post records the provider's id.\n\nThe target is the pull request (``pr_number``), optionally a file and line of the\nnew revision (``path``, ``line``), or an existing thread to reply to\n(``reply_to_thread``).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "run_id": {
+          "default": "",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "pr_number": {
+          "title": "Pr Number",
+          "type": "integer"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "reply_to_thread": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reply To Thread"
+        },
+        "rubric_id": {
+          "default": "",
+          "title": "Rubric Id",
+          "type": "string"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "enum": [
+                "blocker",
+                "major",
+                "minor",
+                "nit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Severity"
+        },
+        "kind": {
+          "default": "finding",
+          "enum": [
+            "finding",
+            "summary",
+            "reply"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "fingerprint": {
+          "default": "",
+          "title": "Fingerprint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "pr_number",
+        "body"
+      ],
+      "title": "DraftComment",
       "type": "object"
     },
     "FilteredFindingRecord": {
@@ -219,6 +451,11 @@
         "impact": {
           "default": "",
           "title": "Impact",
+          "type": "string"
+        },
+        "fingerprint": {
+          "default": "",
+          "title": "Fingerprint",
           "type": "string"
         }
       },
@@ -485,6 +722,137 @@
         "node"
       ],
       "title": "NodeStartedPayload",
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "description": "One wiki page: a path relative to the wiki root (POSIX, ``.md``).",
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "parent",
+            "version",
+            "synthesis"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "kind",
+        "content"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "PageSet": {
+      "additionalProperties": false,
+      "description": "The pages and assets one run proposes, all under ``root``.",
+      "properties": {
+        "root": {
+          "title": "Root",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/$defs/Page"
+        },
+        "versions": {
+          "items": {
+            "$ref": "#/$defs/Page"
+          },
+          "title": "Versions",
+          "type": "array"
+        },
+        "synthesis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Page"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "assets": {
+          "items": {
+            "$ref": "#/$defs/Asset"
+          },
+          "title": "Assets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "root",
+        "title",
+        "parent"
+      ],
+      "title": "PageSet",
+      "type": "object"
+    },
+    "ReReview": {
+      "additionalProperties": false,
+      "description": "The three buckets of a re-review against a prior run of the same pull request.\nEvery prior finding is in ``resolved`` or ``still_open`` (``prior_count`` equals their\nsum); ``new`` holds the current findings that match no prior one.",
+      "properties": {
+        "pr_number": {
+          "title": "Pr Number",
+          "type": "integer"
+        },
+        "prior_run_id": {
+          "title": "Prior Run Id",
+          "type": "string"
+        },
+        "prior_count": {
+          "minimum": 0,
+          "title": "Prior Count",
+          "type": "integer"
+        },
+        "resolved": {
+          "items": {
+            "$ref": "#/$defs/BucketEntry"
+          },
+          "title": "Resolved",
+          "type": "array"
+        },
+        "still_open": {
+          "items": {
+            "$ref": "#/$defs/BucketEntry"
+          },
+          "title": "Still Open",
+          "type": "array"
+        },
+        "new": {
+          "items": {
+            "$ref": "#/$defs/BucketEntry"
+          },
+          "title": "New",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pr_number",
+        "prior_run_id",
+        "prior_count"
+      ],
+      "title": "ReReview",
       "type": "object"
     },
     "RecordLine": {
@@ -853,6 +1221,42 @@
           },
           "title": "Artifacts",
           "type": "object"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/FindingRecord"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "drafts": {
+          "items": {
+            "$ref": "#/$defs/DraftComment"
+          },
+          "title": "Drafts",
+          "type": "array"
+        },
+        "re_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReReview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "page_set": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageSet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

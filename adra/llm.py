@@ -64,6 +64,8 @@ _CANNED: dict[Node, str] = {
         "design": "Run probes in prod and dev, persist runs/*.json, then synthesize.",
         "synthesis": "Conclude only what the probe rows support.",
     }),
+    # The offline planner proposes no probe of its own: the intake's probes are the experiment.
+    Node.PROBE_PLAN: json.dumps({"probes": []}),
     Node.IMPROVE: json.dumps({
         "proposal": "Minimum-functional change: keep only what advances the result.",
         "rationale": "Prune filler even if copied from the standard; validate with the exact CI command.",

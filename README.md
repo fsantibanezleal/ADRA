@@ -215,6 +215,37 @@ platform or a synthetic one:
 > emulator runs the full flow with no external calls. Each is enabled by its `pip install adra[...]`
 > extra and exercised read-only by default.
 
+## Pull request lifecycle, re-review and publishing
+
+A run reads a pull request (head and base SHA, draft flag, status, reviewers with votes,
+threads, iterations, line-level diff, checks, browser URL) and only **proposes**: draft
+comments in `run.decided.drafts` and, for `experiment` and `document`, a page set in
+`run.decided.page_set`. Every write (`post_comment`, `vote`, `complete`, `set_auto_complete`,
+`create_pull_request`, `link_work_item`, `create_issue`, `publish`) is listed in
+`WRITE_OPERATIONS`, refused without `allow_external` and a credential, and called only by the
+caller behind its own gate. The emulator implements every write in memory, so the lifecycle
+runs offline.
+
+```bash
+python -m adra run code_review --emulator-pr 101 --runs-dir runs
+python -m adra run code_review --emulator-pr 101 --emulator-revision 2 --re-review <run_id> --runs-dir runs
+python -m adra run experiment --intake experiment.json --data emulator --runs-dir runs
+python -m adra publish <run_id> --to wiki --plan-only --runs-dir runs
+python -m adra publish <run_id> --to wiki --runs-dir runs
+python -m adra run production_health --data emulator --runs-dir runs
+```
+
+- **Re-review** puts every prior finding in `resolved` or `still_open` and every unmatched
+  current finding in `new`, matching by rubric id, file and the text at the location.
+- **Experiments and the data skills** (`data_validation`, `production_health`, `cost_review`)
+  read data only through a `DataProvider` (`--data`); a failed probe is recorded with its
+  reason, never as zero rows.
+- **Publishing** plans read-only, then writes pages, assets and the `.order` entries the set
+  owns, never reordering or removing another entry.
+
+Guide: [`docs/guides/08_pr-lifecycle-rereview-publishing.md`](docs/guides/08_pr-lifecycle-rereview-publishing.md);
+shapes: [`docs/data-contract/06_pull-requests-and-publishing.md`](docs/data-contract/06_pull-requests-and-publishing.md).
+
 ## Security model
 
 Deterministic floor (tools are ground truth; the LLM cannot overturn a blocker) · read-only

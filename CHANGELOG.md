@@ -7,6 +7,48 @@ Stays `0.x` while connectors are partly untested-live.
 ## [Unreleased]
 
 ### Added
+- **Pull request model** (issue 40, I-16): head and base SHA, draft flag, status, reviewers
+  with votes, threads, iterations, line-level `Diff`, checks and the browser URL on every
+  `RepoProvider`; `list_threads`, `list_iterations`, `get_diff`, `get_checks`.
+- **Re-review** (I-16): `PullRequestSource(re_review_of=...)`, the intake key `re_review_of` and
+  `python -m adra run ... --re-review <run_id>` bucket every finding into resolved, still open
+  or new by rubric id, file and content fingerprint; stored in `run.decided.re_review` and
+  rendered as `## Re-review` in the report.
+- **Gated lifecycle writes** (I-17): `vote`, `complete`, `set_auto_complete`,
+  `create_pull_request`, `link_work_item` and `post_comment(DraftComment)`, listed in
+  `WRITE_OPERATIONS`; runs store drafts in `run.decided.drafts`; `RunStore.post_comment` posts
+  one and records the provider's ids in `runs/posts/<run_id>.jsonl`. The emulator implements
+  every write in memory.
+- **One HTTP transport** (I-20, `adra/connectors/transport.py`): retry with backoff on 429,
+  5xx and network errors for idempotent calls only, `Retry-After` honored, continuation paging
+  for Azure DevOps and `Link` paging for GitHub with a reported cap; iteration content diffs with
+  a byte limit and skipped files listed with their reason.
+- **Experiments on a DataProvider** (I-21): `Settings.data_provider` and `--data`; the model
+  plans probes from the question and the schema (node `probe_plan`); probes run only through
+  `DataProvider.run_sql`; failures are recorded with their kind and reason, never as zero rows;
+  hypotheses are written after the probes; `sql_tools.DatabricksCliData` is a DataProvider.
+- **Page sets and the wiki publisher** (I-22, `adra/publish.py`): `PageSet`, `WikiPublisher`
+  (`plan` read-only, `publish`), `LocalFilesystemPublisher`, `AzureDevOpsWikiPublisher` (one Git
+  push to the repository, branch and mapped folder that Wikis - Get reports for the wiki) and
+  the `.order` rules; `python -m adra publish <run_id> --to <folder> [--plan-only]`.
+- **Skeleton data skills** (I-23): `data_validation`, `production_health` and `cost_review`,
+  registered with origin `built-in skeleton`, with typed intakes, DataProvider registry tools
+  (`data_row_count`, `data_null_check`, `data_unique_check`, `data_range_check`,
+  `data_freshness`, `job_runs_health`, `cost_by_resource`) and one example playbook each in the
+  example pack.
+- **Engineering and model rubric items** (I-24): `schema_change_by_alter`,
+  `timezone_naive_datetime`, `job_dependency_order`, `schedule_change`, `idempotent_write_key`,
+  `personal_notification_recipient`, `ignored_path_committed`, `ci_time_margin`,
+  `source_read_grant`, `model_leakage`, `temporal_split`, `champion_gate`, `drift_monitoring`,
+  `reproducibility_seed`, plus `data_check_failed`, `job_run_failures` and
+  `cost_threshold_exceeded`; `code_review` grounds on the new `engineering_scan` tool.
+- **Contract `adra-run` 1.2.0** (additive): `FindingRecord.fingerprint`, `run.decided.findings`,
+  `drafts`, `re_review` and `page_set`.
+
+### Deprecated
+- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
+- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
+
 - **Run API** (`adra.run`, issue 36): `start_run` (async) and `start_run_sync` return a
   `RunHandle` with `id`, `status`, `cancel()`, `wait()`, `events()` and `record_path`;
   `run_skill` runs to the end; `RunStore` lists runs and re-opens one from its record;

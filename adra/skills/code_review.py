@@ -2,7 +2,8 @@
 
 Deterministic-first: run the language / leak scan over the added lines of the diff, the
 test discoverability check, the deletion scan (deleted files, dropped tables, removed
-public functions) and (when declared) the project's exact CI command, then let the model
+public functions), the engineering scan (the engineering and model rubric items a diff
+settles) and (when declared) the project's exact CI command, then let the model
 add semantic findings on top of that grounded floor. The output is the shared review
 report (:mod:`adra.report`): the intended change, then one table sorted by severity.
 """
@@ -17,7 +18,13 @@ from adra.llm import ChatModel, invoke_text
 from adra.nodes import Node
 from adra.skills.base import GroundStep, Skill, load_prompt
 from adra.state import RunState
-from adra.tools import ci_tools, discovery_tools, lang_tools, revision_tools
+from adra.tools import (
+    ci_tools,
+    discovery_tools,
+    engineering_tools,
+    lang_tools,
+    revision_tools,
+)
 from adra.utils import parse_json
 
 
@@ -27,15 +34,20 @@ class CodeReviewSkill(Skill):
 
     def plan(self, model, settings, state):
         return {"skill": self.name,
-                "tools": ["lang_scan", "test_discovery", "deletion_scan", "ci_command"]}
+                "tools": ["lang_scan", "test_discovery", "deletion_scan", "engineering_scan",
+                          "ci_command"]}
 
     def ground_steps(self, settings: Settings, state: RunState) -> list[GroundStep]:
         diff = state.intake.get("diff", "")
+        i = state.intake
         steps: list[GroundStep] = [
             ("lang_scan", lambda: lang_tools.scan_diff(diff)),
             ("test_discovery", lambda: discovery_tools.check_test_discovery(
                 discovery_tools.added_paths(diff))),
             ("deletion_scan", lambda: revision_tools.deletion_scan(diff)),
+            # The engineering rubric items a diff settles (I-24); CI margin when declared.
+            ("engineering_scan", lambda: engineering_tools.engineering_scan(
+                diff, ci_duration_s=i.get("ci_duration_s"), ci_timeout_s=i.get("ci_timeout_s"))),
         ]
         if (ci_cmd := state.intake.get("ci_command")):
             steps.append(("ci_command", lambda: ci_tools.run_ci_command(

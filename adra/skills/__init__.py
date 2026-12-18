@@ -1,7 +1,9 @@
 """Skill registry (improvement I-08).
 
-The six built-in skills keep their names (``SKILLS``). More skills come from three
-sources, and every name is unique across all of them:
+The six built-in skills keep their names (``SKILLS``). The three skeleton skills over a
+DataProvider (``data_validation``, ``production_health``, ``cost_review``; origin
+``built-in skeleton``) are registered at import. More skills come from three sources, and
+every name is unique across all of them:
 
 - :func:`register_skill` (a factory or an instance, registered by code);
 - the ``adra.skills`` entry-point group of installed distributions, discovered once,
@@ -31,6 +33,7 @@ from adra.skills.experiment import ExperimentSkill
 from adra.skills.improve import ImproveSkill
 from adra.skills.playbook import PlaybookSkill
 from adra.skills.pr_eval import PrEvalSkill
+from adra.skills.skeletons import SKELETON_ORIGIN, SKELETONS
 
 ENTRY_POINT_GROUP = "adra.skills"
 BUILT_IN = "built-in"
@@ -52,6 +55,13 @@ _EXTRA: dict[str, Skill] = {}
 _LOCK = threading.RLock()
 _DISCOVERED = False
 _PLAYBOOK_CACHE: dict[tuple[int, str], PlaybookSkill] = {}
+
+# The skeleton skills over a DataProvider (I-23) are registered skills, not built-ins:
+# SKILLS keeps the six names; a pack specializes a skeleton with a playbook of its own name.
+for _cls in SKELETONS:
+    _EXTRA[_cls.name] = _cls()
+    _ORIGINS[_cls.name] = SKELETON_ORIGIN
+del _cls
 
 
 def _origin_of(factory: Any) -> str:

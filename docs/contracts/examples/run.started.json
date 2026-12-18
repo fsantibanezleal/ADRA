@@ -15,7 +15,7 @@
       "refute": "mock:claude-haiku-5-5"
     },
     "adra_version": "0.6.0",
-    "contract_version": "1.1.0",
+    "contract_version": "1.2.0",
     "settings": {
       "provider": "mock",
       "max_rounds": 3,

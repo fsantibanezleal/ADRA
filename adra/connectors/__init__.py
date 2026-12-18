@@ -35,6 +35,7 @@ __all__ = [
     "code_review_intake",
     "connector_health",
     "connector_name",
+    "data_provider_of",
     "get_data_provider",
     "get_repo_provider",
     "pr_eval_intake",
@@ -74,7 +75,14 @@ def get_repo_provider(binding: dict, credentials: CredentialSource | None = None
         )
     if provider == "emulator":
         from adra.connectors.emulator import EmulatorRepo
-        return EmulatorRepo()
+        revision = binding.get("revision")
+        number = binding.get("number")
+        if revision is not None and number is None:
+            # a revision without a number applies to every PR that has that revision
+            from adra.connectors.emulator import REVISIONS
+            return EmulatorRepo(revision={n: int(revision) for n, revs in REVISIONS.items()
+                                          if int(revision) in revs})
+        return EmulatorRepo(revision={int(number): int(revision)} if revision else None)
     raise ValueError(
         f"unknown repo provider {provider!r}; known: github, azure_devops, emulator"
     )
@@ -123,6 +131,17 @@ def build_connector(binding: dict, settings: Settings | None = None):
     if name in _REPO and not (name == "emulator" and binding.get("kind") == "data"):
         return get_repo_provider(binding, credentials)
     return get_data_provider(binding, credentials)
+
+
+def data_provider_of(settings: Settings | None) -> DataProvider | None:
+    """The run's DataProvider: ``settings.data_provider`` as given (an instance), built
+    from a binding with the settings' own credential sources, or ``None``."""
+    value = getattr(settings, "data_provider", None) if settings is not None else None
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        return build_connector({**value, "kind": "data"}, settings)
+    return value
 
 
 def connector_health(binding: dict, settings: Settings | None = None) -> Health:

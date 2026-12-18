@@ -17,7 +17,8 @@
         "evidence": "no CI command declared for this review",
         "suggested_fix": "",
         "source": "critic",
-        "impact": "The build state is unverified; a red CI can merge as green."
+        "impact": "The build state is unverified; a red CI can merge as green.",
+        "fingerprint": ""
       }
     ],
     "advisories": [
@@ -30,7 +31,8 @@
         "evidence": "src/app_test.py",
         "suggested_fix": "",
         "source": "test_discovery",
-        "impact": "The test never runs; its checks give false confidence."
+        "impact": "The test never runs; its checks give false confidence.",
+        "fingerprint": ""
       }
     ],
     "attacks_tried": [
@@ -49,7 +51,8 @@
           "evidence": "src/app_test.py",
           "suggested_fix": "",
           "source": "test_discovery",
-          "impact": "The test never runs; its checks give false confidence."
+          "impact": "The test never runs; its checks give false confidence.",
+          "fingerprint": ""
         },
         "action": "downgrade",
         "reason": "The repositories of this pack run pytest.",

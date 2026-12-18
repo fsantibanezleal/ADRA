@@ -79,6 +79,37 @@ def _removed_keys(a: dict[str, Any], settings: Any) -> ToolResult:
                                        allowed=list(a.get("allowed") or []))
 
 
+def _engineering_scan(a: dict[str, Any], settings: Any) -> ToolResult:
+    from adra.tools.engineering_tools import engineering_scan
+
+    return engineering_scan(str(a.get("diff", "") or ""), ci_duration_s=a.get("ci_duration_s"),
+                            ci_timeout_s=a.get("ci_timeout_s"),
+                            min_margin=float(a.get("min_margin") or 0.2))
+
+
+def _data(fn_name: str) -> ToolFn:
+    """A registry entry over :mod:`adra.tools.data_tools`: it reads the run's
+    DataProvider (``settings.data_provider``), never a value from the playbook."""
+
+    def call(a: dict[str, Any], settings: Any) -> ToolResult:
+        from adra.connectors import data_provider_of
+        from adra.connectors.base import DataProviderMissing
+        from adra.tools import data_tools
+
+        provider = data_provider_of(settings)
+        if provider is None:
+            raise DataProviderMissing(f"tool {fn_name} reads data: configure "
+                                      "Settings.data_provider (CLI --data)")
+        return getattr(data_tools, fn_name)(provider, **a)
+    return call
+
+
+#: Tools that read the run's DataProvider (a playbook using one needs it configured).
+DATA_TOOLS = frozenset({"data_row_count", "data_null_check", "data_unique_check",
+                        "data_range_check", "data_freshness", "job_runs_health",
+                        "cost_by_resource"})
+
+
 TOOLS: dict[str, ToolSpec] = {spec.name: spec for spec in (
     ToolSpec("lang_scan", ("text", "kind"), ("text",),
              "language and AI-session-leak scan of one text", _lang_scan),
@@ -96,6 +127,25 @@ TOOLS: dict[str, ToolSpec] = {spec.name: spec for spec in (
              "deleted files, dropped tables and removed public functions", _deletion_scan),
     ToolSpec("removed_keys", ("before", "after", "diff", "allowed"), (),
              "declared keys removed across revisions", _removed_keys),
+    ToolSpec("engineering_scan", ("diff", "ci_duration_s", "ci_timeout_s", "min_margin"),
+             ("diff",), "deterministic engineering and model checks on added lines",
+             _engineering_scan),
+    ToolSpec("data_row_count", ("table", "min_rows"), ("table",),
+             "row count of a table against a minimum (DataProvider)", _data("row_count")),
+    ToolSpec("data_null_check", ("table", "column"), ("table", "column"),
+             "null values in a column (DataProvider)", _data("null_check")),
+    ToolSpec("data_unique_check", ("table", "column"), ("table", "column"),
+             "duplicate values in a column (DataProvider)", _data("unique_check")),
+    ToolSpec("data_range_check", ("table", "column", "min", "max"), ("table", "column"),
+             "values of a column outside [min, max] (DataProvider)", _data("range_check")),
+    ToolSpec("data_freshness", ("table", "column", "max_age_hours", "now"),
+             ("table", "column"), "age of the newest timestamp (DataProvider)",
+             _data("freshness")),
+    ToolSpec("job_runs_health", ("table", "job", "max_failure_rate", "duration_factor"),
+             (), "failed and slow runs per job (DataProvider)", _data("job_runs_health")),
+    ToolSpec("cost_by_resource", ("table", "threshold", "window_days"), (),
+             "latest daily cost per resource against its recent median (DataProvider)",
+             _data("cost_by_resource")),
 )}
 
 

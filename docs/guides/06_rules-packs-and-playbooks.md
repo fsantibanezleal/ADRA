@@ -109,7 +109,13 @@ artifacts:
 
 - `tool` names come from `adra/tools/registry.py` (`lang_scan`, `lang_scan_diff`,
   `test_discovery`, `ci_command`, `merge_base_health`, `bundle_validate`, `deletion_scan`,
-  `removed_keys`); `$intake.a.b` reads a value of the intake.
+  `removed_keys`, `engineering_scan`, and the data tools `data_row_count`, `data_null_check`,
+  `data_unique_check`, `data_range_check`, `data_freshness`, `job_runs_health`,
+  `cost_by_resource`); `$intake.a.b` reads a value of the intake. A data tool reads the run's
+  DataProvider (`Settings.data_provider`, CLI `--data`), never a value of the playbook; a
+  playbook with a data step and no DataProvider stops at plan with `DataProviderMissing`
+  (added 2026-12-17). The example pack has one playbook per skeleton data skill
+  (`example_data_validation`, `example_production_health`, `example_cost_review`).
 - `rubric` restricts the critic to those ids (built-in or added by a pack).
 - Templates take `{{skill}}`, `{{decision}}`, `{{summary}}`, `{{intended_change}}`,
   `{{findings}}` and `{{filtered}}`.
