@@ -1,0 +1,36 @@
+name: example_production_health
+version: 1.0.0
+description: >-
+  Example specialization of the production_health skeleton: the recent runs of a team's
+  jobs (failed runs, runs over twice the job's median duration) and a row count of the run
+  log. Every check reads the run's DataProvider.
+intake:
+  type: object
+  properties:
+    intended_change: {type: object}
+ground:
+  - name: job_runs
+    tool: job_runs_health
+    args: {table: job_runs, max_failure_rate: 0.0, duration_factor: 2.0}
+  - name: job_runs_rows
+    tool: data_row_count
+    args: {table: job_runs, min_rows: 1}
+rubric: [job_run_failures, unverifiable_no_access, conclusion_beyond_evidence]
+prompt: >-
+  You review the recent runs of production jobs. Name each job with failed or slow runs and
+  the run ids; a check that did not run is an open gap, never a healthy job.
+artifacts:
+  example_production_health.md: |
+    # Production health: {{skill}} ({{decision}})
+
+    ## Summary
+
+    {{summary}}
+
+    ## Findings
+
+    {{findings}}
+
+    ## Filtered findings
+
+    {{filtered}}

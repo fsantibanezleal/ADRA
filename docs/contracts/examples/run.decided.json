@@ -16,6 +16,10 @@
         "sha256": "9ea6727195d195b3840367929ae03741a6f0821ad224835d791c89359c37f4a4",
         "truncated": false
       }
-    }
+    },
+    "findings": [],
+    "drafts": [],
+    "re_review": null,
+    "page_set": null
   }
 }

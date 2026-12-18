@@ -15,6 +15,7 @@ class Node(str, Enum):
     CODE_REVIEW = "code_review"
     PR_EVAL = "pr_eval"
     EXPERIMENT = "experiment"
+    PROBE_PLAN = "probe_plan"  # the experiment's probe planner (plan stage, I-21)
     IMPROVE = "improve"
     DOCUMENT = "document"
     DECIDE = "decide"

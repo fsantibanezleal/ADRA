@@ -8,6 +8,7 @@ operational and functional history all trace back to one auditable run.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from adra.config import Settings
@@ -16,6 +17,8 @@ from adra.nodes import Node
 from adra.skills.base import GroundStep, Skill, load_prompt
 from adra.state import RunState, ToolResult
 from adra.tools import lang_tools
+
+_ROOT_UNSAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 PR_DOC_TEMPLATE = """# PR-{pr} - {title} ({status})
 
@@ -78,9 +81,16 @@ class DocumentSkill(Skill):
         return invoke_text(model, system, user, node=Node.DOCUMENT)
 
     def finalize(self, settings, state: RunState) -> dict[str, str]:
+        from adra.publish import Page, PageSet
+
         doc_type = state.intake.get("doc_type", "pr")
         name = {"pr": f"PR-{state.intake.get('pr','XXXXX')}.md",
                 "experiment": f"{state.intake.get('slug','experiment')}.md",
                 "lesson": f"{state.intake.get('slug','lesson')}.md",
                 "methodology": f"Methodology_{state.intake.get('slug','history')}.md"}.get(doc_type, "doc.md")
+        # The page set a publisher can plan (I-22): one parent page, no version pages.
+        root = _ROOT_UNSAFE.sub("-", name[:-3]).strip("-.") or "doc"
+        title = str(state.intake.get("title") or root)
+        state.page_set = PageSet(root=root, title=title, parent=Page(
+            path=f"{root}.md", title=title, kind="parent", content=str(state.draft)))
         return {name: str(state.draft)}

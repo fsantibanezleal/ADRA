@@ -3,5 +3,6 @@ version: 1.0.0
 description: >-
   Example rules pack for a team whose repositories run pytest and publish a Spanish
   documentation tree. It overrides, disables and adds rubric items, replaces the critic
-  role prompt, adds a review standard, a language policy, a finding filter and one
-  playbook.
+  role prompt, adds a review standard, a language policy, a finding filter, a dependency
+  review playbook and one example playbook per data skeleton skill (data validation,
+  production health, cost review).

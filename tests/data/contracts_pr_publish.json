@@ -1,0 +1,100 @@
+{
+  "_source": "One recorded example per model of docs/data-contract/06_pull-requests-and-publishing.md. Each validates and round-trips (tests/test_pr_model.py).",
+  "PullRequest": {
+    "number": 42, "title": "feat: widen route schema", "source_branch": "feature/route",
+    "target_branch": "main", "diff": "", "files": ["telemetry/models/route.py"], "author": "Dev One",
+    "body": "adds eta_seconds",
+    "url": "https://dev.azure.com/example-org/example-project/_git/repo/pullrequest/42",
+    "api_url": "https://dev.azure.com/example-org/example-project/_apis/git/repositories/repo-guid/pullRequests/42",
+    "head_sha": "aaaa111111111111111111111111111111111111",
+    "base_sha": "bbbb222222222222222222222222222222222222",
+    "is_draft": true, "status": "open",
+    "reviewers": [{"id": "r-1", "name": "Reviewer One", "vote": "approve", "required": true}],
+    "threads": [], "iterations": [], "git_state": null, "ci": null
+  },
+  "Thread": {
+    "id": "5", "status": "active", "path": "telemetry/models/route.py", "line": 3,
+    "comments": [{"id": "1", "author": "Reviewer One", "body": "Name the rollback.",
+                  "created_at": "2026-12-16T10:00:00Z", "kind": "text", "parent_id": null}],
+    "web_url": "https://dev.azure.com/example-org/example-project/_git/repo/pullrequest/42?discussionId=5"
+  },
+  "Iteration": {
+    "id": 2, "head_sha": "aaaa111111111111111111111111111111111111",
+    "base_sha": "bbbb222222222222222222222222222222222222",
+    "created_at": "2026-12-16T09:00:00Z", "description": "address review"
+  },
+  "Diff": {
+    "number": 42, "iteration": 2, "base_sha": "bbbb222222222222222222222222222222222222",
+    "head_sha": "aaaa111111111111111111111111111111111111",
+    "files": [
+      {"path": "telemetry/models/route.py", "change_type": "edit", "old_path": null,
+       "lines": [{"kind": "add", "old_line": null, "new_line": 3, "text": "    eta_seconds = Integer"}],
+       "skipped": false, "skip_reason": ""},
+      {"path": "data/big.csv", "change_type": "edit", "old_path": null, "lines": [],
+       "skipped": true, "skip_reason": "content of 300000 bytes is over the 200000-byte limit"}
+    ]
+  },
+  "Check": {"name": "Build", "kind": "policy", "state": "failed", "required": true, "url": ""},
+  "DraftComment": {
+    "id": "d01", "run_id": "20261217-100000-0123456789", "pr_number": 101,
+    "body": "**blocker** `language_leak`: an AI-session marker on an added line.",
+    "path": "payments/settlement/py_retry_test.py", "line": 1, "reply_to_thread": null,
+    "rubric_id": "language_leak", "severity": "blocker", "kind": "finding",
+    "fingerprint": "3f2a9c0d1e4b5a6c"
+  },
+  "PostedComment": {
+    "draft_id": "d01", "run_id": "20261217-100000-0123456789", "provider": "emulator",
+    "pr_number": 101, "provider_id": "1", "thread_id": "1",
+    "web_url": "emulator://fintech/pull/101#thread-1", "api_url": "",
+    "posted_at": "2026-12-17T10:05:00Z"
+  },
+  "ReReview": {
+    "pr_number": 101, "prior_run_id": "20261217-100000-0123456789", "prior_count": 2,
+    "resolved": [
+      {"rubric_id": "language_leak", "severity": "blocker", "message": "Language / AI-session leak",
+       "location": "", "prior_location": "payments/settlement/py_retry_test.py:1",
+       "fingerprint": "3f2a9c0d1e4b5a6c", "reason": "the rubric item no longer fires at this location and its content changed",
+       "thread_id": "1", "thread_status": "active", "human_closed": false}
+    ],
+    "still_open": [
+      {"rubric_id": "test_discoverability", "severity": "major", "message": "Test discoverability",
+       "location": "payments/settlement/py_retry_test.py", "prior_location": "payments/settlement/py_retry_test.py",
+       "fingerprint": "77aa00bb11cc22dd", "reason": "the same finding fires again (rubric id, file and content fingerprint match)",
+       "thread_id": null, "thread_status": null, "human_closed": false}
+    ],
+    "new": []
+  },
+  "PageSet": {
+    "root": "2026-12-17-settlement-check", "title": "Settlement check",
+    "parent": {"path": "2026-12-17-settlement-check.md", "title": "Settlement check", "kind": "parent",
+               "content": "# Settlement check\n"},
+    "versions": [{"path": "2026-12-17-settlement-check/v01.md", "title": "v01", "kind": "version",
+                  "content": "# v01\n"}],
+    "synthesis": {"path": "2026-12-17-settlement-check/synthesis.md", "title": "Synthesis",
+                  "kind": "synthesis", "content": "# Synthesis\n"},
+    "assets": [{"name": "2026-12-17-settlement-check-v01-p01.csv", "title": "p01 rows", "media_type": "text/csv",
+                "content": "id,status\n1,ok\n", "encoding": "text"}]
+  },
+  "PublishPlan": {
+    "id": "plan-0123456789", "publisher": "local", "target": "wiki-root",
+    "page_set": {
+      "root": "2026-12-17-settlement-check", "title": "Settlement check",
+      "parent": {"path": "2026-12-17-settlement-check.md", "title": "Settlement check", "kind": "parent",
+                 "content": "# Settlement check\n"},
+      "versions": [], "synthesis": null, "assets": []
+    },
+    "actions": [{"action": "create", "kind": "page", "path": "2026-12-17-settlement-check.md",
+                 "title": "Settlement check", "web_url": ""}],
+    "order": [{"folder": "", "created": false, "before": ["Home"],
+               "after": ["Home", "2026-12-17-settlement-check"], "added": ["2026-12-17-settlement-check"]}],
+    "base_version": "", "created_at": "2026-12-17T10:10:00Z"
+  },
+  "PublishResult": {
+    "plan_id": "plan-0123456789", "publisher": "local", "target": "wiki-root",
+    "written": [{"action": "create", "kind": "page", "path": "2026-12-17-settlement-check.md",
+                 "title": "Settlement check", "web_url": "file:///wiki-root/2026-12-17-settlement-check.md"}],
+    "order": [{"folder": "", "created": false, "before": ["Home"],
+               "after": ["Home", "2026-12-17-settlement-check"], "added": ["2026-12-17-settlement-check"]}],
+    "commit": "", "published_at": "2026-12-17T10:11:00Z"
+  }
+}

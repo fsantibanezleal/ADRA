@@ -1,0 +1,128 @@
+{
+  "_source": "Recorded Azure DevOps REST 7.1 responses, written from the documented response shapes (Microsoft Learn, read 2026-12-17). Example organization and project names only.",
+  "pull_request": {
+    "pullRequestId": 42,
+    "status": "active",
+    "isDraft": true,
+    "title": "feat: widen route schema",
+    "description": "adds eta_seconds",
+    "sourceRefName": "refs/heads/feature/route",
+    "targetRefName": "refs/heads/main",
+    "createdBy": {"id": "u-1", "displayName": "Dev One"},
+    "lastMergeSourceCommit": {"commitId": "aaaa111111111111111111111111111111111111"},
+    "lastMergeTargetCommit": {"commitId": "bbbb222222222222222222222222222222222222"},
+    "reviewers": [
+      {"id": "r-1", "displayName": "Reviewer One", "vote": 10, "isRequired": true},
+      {"id": "r-2", "displayName": "Reviewer Two", "vote": -5},
+      {"id": "r-3", "displayName": "Reviewer Three", "vote": 0}
+    ],
+    "repository": {
+      "id": "repo-guid",
+      "name": "repo",
+      "webUrl": "https://dev.azure.com/example-org/example-project/_git/repo",
+      "project": {"id": "proj-guid", "name": "example-project"}
+    },
+    "artifactId": "vstfs:///Git/PullRequestId/proj-guid%2frepo-guid%2f42",
+    "url": "https://dev.azure.com/example-org/example-project/_apis/git/repositories/repo-guid/pullRequests/42"
+  },
+  "threads": {
+    "count": 4,
+    "value": [
+      {
+        "id": 5,
+        "status": "active",
+        "threadContext": {"filePath": "/telemetry/models/route.py", "rightFileStart": {"line": 3, "offset": 1}},
+        "comments": [
+          {"id": 1, "parentCommentId": 0, "author": {"displayName": "Reviewer One"},
+           "content": "Name the rollback.", "commentType": "text",
+           "publishedDate": "2026-12-16T10:00:00Z", "isDeleted": false},
+          {"id": 2, "parentCommentId": 1, "author": {"displayName": "Dev One"},
+           "content": "Added.", "commentType": "text",
+           "publishedDate": "2026-12-16T11:00:00Z", "isDeleted": false}
+        ]
+      },
+      {"id": 6, "status": "fixed", "comments": [
+        {"id": 1, "parentCommentId": 0, "author": {"displayName": "Reviewer Two"},
+         "content": "Typo in the title.", "commentType": "text", "publishedDate": "2026-12-16T10:05:00Z"}]},
+      {"id": 7, "status": "byDesign", "comments": [
+        {"id": 1, "parentCommentId": 0, "author": {"displayName": "Reviewer Two"},
+         "content": "Why not a view?", "commentType": "text", "publishedDate": "2026-12-16T10:06:00Z"}]},
+      {"id": 8, "status": "wontFix", "comments": [
+        {"id": 1, "parentCommentId": 0, "author": {"displayName": "Build"},
+         "content": "Policy status updated.", "commentType": "system", "publishedDate": "2026-12-16T10:07:00Z"}]}
+    ]
+  },
+  "iterations": {
+    "count": 2,
+    "value": [
+      {"id": 1, "description": "first push", "createdDate": "2026-12-15T09:00:00Z",
+       "sourceRefCommit": {"commitId": "c111111111111111111111111111111111111111"},
+       "targetRefCommit": {"commitId": "bbbb222222222222222222222222222222222222"},
+       "commonRefCommit": {"commitId": "bbbb222222222222222222222222222222222222"}},
+      {"id": 2, "description": "address review", "createdDate": "2026-12-16T09:00:00Z",
+       "sourceRefCommit": {"commitId": "aaaa111111111111111111111111111111111111"},
+       "targetRefCommit": {"commitId": "bbbb222222222222222222222222222222222222"},
+       "commonRefCommit": {"commitId": "bbbb222222222222222222222222222222222222"}}
+    ]
+  },
+  "changes_page_1": {
+    "changeEntries": [
+      {"changeTrackingId": 1, "changeId": 1, "changeType": "edit",
+       "item": {"path": "/telemetry/models/route.py", "objectId": "h1", "originalObjectId": "o1"}}
+    ],
+    "nextSkip": 1,
+    "nextTop": 1
+  },
+  "changes_page_2": {
+    "changeEntries": [
+      {"changeTrackingId": 2, "changeId": 2, "changeType": "add",
+       "item": {"path": "/telemetry/tests/test_route.py", "objectId": "h2"}},
+      {"changeTrackingId": 3, "changeId": 3, "changeType": "edit",
+       "item": {"path": "/data/big.csv", "objectId": "h3", "originalObjectId": "o3"}},
+      {"changeTrackingId": 4, "changeId": 4, "changeType": "delete",
+       "item": {"path": "/telemetry/legacy.py", "originalObjectId": "o4"}}
+    ],
+    "nextSkip": 0,
+    "nextTop": 0
+  },
+  "items": {
+    "/telemetry/models/route.py@bbbb222222222222222222222222222222222222": "class Route:\n    route_id = Integer\n    name = String\n",
+    "/telemetry/models/route.py@aaaa111111111111111111111111111111111111": "class Route:\n    route_id = Integer\n    eta_seconds = Integer\n    name = String\n",
+    "/telemetry/tests/test_route.py@aaaa111111111111111111111111111111111111": "def test_eta():\n    assert Route.eta_seconds\n",
+    "/telemetry/legacy.py@bbbb222222222222222222222222222222222222": "def old():\n    return 1\n"
+  },
+  "statuses": {
+    "count": 1,
+    "value": [
+      {"id": 1, "state": "succeeded", "description": "build ok",
+       "context": {"name": "build", "genre": "pipelines"},
+       "targetUrl": "https://dev.azure.com/example-org/example-project/_build/results?buildId=7"}
+    ]
+  },
+  "policy_evaluations": {
+    "count": 2,
+    "value": [
+      {"evaluationId": "e-1", "status": "approved",
+       "configuration": {"isBlocking": true, "type": {"displayName": "Minimum number of reviewers"}}},
+      {"evaluationId": "e-2", "status": "rejected",
+       "configuration": {"isBlocking": true, "type": {"displayName": "Build"}}}
+    ]
+  },
+  "created_thread": {"id": 777, "status": "active"},
+  "created_pull_request": {
+    "pullRequestId": 43, "status": "active", "isDraft": true, "title": "feat: add eta",
+    "sourceRefName": "refs/heads/feature/eta", "targetRefName": "refs/heads/main",
+    "createdBy": {"displayName": "Dev One"},
+    "repository": {"id": "repo-guid", "webUrl": "https://dev.azure.com/example-org/example-project/_git/repo",
+                   "project": {"id": "proj-guid"}},
+    "url": "https://dev.azure.com/example-org/example-project/_apis/git/repositories/repo-guid/pullRequests/43"
+  },
+  "completed_pull_request": {
+    "pullRequestId": 42, "status": "completed", "title": "feat: widen route schema",
+    "sourceRefName": "refs/heads/feature/route", "targetRefName": "refs/heads/main",
+    "lastMergeCommit": {"commitId": "dddd444444444444444444444444444444444444"},
+    "repository": {"id": "repo-guid", "webUrl": "https://dev.azure.com/example-org/example-project/_git/repo",
+                   "project": {"id": "proj-guid"}}
+  },
+  "work_item": {"id": 314, "rev": 2, "_links": {"html": {"href": "https://dev.azure.com/example-org/example-project/_workitems/edit/314"}}}
+}

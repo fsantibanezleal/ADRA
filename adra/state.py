@@ -194,6 +194,13 @@ class RunState:
     rounds: int = 0
     decision: str = "pending"  # "accepted" | "escalate" | "pending"
     artifacts: dict[str, str] = field(default_factory=dict)
+    # Run-scoped context the skill may read (the data provider of a data-grounded skill,
+    # the pull request number of a review); never serialized into prompts.
+    context: dict[str, Any] = field(default_factory=dict, repr=False)
+    # Proposals the run records on run.decided (never posted or published by the run).
+    re_review: Any = None
+    drafts: list[Any] = field(default_factory=list)
+    page_set: Any = None
 
     def grounding_findings(self) -> list[Finding]:
         """All findings produced by the deterministic grounding tools, flattened."""

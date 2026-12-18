@@ -42,6 +42,7 @@ from adra import runtime
 from adra._version import resolve_version
 from adra.config import ROLES, Settings
 from adra.connectors import build_connector, code_review_intake, connector_name, pr_eval_intake
+from adra.connectors.base import ConnectorUnavailable, DraftComment, PostedComment
 from adra.events import (
     CONTRACT_VERSION,
     TERMINAL_EVENT_TYPES,
@@ -97,11 +98,6 @@ Sink = Callable[[RunEvent], Any]
 _LIVE: weakref.WeakValueDictionary[str, RunHandle] = weakref.WeakValueDictionary()
 
 
-class ConnectorUnavailable(RuntimeError):
-    """The run's connector cannot be used (no credential, rejected credential, missing
-    SDK); the run refuses with this error instead of failing mid-way."""
-
-
 @dataclass(frozen=True)
 class ErrorInfo:
     """Why a run failed: the exception type, its message and the node it failed in."""
@@ -137,6 +133,9 @@ class PullRequestSource:
     binding: dict[str, Any] | None = None
     provider: Any | None = None
     ci_command: str | list[str] | None = None
+    #: A prior run of the same pull request in the run store: the run buckets its findings
+    #: against that run's (resolved, still open, new).
+    re_review_of: str | None = None
 
     def connector(self) -> str:
         if self.provider is not None:
@@ -152,6 +151,10 @@ class PullRequestSource:
                 out[key] = self.binding[key]
         if self.ci_command is not None:
             out["ci_command"] = self.ci_command
+        if self.re_review_of is not None:
+            out["re_review_of"] = self.re_review_of
+        if self.binding and self.binding.get("revision") is not None:
+            out["revision"] = self.binding["revision"]
         return out
 
 
@@ -302,6 +305,7 @@ class RunHandle:
         self.summary_path = self._runs_dir / f"{self.id}.json"
         if self.record_path.exists():
             raise ValueError(f"run {self.id!r} already has a record")
+        self._prior = self._resolve_prior(source)
 
         # Models and the connector are built now, outside the run, from the snapshot.
         requested = self._settings.provider
@@ -344,8 +348,35 @@ class RunHandle:
         self._started_at: datetime | None = None
         self._t0 = 0.0
         self._decision_reason = ""
+        self._final_findings: list[FindingRecord] = []
+        self._threads: list[Any] = []
         self.exception: BaseException | None = None
         _LIVE[str(self.record_path)] = self
+
+    def _resolve_prior(self, source: PullRequestSource | None) -> dict[str, Any] | None:
+        """The prior run a re-review compares against (``re_review_of`` on the source or
+        in the intake), checked before any record exists."""
+        from adra.rereview import prior_of
+
+        prior_id = (source.re_review_of if source is not None else None) \
+            or self._intake.get("re_review_of")
+        if not prior_id:
+            return None
+        if self._skill_name not in PR_SKILLS:
+            raise ValueError(f"re-review applies to {', '.join(PR_SKILLS)}, not "
+                             f"{self._skill_name!r}")
+        try:
+            prior = prior_of(RunStore(self._runs_dir), str(prior_id))
+        except KeyError:
+            raise ValueError(f"re-review: no decided run {prior_id!r} in the run store") from None
+        if source is not None:
+            if prior["number"] is not None and int(prior["number"]) != source.number:
+                raise ValueError(f"re-review: run {prior_id} reviewed pull request "
+                                 f"{prior['number']}, not {source.number}")
+            if prior["provider"] and prior["provider"] != source.connector():
+                raise ValueError(f"re-review: run {prior_id} read {prior['provider']}, not "
+                                 f"{source.connector()}")
+        return prior
 
     # ---- public surface --------------------------------------------------------------
     @property
@@ -485,7 +516,9 @@ class RunHandle:
                     status=status, reason=self._decision_reason, rounds=self._state.rounds,
                     critic_passes=len(self._state.critic_history), duration_ms=self._elapsed(),
                     artifacts={name: TextBlob.of(body, self._settings.limits.max_text_chars)
-                               for name, body in self._state.artifacts.items()}))
+                               for name, body in self._state.artifacts.items()},
+                    findings=self._final_findings, drafts=list(self._state.drafts),
+                    re_review=self._state.re_review, page_set=self._state.page_set))
             except RunCancelled as exc:
                 status = "cancelled"
                 self._emit("run.cancelled", RunCancelledPayload(
@@ -584,9 +617,56 @@ class RunHandle:
                                       "draft": TextBlob.of(_draft_text(state.draft), limit)})
                 scope.detail = {"mode": mode}
 
+        self._review_outcome()
         with ctx.node("finalize") as scope:
             state.artifacts = impl.finalize(settings, state)
-            scope.detail = {"artifacts": sorted(state.artifacts)}
+            self._build_drafts()
+            scope.detail = {"artifacts": sorted(state.artifacts),
+                            "drafts": len(state.drafts),
+                            "page_set": state.page_set.root if state.page_set else None}
+
+    def _review_outcome(self) -> None:
+        """The run's final findings with their fingerprints, and the re-review buckets."""
+        from adra import report, rereview
+
+        state = self._state
+        diff = str(state.intake.get("diff") or "")
+        rows, _ = report.collect(state)
+        texts = {(p, n): t for p, n, t in rereview.added_lines(diff)}
+        self._final_rows = rows
+        self._final_findings = [
+            FindingRecord(**f.to_dict(), fingerprint=rereview.finding_fingerprint(
+                f, _cache=texts)) for f in rows]
+        if self._prior is not None:
+            number = self._source.number if self._source is not None else int(
+                self._prior.get("number") or 0)
+            state.re_review = rereview.compare(
+                self._prior["findings"], [f.model_dump() for f in self._final_findings],
+                pr_number=number, prior_run_id=self._prior["run_id"],
+                prior_diff=self._prior["diff"], current_diff=diff,
+                threads=self._threads, thread_of=self._prior["thread_of"])
+
+    def _build_drafts(self) -> None:
+        """Draft comments for a review of a pull request (never posted by the run)."""
+        from adra import rereview
+
+        if self._source is None or self._skill_name not in PR_SKILLS:
+            return
+        state = self._state
+        counts = {}
+        for f in self._final_findings:
+            counts[f.severity] = counts.get(f.severity, 0) + 1
+        summary = (f"ADRA {self._skill_name} ({state.decision}): "
+                   + (", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
+                      if counts else "no finding") + ".")
+        if state.re_review is not None:
+            r = state.re_review
+            summary += (f" Re-review against {r.prior_run_id}: {len(r.resolved)} resolved, "
+                        f"{len(r.still_open)} still open, {len(r.new)} new.")
+        state.drafts = rereview.build_drafts(
+            [f.model_dump() for f in self._final_findings], run_id=self.id,
+            pr_number=self._source.number, diff=str(state.intake.get("diff") or ""),
+            summary=summary, re_review=state.re_review)
 
     def _fetch_intake(self, ctx: RunContext) -> None:
         source = self._source
@@ -608,8 +688,13 @@ class RunHandle:
                 intake = pr_eval_intake(pr)
                 if source.ci_command:
                     intake["ci_command"] = source.ci_command
+            if self._prior is not None:
+                intake["re_review_of"] = self._prior["run_id"]
+                lister = getattr(self._connector, "list_threads", None)
+                self._threads = list(lister(source.number)) if callable(lister) else []
             self._state.intake = intake
             scope.detail = {
+                "threads": len(self._threads),
                 "pr": pr.to_dict(), "health": health.status if health is not None else None,
                 "intake": TextBlob.of(json.dumps(intake, ensure_ascii=False, sort_keys=True,
                                                  default=str),
@@ -898,6 +983,54 @@ class RunStore:
         if not self.root.is_dir():
             return []
         return [StoredRun(p).summary for p in sorted(self.root.glob("*.jsonl"))]
+
+    # ---- proposals a run recorded, and what a caller did with them ------------------------
+    def _decided(self, run_id: str) -> Any:
+        for ev in self.open(run_id).snapshot():
+            if ev.type == "run.decided":
+                return ev.payload
+        raise KeyError(f"run {run_id!r} has no decision")
+
+    def drafts(self, run_id: str) -> list[DraftComment]:
+        """The draft comments a run proposed (``run.decided.drafts``)."""
+        return list(self._decided(run_id).drafts)
+
+    def _posts_path(self, run_id: str) -> Path:
+        self.open(run_id)  # validates the id and that the run exists
+        return self.root / "posts" / f"{run_id}.jsonl"
+
+    def posts(self, run_id: str) -> list[PostedComment]:
+        """What callers posted from a run's drafts, oldest first (the append-only sidecar
+        ``posts/<run_id>.jsonl``; the sealed record is never touched)."""
+        path = self._posts_path(run_id)
+        if not path.is_file():
+            return []
+        return [PostedComment.model_validate_json(line)
+                for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    def post_comment(self, run_id: str, draft_id: str, provider: Any) -> PostedComment:
+        """Post one draft of a run through ``provider.post_comment`` (the caller's gated
+        write) and append what the provider returned to the run's posts sidecar.
+
+        Raises:
+            KeyError: an unknown run or draft id.
+        """
+        draft = next((d for d in self.drafts(run_id) if d.id == draft_id), None)
+        if draft is None:
+            raise KeyError(f"run {run_id!r} has no draft {draft_id!r}")
+        posted = provider.post_comment(draft)
+        path = self._posts_path(run_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(posted.model_dump_json() + "\n")
+        return posted
+
+    def page_set(self, run_id: str) -> Any:
+        """The page set a run proposed (``KeyError`` when none)."""
+        page_set = self._decided(run_id).page_set
+        if page_set is None:
+            raise KeyError(f"run {run_id!r} proposed no page set")
+        return page_set
 
     def compare(self, run_a: str, run_b: str, *, model: ChatModel | None = None,
                 settings: Settings | None = None, reference: str = "") -> Any:
