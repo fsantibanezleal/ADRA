@@ -37,9 +37,9 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Iterator
 
 # Surfaces to walk, relative to the root. Directories are walked recursively;
 # files are checked on their own. A missing entry is skipped silently so the
