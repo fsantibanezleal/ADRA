@@ -1,0 +1,1051 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/adra-context.schema.json",
+  "title": "adra-context",
+  "description": "ADRA context assembly (contract adra-context). The root validates one ContextSelection; $defs/RuleUnit, $defs/ContextQuery, $defs/ContextTask and $defs/CorpusManifest validate a rule unit, a query, one line of a corpus tasks file and a corpus manifest.",
+  "x-contract": {
+    "name": "adra-context",
+    "version": "1.0.0",
+    "owner": "adra/context/models.py"
+  },
+  "$ref": "#/$defs/ContextSelection",
+  "$defs": {
+    "ApplicableRule": {
+      "additionalProperties": false,
+      "description": "Ground truth: a rule that applies to a task, and why.",
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "scope_match",
+            "lexical_trigger",
+            "semantic_trigger",
+            "sequence_rule",
+            "action_class"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "reason"
+      ],
+      "title": "ApplicableRule",
+      "type": "object"
+    },
+    "ComponentScores": {
+      "additionalProperties": false,
+      "description": "Score and rank of one candidate in each component (None: not ranked by it).",
+      "properties": {
+        "bm25_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bm25 Score"
+        },
+        "bm25_rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bm25 Rank"
+        },
+        "dense_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dense Score"
+        },
+        "dense_rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dense Rank"
+        },
+        "fused_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fused Score"
+        },
+        "fused_rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fused Rank"
+        },
+        "rerank_rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rerank Rank"
+        }
+      },
+      "title": "ComponentScores",
+      "type": "object"
+    },
+    "ContextQuery": {
+      "additionalProperties": false,
+      "description": "A task asking for its applicable rules. A scope field left empty is unknown.",
+      "properties": {
+        "task": {
+          "title": "Task",
+          "type": "string"
+        },
+        "workspace": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository"
+        },
+        "task_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Type"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        },
+        "action_classes": {
+          "default": [],
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "deploy",
+              "promote",
+              "comment",
+              "message"
+            ],
+            "type": "string"
+          },
+          "title": "Action Classes",
+          "type": "array"
+        },
+        "budget_tokens": {
+          "minimum": 0,
+          "title": "Budget Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "task",
+        "budget_tokens"
+      ],
+      "title": "ContextQuery",
+      "type": "object"
+    },
+    "ContextSelection": {
+      "additionalProperties": false,
+      "description": "The rules assembled for one query, with provenance and within the budget.\n\n``status`` is ``fail_closed`` when the mandatory set alone exceeds the budget: the\nselection then holds the whole mandatory set (a pinned rule is never dropped) and no\nother unit, and ``reason`` says by how much the budget is short.",
+      "properties": {
+        "contract": {
+          "const": "adra-context 1.0.0",
+          "default": "adra-context 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "query": {
+          "$ref": "#/$defs/ContextQuery"
+        },
+        "status": {
+          "enum": [
+            "selected",
+            "fail_closed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/MethodRecord"
+        },
+        "mandatory": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MandatoryUnit"
+          },
+          "title": "Mandatory",
+          "type": "array"
+        },
+        "candidates": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RankedCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "selected": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SelectedUnit"
+          },
+          "title": "Selected",
+          "type": "array"
+        },
+        "dropped": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DroppedUnit"
+          },
+          "title": "Dropped",
+          "type": "array"
+        },
+        "budget_tokens": {
+          "minimum": 0,
+          "title": "Budget Tokens",
+          "type": "integer"
+        },
+        "total_tokens": {
+          "minimum": 0,
+          "title": "Total Tokens",
+          "type": "integer"
+        },
+        "mandatory_tokens": {
+          "minimum": 0,
+          "title": "Mandatory Tokens",
+          "type": "integer"
+        },
+        "estimator": {
+          "$ref": "#/$defs/EstimatorRecord"
+        },
+        "corpus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CorpusRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "query",
+        "status",
+        "reason",
+        "method",
+        "budget_tokens",
+        "total_tokens",
+        "mandatory_tokens",
+        "estimator"
+      ],
+      "title": "ContextSelection",
+      "type": "object"
+    },
+    "ContextTask": {
+      "additionalProperties": false,
+      "description": "One evaluation task of a corpus, with its ground truth.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "query": {
+          "$ref": "#/$defs/ContextQuery"
+        },
+        "applicable": {
+          "items": {
+            "$ref": "#/$defs/ApplicableRule"
+          },
+          "title": "Applicable",
+          "type": "array"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "incident_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incident Group"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "distractors": {
+          "default": [],
+          "description": "near-duplicate rules that do not apply",
+          "items": {
+            "type": "string"
+          },
+          "title": "Distractors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "query",
+        "applicable",
+        "timestamp"
+      ],
+      "title": "ContextTask",
+      "type": "object"
+    },
+    "CorpusCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "minimum": 0,
+          "title": "Rules",
+          "type": "integer"
+        },
+        "tasks": {
+          "minimum": 0,
+          "title": "Tasks",
+          "type": "integer"
+        },
+        "rules_by_kind": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Rules By Kind",
+          "type": "object"
+        },
+        "pinned_rules": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pinned Rules",
+          "type": "integer"
+        },
+        "tasks_by_reason": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Tasks By Reason",
+          "type": "object"
+        },
+        "tasks_by_tag": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Tasks By Tag",
+          "type": "object"
+        },
+        "incident_groups": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Incident Groups",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rules",
+        "tasks"
+      ],
+      "title": "CorpusCounts",
+      "type": "object"
+    },
+    "CorpusManifest": {
+      "additionalProperties": false,
+      "description": "The manifest of a corpus folder (``rules.jsonl``, ``tasks.jsonl``, ``manifest.json``).\n\n``sha256`` is the SHA-256 of the two file hashes joined by a newline, rules first.",
+      "properties": {
+        "contract": {
+          "const": "adra-context 1.0.0",
+          "default": "adra-context 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "generator": {
+          "title": "Generator",
+          "type": "string"
+        },
+        "split_cutoff": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Split Cutoff"
+        },
+        "counts": {
+          "$ref": "#/$defs/CorpusCounts"
+        },
+        "files": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FileEntry"
+          },
+          "propertyNames": {
+            "enum": [
+              "rules",
+              "tasks"
+            ]
+          },
+          "title": "Files",
+          "type": "object"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "seed",
+        "generator",
+        "counts",
+        "files",
+        "sha256"
+      ],
+      "title": "CorpusManifest",
+      "type": "object"
+    },
+    "CorpusRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "rules": {
+          "minimum": 0,
+          "title": "Rules",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "sha256",
+        "rules"
+      ],
+      "title": "CorpusRef",
+      "type": "object"
+    },
+    "DroppedUnit": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "reason": {
+          "const": "budget",
+          "default": "budget",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "tokens",
+        "rank"
+      ],
+      "title": "DroppedUnit",
+      "type": "object"
+    },
+    "EstimatorRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "live": {
+          "title": "Live",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "method",
+        "live"
+      ],
+      "title": "EstimatorRecord",
+      "type": "object"
+    },
+    "FileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "lines": {
+          "minimum": 0,
+          "title": "Lines",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "lines"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    },
+    "MandatoryUnit": {
+      "additionalProperties": false,
+      "description": "A pinned rule whose scope holds: always in the selection.",
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "tokens",
+        "reason"
+      ],
+      "title": "MandatoryUnit",
+      "type": "object"
+    },
+    "MethodRecord": {
+      "additionalProperties": false,
+      "description": "What ran: the method name, its parameters, and the state of every component\n(``on``, ``off``, ``metadata``, ``llm`` or ``omitted: <reason>``).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "components": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Components",
+          "type": "object"
+        },
+        "omitted": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Omitted",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "MethodRecord",
+      "type": "object"
+    },
+    "MethodSpec": {
+      "additionalProperties": false,
+      "description": "The method a selection runs and its parameters.\n\n``scope_table`` is the scope decision table with pinned rules on its own; ``static_set``\nthe always-loaded static set (pinned units and instruction files, by location);\n``bm25`` BM25 top-k over title and body; ``hybrid`` hybrid retrieval with reciprocal\nrank fusion, contextual headers and listwise reranking, each component switchable.\n``scope_layer`` puts the scope table's mandatory set first and removes the units whose\nscope fails; ``k`` cuts the ranked candidates after the mandatory set (None: the budget\nalone decides).",
+      "properties": {
+        "name": {
+          "default": "hybrid",
+          "enum": [
+            "scope_table",
+            "static_set",
+            "bm25",
+            "hybrid"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "scope_layer": {
+          "default": true,
+          "title": "Scope Layer",
+          "type": "boolean"
+        },
+        "k": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "K"
+        },
+        "depth": {
+          "default": 100,
+          "description": "candidates kept per component and after fusion",
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "bm25": {
+          "default": true,
+          "title": "Bm25",
+          "type": "boolean"
+        },
+        "dense": {
+          "default": true,
+          "title": "Dense",
+          "type": "boolean"
+        },
+        "headers": {
+          "default": "metadata",
+          "enum": [
+            "none",
+            "metadata",
+            "llm"
+          ],
+          "title": "Headers",
+          "type": "string"
+        },
+        "rerank": {
+          "default": true,
+          "title": "Rerank",
+          "type": "boolean"
+        },
+        "rrf_k": {
+          "default": 60,
+          "minimum": 1,
+          "title": "Rrf K",
+          "type": "integer"
+        },
+        "bm25_k1": {
+          "default": 1.5,
+          "minimum": 0,
+          "title": "Bm25 K1",
+          "type": "number"
+        },
+        "bm25_b": {
+          "default": 0.75,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bm25 B",
+          "type": "number"
+        },
+        "rerank_depth": {
+          "default": 40,
+          "minimum": 1,
+          "title": "Rerank Depth",
+          "type": "integer"
+        },
+        "rerank_window": {
+          "default": 20,
+          "minimum": 2,
+          "title": "Rerank Window",
+          "type": "integer"
+        },
+        "rerank_step": {
+          "default": 10,
+          "minimum": 1,
+          "title": "Rerank Step",
+          "type": "integer"
+        },
+        "rerank_on_invalid": {
+          "default": "repair",
+          "enum": [
+            "repair",
+            "reject"
+          ],
+          "title": "Rerank On Invalid",
+          "type": "string"
+        }
+      },
+      "title": "MethodSpec",
+      "type": "object"
+    },
+    "RankedCandidate": {
+      "additionalProperties": false,
+      "description": "One ranked candidate outside the mandatory set.",
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "components": {
+          "$ref": "#/$defs/ComponentScores",
+          "default": {
+            "bm25_score": null,
+            "bm25_rank": null,
+            "dense_score": null,
+            "dense_rank": null,
+            "fused_score": null,
+            "fused_rank": null,
+            "rerank_rank": null
+          }
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "method",
+        "rank",
+        "score",
+        "reason"
+      ],
+      "title": "RankedCandidate",
+      "type": "object"
+    },
+    "RuleScope": {
+      "additionalProperties": false,
+      "description": "Where a rule applies. Each dimension is a list; an empty list means any value.\n\n``repositories`` holds glob patterns matched with :func:`fnmatch.fnmatchcase`; the other\ndimensions hold exact values. ``action_classes`` holds when the task may take at least\none of the listed actions.",
+      "properties": {
+        "workspaces": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Workspaces",
+          "type": "array"
+        },
+        "repositories": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Repositories",
+          "type": "array"
+        },
+        "task_types": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Task Types",
+          "type": "array"
+        },
+        "environments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Environments",
+          "type": "array"
+        },
+        "action_classes": {
+          "default": [],
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "deploy",
+              "promote",
+              "comment",
+              "message"
+            ],
+            "type": "string"
+          },
+          "title": "Action Classes",
+          "type": "array"
+        }
+      },
+      "title": "RuleScope",
+      "type": "object"
+    },
+    "RuleUnit": {
+      "additionalProperties": false,
+      "description": "One unit of guidance with provenance and scope.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "source_kind": {
+          "enum": [
+            "memory_fact",
+            "topic_page",
+            "index_entry",
+            "instruction_file",
+            "rules_file",
+            "incident",
+            "adr",
+            "agent_definition",
+            "rubric_item",
+            "convention",
+            "wiki_page"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "path": {
+          "description": "path relative to the corpus root",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "heading_trail": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Heading Trail",
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/RuleScope",
+          "default": {
+            "workspaces": [],
+            "repositories": [],
+            "task_types": [],
+            "environments": [],
+            "action_classes": []
+          }
+        },
+        "pinned": {
+          "default": false,
+          "description": "a hard rule: always in the mandatory set wherever its scope holds",
+          "title": "Pinned",
+          "type": "boolean"
+        },
+        "created": {
+          "format": "date-time",
+          "title": "Created",
+          "type": "string"
+        },
+        "modified": {
+          "format": "date-time",
+          "title": "Modified",
+          "type": "string"
+        },
+        "incident_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the incident the unit was learned from, if any",
+          "title": "Incident Id"
+        }
+      },
+      "required": [
+        "id",
+        "source_kind",
+        "path",
+        "title",
+        "body",
+        "created",
+        "modified"
+      ],
+      "title": "RuleUnit",
+      "type": "object"
+    },
+    "SelectedUnit": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "mandatory": {
+          "title": "Mandatory",
+          "type": "boolean"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "rank among the candidates; None for the mandatory set",
+          "title": "Rank"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "tokens",
+        "mandatory",
+        "reason"
+      ],
+      "title": "SelectedUnit",
+      "type": "object"
+    }
+  }
+}

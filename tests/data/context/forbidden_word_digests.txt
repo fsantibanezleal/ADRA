@@ -1,0 +1,10 @@
+# SHA-256 of lower-case words that must never appear in the public context-assembly unit
+# (private organization, team and product names, and personal names). Only the digests are
+# kept so the repository names none of them. One digest per line.
+5b257e041ba0f2a3139f98f4cb18cc375c3eccf393ad5cc205e6f1820a621178
+4d748ebd71af03a7c325a5ecef86e3768b71597ba3c08dc26624bfdbd84a0a34
+ff95ad1cac62adb765cb1440a2eca18a4e762602f388e2c10f904fbcfc0fb5a9
+5eda145374c5aacc156309ae124924d321ecc2f20597b53a1c9a4a7bf8173fa2
+4697f40c683fa7131ceb1f7a7066af5949a709ba497d7931abd60422092eec73
+3068c93f385f43ec708fc7583ac24fc0bc6d2af13bd8ba55b50e941649965aa1
+2bd2d3a31934d76198acc030caca4c31965474fe5fa48f35fef79d0fd74ee1b2

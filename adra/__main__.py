@@ -12,6 +12,8 @@
     python -m adra runs show <run_id>
     python -m adra runs compare <run_a> <run_b>
     python -m adra models [--provider anthropic] [--live]
+    python -m adra context select --query query.json [--method hybrid+scope]
+    python -m adra context evaluate --out docs/results/context/<name>.json [--arms a,b]
     python -m adra version
 
 ``run`` streams the run's events (``--events`` prints each one as a JSON line), writes
@@ -26,7 +28,9 @@ local wiki folder and, without ``--plan-only``, publishes it there (pages, asset
 ``.order`` entries the set owns). Settings come from the environment and ``.env``
 (:func:`adra.load_settings`); offline by default. ``runs compare`` prints the judge's
 comparison of two stored runs as JSON; ``models`` prints the model catalog as JSON (a
-live listing only with ``--live`` and a configured key).
+live listing only with ``--live`` and a configured key). ``context select`` prints the rules
+assembled for one query (exit 0 selected, 2 failed closed, 1 invalid) and ``context
+evaluate`` runs the context-assembly harness (:mod:`adra.context.cli`).
 """
 
 from __future__ import annotations
@@ -110,6 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="also read the provider's live listing (needs a key)")
 
     sub.add_parser("version", help="print the engine and contract versions")
+
+    from adra.context.cli import add_parser as add_context_parser
+
+    add_context_parser(sub)
     return p
 
 
@@ -211,6 +219,10 @@ def main(argv: list[str] | None = None) -> int:
         return _models(args)
     if args.cmd == "publish":
         return _publish(args)
+    if args.cmd == "context":
+        from adra.context.cli import run as run_context
+
+        return run_context(args)
     if args.cmd == "runs":
         store = RunStore(args.runs_dir)
         if args.action == "compare":

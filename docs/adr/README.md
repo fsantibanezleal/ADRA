@@ -15,3 +15,6 @@ deep-research dossier produced before the build.
 | [ADR-0007](ADR-0007-client-agnostic-grounding.md) | Client-agnostic grounding; no client/domain in the engine |
 | [ADR-0008](ADR-0008-connector-protocol-and-emulator.md) | Connector `Protocol` + offline emulator as a real backend |
 | [ADR-0009](ADR-0009-two-repo-split-and-secrets.md) | Two-repo split + BYOK/vault secrets model |
+| [ADR-0010](ADR-0010-bm25-through-bm25s.md) | BM25 through the `bm25s` package, Lucene variant, in the `context` extra |
+| [ADR-0011](ADR-0011-local-dense-embeddings-fastembed.md) | Local dense embeddings: `fastembed` with a multilingual ONNX model |
+| [ADR-0012](ADR-0012-token-estimator.md) | Token estimator: an offline character ratio by default, the provider's counter on request |

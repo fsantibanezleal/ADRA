@@ -1,0 +1,26 @@
+{
+  "id": "rules-act-prod-write-reviewed",
+  "source_kind": "rules_file",
+  "path": "rules/actions.md",
+  "title": "No manual write to a prod table",
+  "body": "No manual write to a prod table outside a reviewed data fix with a ticket.\n\nReason: A manual update in prod could not be explained in the next audit.\n\nSteps: Open the ticket, get the fix reviewed, run it through the pipeline.",
+  "heading_trail": [
+    "Actions rules",
+    "No manual write to a prod table"
+  ],
+  "scope": {
+    "workspaces": [],
+    "repositories": [],
+    "task_types": [],
+    "environments": [
+      "prod"
+    ],
+    "action_classes": [
+      "write"
+    ]
+  },
+  "pinned": true,
+  "created": "2024-07-06T08:00:00Z",
+  "modified": "2024-08-08T08:00:00Z",
+  "incident_id": null
+}

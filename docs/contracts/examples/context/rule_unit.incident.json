@@ -1,0 +1,24 @@
+{
+  "id": "inc-tests-relative-temp--ml",
+  "source_kind": "incident",
+  "path": "rules/incidents.md",
+  "title": "Notebook tests use relative temp paths",
+  "body": "What happened: CI failed on a test that wrote to a drive letter path.\n\nLesson: Notebook tests in ML repositories never use an absolute temp path of a developer machine, because CI runs on Linux.\n\nFollow-up: Use the temp folder the test framework provides.",
+  "heading_trail": [
+    "Incident log",
+    "INC-2025-014: Notebook tests use relative temp paths"
+  ],
+  "scope": {
+    "workspaces": [],
+    "repositories": [
+      "ml-*"
+    ],
+    "task_types": [],
+    "environments": [],
+    "action_classes": []
+  },
+  "pinned": false,
+  "created": "2025-05-29T09:00:00Z",
+  "modified": "2025-07-02T09:00:00Z",
+  "incident_id": "INC-2025-014"
+}
