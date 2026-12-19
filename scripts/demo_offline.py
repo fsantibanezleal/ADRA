@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from adra import Orchestrator, load_settings  # noqa: E402
+from adra import Orchestrator, load_settings
 
 RUNS = HERE.parent / "runs"
 
@@ -77,7 +77,7 @@ def main() -> int:
     print(rec.summary())
     _, rec2 = orch.run("document", {
         "doc_type": "pr", "pr": "1487", "title": "Estado-despacho parallel task",
-        "status": "Merged", "summary": "Split the current-state table into its own task."})  # noqa: E501
+        "status": "Merged", "summary": "Split the current-state table into its own task."})
     print(rec2.summary())
 
     # 5) decide - route analysis (paths to follow, human-owned decision).

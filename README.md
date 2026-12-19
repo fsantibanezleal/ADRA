@@ -201,6 +201,42 @@ Guides: [`docs/guides/06_rules-packs-and-playbooks.md`](docs/guides/06_rules-pac
 [`docs/guides/07_model-catalog.md`](docs/guides/07_model-catalog.md) and
 [`docs/data-contract/05_review-report-and-filter.md`](docs/data-contract/05_review-report-and-filter.md).
 
+## Context assembly for rule selection
+
+Given a task and a corpus of rule units (memory facts, rules files, ADRs, incident lessons,
+instruction files and the like, each with a scope), `adra.context` assembles the rules that
+apply, with provenance and within a token budget (contract `adra-context` 1.0.0, schema in
+`docs/contracts/adra-context.schema.json`):
+
+- **Scope decision table with pinned rules**: a collect hit policy over workspace,
+  repository glob, task type, environment and action classes; every pinned rule whose scope
+  holds is always selected, and when those alone exceed the budget the selection fails
+  closed instead of dropping one.
+- **Ranking methods** under that mandatory layer: the always-loaded static set, BM25
+  (`bm25s`, Lucene variant) and hybrid retrieval (BM25 plus local multilingual embeddings
+  through `fastembed`, reciprocal rank fusion with k = 60, contextual headers, RankGPT
+  listwise reranking), each component switchable; a component without a configured model is
+  recorded as omitted.
+- **Evaluation harness**: a bundled synthetic corpus (312 rules, 640 labelled tasks,
+  `adra/data/context_corpus`, rebuilt by `scripts/build_context_corpus.py`), a temporal split
+  grouped by incident with a cold-start subset, recall at fixed budgets and at matched mean
+  tokens, MRR, fail-closed share, and paired bootstrap intervals.
+
+```bash
+pip install "adra[context]"        # BM25 and the local embedding model
+python -m adra context select --method hybrid+scope \
+    --query '{"task": "backfill payments for the last six months", "environment": "prod", "action_classes": ["write", "deploy"], "budget_tokens": 4000}'
+python -m adra context evaluate --out docs/results/context/synthetic-1.0.0.json
+```
+
+`select` exits 0 when the rules were selected and 2 when it failed closed. Set
+`ADRA_CONTEXT_MODEL_CACHE` to choose where the embedding model (about 1 GB) downloads.
+Method pages: [`docs/methodologies/06_scope-decision-table.md`](docs/methodologies/06_scope-decision-table.md),
+[`docs/methodologies/07_hybrid-retrieval.md`](docs/methodologies/07_hybrid-retrieval.md) and
+[`docs/methodologies/08_context-evaluation-protocol.md`](docs/methodologies/08_context-evaluation-protocol.md);
+results: [`docs/results/context/synthetic-1.0.0.md`](docs/results/context/synthetic-1.0.0.md);
+decisions: ADR-0010, ADR-0011 and ADR-0012.
+
 ## Connectors & emulator
 
 The engine grounds through one connector `Protocol` so the same skills run against a real

@@ -44,6 +44,37 @@ Stays `0.x` while connectors are partly untested-live.
   `cost_threshold_exceeded`; `code_review` grounds on the new `engineering_scan` tool.
 - **Contract `adra-run` 1.2.0** (additive): `FindingRecord.fingerprint`, `run.decided.findings`,
   `drafts`, `re_review` and `page_set`.
+- **Context assembly for rule selection** (issue 41, `adra/context`): contract `adra-context`
+  1.0.0 (`RuleUnit`, `ContextQuery`, `ContextSelection`, `ContextTask`, `CorpusManifest`;
+  schema `docs/contracts/adra-context.schema.json`, examples under
+  `docs/contracts/examples/context/`, `scripts/export_context_schema.py --check`) and
+  `select(query, corpus, method, settings)`.
+- **Scope decision table with pinned rules** (`adra/context/scope.py`): collect hit policy
+  over five scope dimensions with holds, fails and unknown; the pinned rows that hold are
+  always selected, and a selection whose pinned rules exceed the budget fails closed.
+- **Hybrid retrieval** (`adra/context/retrieval.py`, `embeddings.py`, `rerank.py`): BM25
+  through `bm25s` (ADR-0010), local multilingual embeddings through `fastembed` (ADR-0011),
+  reciprocal rank fusion (k = 60), metadata or model-written contextual headers cached by
+  content hash, and RankGPT sliding-window reranking with recorded permutation repairs and
+  rejections; each component switchable, model components through the chat model seam.
+- **Token estimators** (ADR-0012): `chars_per_token_4` offline by default, the Anthropic
+  token-counting endpoint on request; every selection records its estimator.
+- **Synthetic context corpus** (`adra/data/context_corpus`, built by
+  `scripts/build_context_corpus.py`, seeded, `--check` fails on drift): 312 rule units over
+  eleven source kinds and 640 tasks with ground truth by reason class, paraphrases sharing no
+  token with their rule, mixed Spanish and English, typos, near-duplicate distractors and
+  incident groups.
+- **Context evaluation harness** (`adra/context/evaluate.py`): temporal split grouped by
+  incident with a cold-start subset, recall at 4,000 and 8,000 tokens and at matched mean
+  tokens, MRR, fail-closed share and pinned presence, paired bootstrap intervals, ablations;
+  results JSON plus a generated summary. Reference run: `docs/results/context/synthetic-1.0.0`.
+- **CLI**: `python -m adra context select` (exit 0 selected, 2 failed closed) and
+  `python -m adra context evaluate`.
+- **Method pages** `docs/methodologies/06_scope-decision-table.md`,
+  `07_hybrid-retrieval.md` and `08_context-evaluation-protocol.md`; ADR-0010, ADR-0011 and
+  ADR-0012.
+- **`context` extra**: `bm25s>=0.3,<0.4`, `fastembed>=0.10,<0.11`, `numpy>=2.1`; the
+  synthetic corpus ships as package data.
 
 ### Deprecated
 - `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.

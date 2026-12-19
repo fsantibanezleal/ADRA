@@ -1,0 +1,9 @@
+{
+  "valid_three": "[2] > [3] > [1]",
+  "duplicates": "[2] > [2] > [1] > [3]",
+  "out_of_range": "[5] > [1] > [9] > [3]",
+  "missing": "[3]",
+  "prose_with_ids": "Passage [3] is the most relevant, then [1].",
+  "no_identifier": "{\"scores\": {}, \"notes\": \"offline rubric judge\"}",
+  "reverse_three": "[3] > [2] > [1]"
+}
