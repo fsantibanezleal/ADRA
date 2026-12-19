@@ -1,0 +1,5 @@
+# The synthetic context corpus is verified by the sha256 of its bytes when it loads
+# (adra/context/corpus.py) and by scripts/build_context_corpus.py --check, so its files keep
+# LF on every checkout, whatever core.autocrlf says.
+adra/data/context_corpus/*.jsonl text eol=lf
+adra/data/context_corpus/manifest.json text eol=lf
