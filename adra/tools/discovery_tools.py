@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import fnmatch
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 from adra import rubric
 from adra.state import ToolResult
@@ -39,7 +39,8 @@ def check_test_discovery(paths: Iterable[str], pattern: str = "test*.py") -> Too
         looks_like_test = "test" in base.lower() and base.endswith(".py")
         if looks_like_test and not fnmatch.fnmatch(base, pattern):
             flagged.append(p)
-    findings = [rubric.get("test_discoverability").to_finding(evidence=p, source="test_discovery")
+    findings = [rubric.get("test_discoverability").to_finding(evidence=p, source="test_discovery",
+                                                              location=p)
                 for p in flagged]
     return ToolResult(tool="test_discovery", findings=findings,
                       data={"pattern": pattern, "flagged": flagged, "checked": list(paths)})

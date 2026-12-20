@@ -1,8 +1,13 @@
 # Frameworks
 
-ADRA's **engine core has zero required third-party dependencies**: it runs offline on the Python
-standard library via the deterministic `mock` provider (`pyproject.toml`: `dependencies = []`).
-Everything below is an **opt-in extra**: a real LLM provider or a real platform connector. This
+ADRA's **engine core requires one third-party package, pydantic** (`pyproject.toml`:
+`dependencies = ["pydantic>=2.7,<3"]`): it types the `adra-run` run events and record lines
+(`adra/events.py`), the per-run settings and their secret values (`SecretStr` keys and tokens in
+`adra/config.py` and `adra/connectors/credentials.py`), the command policy
+(`adra/tools/commands.py`) and the typed health reports (`adra/health.py`). Everything else in the
+core is the Python standard library, and it runs offline via the deterministic `mock` provider:
+the `mock` provider and the emulator need no network, no key and no other package. Everything
+below is an **opt-in extra**: a real LLM provider or a real platform connector. This
 section has **one subfolder per library actually used**, each documenting *what it is*, *why ADRA
 chose it (citing the ADR)*, *how ADRA uses it*, and the *gotchas*.
 
@@ -19,7 +24,7 @@ chose it (citing the ADR)*, *how ADRA uses it*, and the *gotchas*.
 ## The dependency map (`pyproject.toml`)
 
 ```toml
-dependencies = []                                          # core: stdlib only, runs offline
+dependencies = ["pydantic>=2.7,<3"]   # core: typed run events, per-run settings; runs offline
 [project.optional-dependencies]
 llm         = ["pydantic-ai-slim[anthropic,groq,openai,google]>=1,<2"]
 github      = ["httpx>=0.27"]
@@ -27,10 +32,10 @@ azuredevops = ["httpx>=0.27"]
 databricks  = ["databricks-sdk>=0.30"]
 azure       = ["azure-identity>=1.17", "azure-monitor-query>=1.3"]
 all         = [ ... all of the above ... ]
-dev         = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27", "pydantic-ai-slim[anthropic]>=1,<2", ...]
+dev         = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27", "jsonschema>=4", "pydantic-ai-slim[anthropic]>=1,<2", ...]
 ```
 
-The split mirrors *where the code runs*: the core (stdlib) is what executes the deterministic
+The split mirrors *where the code runs*: the core (stdlib plus pydantic) is what executes the deterministic
 floor and the offline emulator; each extra is the boundary where ADRA reaches a real LLM or a
 real platform. **You only install the extra you actually use.** A missing extra never crashes the
 engine; each adapter raises a clear `RuntimeError` at construction time telling you which

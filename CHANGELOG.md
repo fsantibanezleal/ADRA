@@ -4,6 +4,209 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
+## [Unreleased]
+
+## [0.07.000] · 2026-12-20
+
+### Added
+- **Pull request model** (issue 40, I-16): head and base SHA, draft flag, status, reviewers
+  with votes, threads, iterations, line-level `Diff`, checks and the browser URL on every
+  `RepoProvider`; `list_threads`, `list_iterations`, `get_diff`, `get_checks`.
+- **Re-review** (I-16): `PullRequestSource(re_review_of=...)`, the intake key `re_review_of` and
+  `python -m adra run ... --re-review <run_id>` bucket every finding into resolved, still open
+  or new by rubric id, file and content fingerprint; stored in `run.decided.re_review` and
+  rendered as `## Re-review` in the report.
+- **Gated lifecycle writes** (I-17): `vote`, `complete`, `set_auto_complete`,
+  `create_pull_request`, `link_work_item` and `post_comment(DraftComment)`, listed in
+  `WRITE_OPERATIONS`; runs store drafts in `run.decided.drafts`; `RunStore.post_comment` posts
+  one and records the provider's ids in `runs/posts/<run_id>.jsonl`. The emulator implements
+  every write in memory.
+- **One HTTP transport** (I-20, `adra/connectors/transport.py`): retry with backoff on 429,
+  5xx and network errors for idempotent calls only, `Retry-After` honored, continuation paging
+  for Azure DevOps and `Link` paging for GitHub with a reported cap; iteration content diffs with
+  a byte limit and skipped files listed with their reason.
+- **Experiments on a DataProvider** (I-21): `Settings.data_provider` and `--data`; the model
+  plans probes from the question and the schema (node `probe_plan`); probes run only through
+  `DataProvider.run_sql`; failures are recorded with their kind and reason, never as zero rows;
+  hypotheses are written after the probes; `sql_tools.DatabricksCliData` is a DataProvider.
+- **Page sets and the wiki publisher** (I-22, `adra/publish.py`): `PageSet`, `WikiPublisher`
+  (`plan` read-only, `publish`), `LocalFilesystemPublisher`, `AzureDevOpsWikiPublisher` (one Git
+  push to the repository, branch and mapped folder that Wikis - Get reports for the wiki) and
+  the `.order` rules; `python -m adra publish <run_id> --to <folder> [--plan-only]`.
+- **Skeleton data skills** (I-23): `data_validation`, `production_health` and `cost_review`,
+  registered with origin `built-in skeleton`, with typed intakes, DataProvider registry tools
+  (`data_row_count`, `data_null_check`, `data_unique_check`, `data_range_check`,
+  `data_freshness`, `job_runs_health`, `cost_by_resource`) and one example playbook each in the
+  example pack.
+- **Engineering and model rubric items** (I-24): `schema_change_by_alter`,
+  `timezone_naive_datetime`, `job_dependency_order`, `schedule_change`, `idempotent_write_key`,
+  `personal_notification_recipient`, `ignored_path_committed`, `ci_time_margin`,
+  `source_read_grant`, `model_leakage`, `temporal_split`, `champion_gate`, `drift_monitoring`,
+  `reproducibility_seed`, plus `data_check_failed`, `job_run_failures` and
+  `cost_threshold_exceeded`; `code_review` grounds on the new `engineering_scan` tool.
+- **Contract `adra-run` 1.2.0** (additive): `FindingRecord.fingerprint`, `run.decided.findings`,
+  `drafts`, `re_review` and `page_set`.
+- **Context assembly for rule selection** (issue 41, `adra/context`): contract `adra-context`
+  1.0.0 (`RuleUnit`, `ContextQuery`, `ContextSelection`, `ContextTask`, `CorpusManifest`;
+  schema `docs/contracts/adra-context.schema.json`, examples under
+  `docs/contracts/examples/context/`, `scripts/export_context_schema.py --check`) and
+  `select(query, corpus, method, settings)`.
+- **Scope decision table with pinned rules** (`adra/context/scope.py`): collect hit policy
+  over five scope dimensions with holds, fails and unknown; the pinned rows that hold are
+  always selected, and a selection whose pinned rules exceed the budget fails closed.
+- **Hybrid retrieval** (`adra/context/retrieval.py`, `embeddings.py`, `rerank.py`): BM25
+  through `bm25s` (ADR-0010), local multilingual embeddings through `fastembed` (ADR-0011),
+  reciprocal rank fusion (k = 60), metadata or model-written contextual headers cached by
+  content hash, and RankGPT sliding-window reranking with recorded permutation repairs and
+  rejections; each component switchable, model components through the chat model seam.
+- **Token estimators** (ADR-0012): `chars_per_token_4` offline by default, the Anthropic
+  token-counting endpoint on request; every selection records its estimator.
+- **Synthetic context corpus** (`adra/data/context_corpus`, built by
+  `scripts/build_context_corpus.py`, seeded, `--check` fails on drift): 312 rule units over
+  eleven source kinds and 640 tasks with ground truth by reason class, paraphrases sharing no
+  token with their rule, mixed Spanish and English, typos, near-duplicate distractors and
+  incident groups.
+- **Context evaluation harness** (`adra/context/evaluate.py`): temporal split grouped by
+  incident with a cold-start subset, recall at 4,000 and 8,000 tokens and at matched mean
+  tokens, MRR, fail-closed share and pinned presence, paired bootstrap intervals, ablations;
+  results JSON plus a generated summary. Reference run: `docs/results/context/synthetic-1.0.0`.
+- **CLI**: `python -m adra context select` (exit 0 selected, 2 failed closed) and
+  `python -m adra context evaluate`.
+- **Method pages** `docs/methodologies/06_scope-decision-table.md`,
+  `07_hybrid-retrieval.md` and `08_context-evaluation-protocol.md`; ADR-0010, ADR-0011 and
+  ADR-0012.
+- **`context` extra**: `bm25s>=0.3,<0.4`, `fastembed>=0.10,<0.11`, `numpy>=2.1`; the
+  synthetic corpus ships as package data.
+- **Run API** (`adra.run`, issue 36): `start_run` (async) and `start_run_sync` return a
+  `RunHandle` with `id`, `status`, `cancel()`, `wait()`, `events()` and `record_path`;
+  `run_skill` runs to the end; `RunStore` lists runs and re-opens one from its record;
+  `PullRequestSource` takes the intake from a pull request through a connector.
+  `python -m adra run | runs list | runs show | version` drives it from a terminal.
+  Guide: `docs/run-api.md`.
+- **Typed run events**, contract `adra-run` 1.0.0 (`adra/events.py`): `run.started`,
+  `node.started` / `node.finished` for every node, `tool.result` (argv, exit code, duration,
+  output with full length and SHA-256), `model.call` (full prompt and response or their hash
+  past a limit, token usage), `critic.verdict` (rubric id and severity per finding), `revise`,
+  and exactly one terminal event (`run.decided`, `run.failed`, `run.cancelled`). JSON Schema
+  in `docs/contracts/adra-run.schema.json` with one example per event type, generated by
+  `scripts/export_run_schema.py` (`--check` fails when stale).
+- **Incremental, sealed record**: `runs/<run_id>.jsonl` gets each event appended, flushed and
+  synced as it happens (a crash keeps every event up to the crash) and ends with a
+  `record.seal` line holding the SHA-256 of the record; sink failures are noted once.
+- **Per-run settings**: `Settings` carries provider keys as secret values, connector
+  credential sources, the command policy and the record limits (`Limits`); a run takes a
+  snapshot at creation and never reads `os.environ`.
+- **Credential sources** (`adra/connectors/credentials.py`): environment snapshot, Azure CLI
+  bearer, GitHub CLI token, Databricks CLI profile, static, none; every CLI probe is an argv
+  list with a timeout and no stdin. Every connector accepts `credentials=`;
+  `DatabricksData` takes `profile=`.
+- **`health()`** on every connector and on the model seam (`provider_health`), returning a
+  typed `Health` (`ok`, `unavailable`, `error`, reason, latency) from a read-only probe;
+  `connector_health(binding, settings)`. A run refuses an unavailable connector with
+  `ConnectorUnavailable`.
+- **One command helper** (`adra/tools/commands.py`): argv lists only, an allowlist policy,
+  a timeout, process-tree kill on timeout or cancel; intake text never reaches a shell.
+- **Model catalog** (`adra/catalog.py`, `adra/data/models.json`): ids, context windows,
+  output limits and prices only from the provider's pages, each with its URL and the date
+  read, null otherwise; role defaults per provider; `list_models(settings, provider, live)`
+  offline by default, with an optional live merge of the Anthropic Models API;
+  `python -m adra models [--provider P] [--live]`.
+- **Rules packs** (`adra/rules_pack.py`, contract `adra-rules-pack` 1.0.0 with
+  `docs/contracts/adra-rules-pack.schema.json`, `scripts/export_pack_schema.py --check` and
+  two example packs under `docs/contracts/examples/packs/`): rubric overrides, disables and
+  new semantic items, role prompts, review standards, a language policy, filter rules and
+  playbooks, read once with the safe YAML loader when the settings are built; code, links,
+  files outside the layout and credential-shaped values are refused. `--pack` on
+  `python -m adra run`, `Settings.rules_packs`.
+- **Playbooks and skill registration**: declarative skills from packs or `--playbooks`
+  folders (intake JSON Schema, deterministic steps from `adra/tools/registry.py`, rubric
+  subset, prompt, artifact templates); `register_skill`, `unregister_skill`, `registered()`
+  and the `adra.skills` entry-point group; a duplicate name raises `SkillConflict` naming
+  both origins.
+- **Finding filter** (`adra/filters.py`): disabled items, pack filter rules and intent
+  declarations, applied in the critic node; kept and filtered findings both reach
+  `critic.verdict` and the report. A deterministic BLOCKER is dropped only by a pack rule that
+  names its rubric id; an intent declaration never silences one.
+- **Review report** (`adra/report.py`): an intended-change paragraph, one table with
+  Severity, ID, Location, Finding, Impact, Evidence and Source, then the filtered findings,
+  for `review.md` and `pr_verdict.md`. Every rubric item has an `impact` sentence.
+- **Deterministic items**: `deletion_scan` (deleted files, `DROP`/`TRUNCATE` on added
+  lines, removed public functions, as `destructive_deletions` blockers) runs in every
+  `code_review`; `removed_keys` (configuration keys that disappeared, as
+  `over_deletion_regression` blockers at `path:line`, MINOR when declared in
+  `intended_change.removed_keys`) runs in `pr_eval` when the intake has revisions or the diff
+  removes lines.
+- **Judge comparison API**: `adra.judge.compare_runs`, `RunComparison`, `rank_drafts`,
+  `RunStore.compare` and `python -m adra runs compare A B`; the judge stays outside the loop.
+
+### Deprecated
+- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
+- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
+
+### Changed
+- `adra.__version__` comes from the installed distribution metadata, with the `VERSION` file
+  as the fallback for an uninstalled source tree.
+- `Orchestrator.run` is built on the run handle (same return value; a failure re-raises its
+  original exception) and writes the record incrementally; the summary `<run_id>.json` gains
+  status, reason, end time, durations, usage, sink errors and the record hash.
+- A run whose blockers all come from deterministic grounding escalates after one critic
+  pass. With a configured provider, revise asks the model to fix semantic blockers; the
+  offline mock keeps the deterministic revise.
+- Model findings map to rubric ids and severities (`{rubric_id, message, location,
+  evidence}`); an unknown id is recorded as `semantic` with its text; non-blocking items
+  become advisories. The critic prompt lists rubric ids. Tool findings carry rubric ids.
+- The exact CI reproduction check applies only where the skill grounds CI or the intake
+  declares a command; `pr_eval` grounds a declared CI command and can be accepted without one.
+- `pydantic>=2.7` is a core dependency; `jsonschema` joins the `dev` extra.
+- The `adra-run` contract is 1.1.0, additive over 1.0.0: `run.started.rules` and
+  `skill_origin`, `critic.verdict.filtered`, and `impact` on every finding; the schema and
+  examples are regenerated.
+- The Anthropic default model for every role is `claude-haiku-5-5` (was `claude-haiku-4-5`),
+  read from the catalog; `config.py` holds no model literal.
+- `pyyaml>=6` and `jsonschema>=4` are core dependencies (rules packs and playbook intake
+  validation); `adra/data/*.json` ships as package data; `pyproject.toml` declares the
+  `adra.skills` entry-point group.
+- `ADRA_CLIENT_DIR` is read only by `load_settings`; a folder that holds a `pack.yaml` is
+  also loaded as the first rules pack. `Settings()` defaults to the bundled suite without
+  reading the environment.
+- The language scan reads added lines only, locates each finding at `path:line`, classifies
+  artifact kinds and takes per-path rules and leak patterns from the packs; context and
+  removed lines never block.
+- The `code_review` intake carries the pull request title as `objective`; the emulator pull
+  request 101 run has 21 events (a fourth `tool.result`, the deletion scan).
+- The critic deduplicates findings by category, message and location, and its draft
+  language scan skips the draft's copy of the deterministic findings.
+- An unknown skill name lists the available names.
+
+### Fixed
+- The hard-floor pattern no longer rejects "likely", which the `overclaim_language` item asks
+  outputs to use.
+- Provider keys were read from the process environment inside a run; models are now built
+  from the run's settings, so concurrent runs cannot share keys.
+- Tool commands ran through a shell (`ci_tools`) or without a timeout policy; every command
+  is now an argv list under the allowlist, and a cancelled run kills its child processes.
+- The CI skill script (`skills/adra-applied/scripts/run_ci.py`) ran its `--command` string
+  through a shell. It now splits the string into argv the way the engine's command helper
+  does (vendored `split_argv`, `program_name`, `resolve_program` and `ALLOWED_PROGRAMS` in `_common.py`,
+  checked against the engine by `tests/test_skill_run_ci.py`), refuses a program outside
+  the allowlist unless named with the repeatable `--allow-program`, resolves a bare program
+  name on `PATH` only (never in the working directory, `PATHEXT` on Windows, as the
+  engine's `resolve_program`), refuses a `.bat`/`.cmd` program with cmd.exe metacharacters
+  on Windows, and reports a refused, unsplittable or not-found command as `ran: false`
+  with the reason. `&&`, `|`, `;` and `>` are plain arguments; a
+  multi-step CI sequence is one `run_ci.py` call per step. The test count also reads the
+  pytest summary line.
+- `docs/data-contract/03_run-record.md` described the old end-of-run record; it is rewritten
+  from the code: the run store layout, the record written event by event and sealed, how each
+  event type maps to the record and the summary, with file and line references.
+- Docs that still said the core has no third-party dependency (docs index, frameworks, the
+  standard library page, install guide, ADR-0003), that `.env` is loaded with
+  `os.environ.setdefault`, or that the loop always spends `max_rounds` before escalating
+  (architecture, methodologies, `pr_eval` use case, ADR-0002, ADR-0005) now match the run API.
+- The README, the module map figure, the layered-design page and the judge and escalation
+  methodology pages presented the judge as a governing stage of the loop; the loop never
+  called it. They now describe it as the comparison API it is (ADR-0005 amendment).
+
 ## [0.06.000] · 2026-09-12
 
 ### Added

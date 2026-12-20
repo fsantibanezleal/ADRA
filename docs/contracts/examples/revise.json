@@ -1,0 +1,19 @@
+{
+  "run_id": "20261217-120000-0123456789",
+  "seq": 13,
+  "ts": "2026-12-17T12:00:03.250000Z",
+  "type": "revise",
+  "payload": {
+    "round": 1,
+    "mode": "model",
+    "unresolved": [
+      "Contract drift: the change widens a public signature."
+    ],
+    "draft": {
+      "text": "{\"summary\": \"revised review\", \"semantic_findings\": []}",
+      "length": 54,
+      "sha256": "bb8724e38bddbcc0af79893e45e3329bdbbcf2098a8c94e82bc82ffbc2fb60ca",
+      "truncated": false
+    }
+  }
+}

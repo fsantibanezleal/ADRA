@@ -1,6 +1,6 @@
 [project]
 name = "adra"
-version = "0.6.0"
+version = "0.7.0"
 description = "ADRA · Adversarial Dev Review Agent: a deterministic-first, adversarial-validation engine for the software lifecycle (PR review, validation/refutation experiments, auto-docs, human escalation)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,10 +15,11 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Quality Assurance",
 ]
-# The engine core has NO required third-party dependencies: it runs offline on the
-# Python standard library via the deterministic `mock` provider. Real providers and
-# platform connectors are opt-in extras below.
-dependencies = []
+# The engine core needs pydantic (the typed run events of the `adra-run` contract, the
+# per-run settings and secret values), PyYAML (rules packs and playbooks, read with the
+# safe loader) and jsonschema (playbook intake schemas); it runs offline via the
+# deterministic `mock` provider. Real providers and platform connectors are opt-in extras.
+dependencies = ["pydantic>=2.7,<3", "pyyaml>=6", "jsonschema>=4"]
 
 [project.optional-dependencies]
 # House standard for the LLM layer (ADR-0007 lane-c, ADR-0053): pydantic-ai (+ its provider
@@ -29,6 +30,10 @@ github = ["httpx>=0.27"]                              # real GitHub connector (R
 azuredevops = ["httpx>=0.27"]                         # Azure DevOps connector (REST 7.1)
 databricks = ["databricks-sdk>=0.30"]                 # Databricks SQL Statement Execution
 azure = ["azure-identity>=1.17", "azure-monitor-query>=1.3"]  # Azure Log Analytics (KQL)
+# Context assembly (adra.context): BM25 through bm25s (ADR-0010) and local dense embeddings
+# through fastembed with a multilingual ONNX model (ADR-0011). The scope decision table, the
+# static set and the evaluation harness need none of them.
+context = ["bm25s>=0.3,<0.4", "fastembed>=0.10,<0.11", "numpy>=2.1"]
 all = [
     "pydantic-ai-slim[anthropic,groq,openai,google]>=1,<2",
     "httpx>=0.27",
@@ -37,7 +42,7 @@ all = [
     "azure-monitor-query>=1.3",
 ]
 dev = [
-    "pytest>=8.0", "ruff>=0.6", "httpx>=0.27",
+    "pytest>=8.0", "ruff>=0.6", "httpx>=0.27", "jsonschema>=4",
     "pydantic-ai-slim[anthropic]>=1,<2",
     "databricks-sdk>=0.30",
     "azure-identity>=1.17", "azure-monitor-query>=1.3",
@@ -45,6 +50,11 @@ dev = [
 
 [project.scripts]
 adra = "cli.__main__:main"
+
+# Skills contributed by other distributions (I-08): `name = "package.module:factory"`; the
+# factory returns an `adra.skills.base.Skill`. A name already taken is refused with both
+# origins. ADRA itself registers its six built-in skills in code, not here.
+[project.entry-points."adra.skills"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -54,7 +64,7 @@ build-backend = "setuptools.build_meta"
 include = ["adra*", "cli*"]
 
 [tool.setuptools.package-data]
-adra = ["prompts/*.md", "clients/synthetic/**/*"]
+adra = ["prompts/*.md", "clients/synthetic/**/*", "data/*.json", "data/context_corpus/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

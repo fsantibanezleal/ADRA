@@ -1,0 +1,63 @@
+{
+  "run_id": "20261217-120000-0123456789",
+  "seq": 1,
+  "ts": "2026-12-17T12:00:00.250000Z",
+  "type": "run.started",
+  "payload": {
+    "skill": "code_review",
+    "provider": "mock",
+    "model": "claude-haiku-5-5",
+    "models": {
+      "plan": "mock:claude-haiku-5-5",
+      "generate": "mock:claude-haiku-5-5",
+      "critic": "mock:claude-haiku-5-5",
+      "judge": "mock:claude-haiku-5-5",
+      "refute": "mock:claude-haiku-5-5"
+    },
+    "adra_version": "0.7.0",
+    "contract_version": "1.2.0",
+    "settings": {
+      "provider": "mock",
+      "max_rounds": 3,
+      "api_keys_present": []
+    },
+    "intake": {
+      "text": "{\"diff\": \"+++ b/src/app.py\\n+x = 1\\n\"}",
+      "length": 38,
+      "sha256": "232acf12774d8bb4432ec0c11f2e651f9221a9b5da4d20db191521c2d7dd91ac",
+      "truncated": false
+    },
+    "source": {
+      "provider": "emulator",
+      "number": 101
+    },
+    "rules": {
+      "contract": "adra-rules-pack 1.0.0",
+      "packs": [
+        {
+          "name": "example-review-pack",
+          "version": "1.0.0",
+          "description": "Example rules pack."
+        }
+      ],
+      "built_in_rubric_items": 26,
+      "items": [
+        {
+          "kind": "rubric",
+          "id": "swallowed_error",
+          "origin": "example-review-pack",
+          "file": "rubric/team-overrides.yaml",
+          "severity": "blocker"
+        },
+        {
+          "kind": "filter",
+          "id": "pytest_suffix_discovery",
+          "origin": "example-review-pack",
+          "file": "filters.yaml",
+          "action": "downgrade"
+        }
+      ]
+    },
+    "skill_origin": "built-in"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "contract": "adra-context 1.0.0",
+  "name": "adra-context-synthetic",
+  "version": "1.0.0",
+  "description": "Synthetic rule corpus of a fictitious data platform team (example.org), written from scratch, with ground-truth applicability for every task. See README.md for what it can and cannot show about real corpora.",
+  "seed": 17,
+  "generator": "scripts/build_context_corpus.py",
+  "split_cutoff": "2025-12-01T00:00:00Z",
+  "counts": {
+    "rules": 312,
+    "tasks": 640,
+    "rules_by_kind": {
+      "adr": 26,
+      "agent_definition": 4,
+      "convention": 49,
+      "incident": 4,
+      "index_entry": 5,
+      "instruction_file": 23,
+      "memory_fact": 90,
+      "rubric_item": 10,
+      "rules_file": 44,
+      "topic_page": 18,
+      "wiki_page": 39
+    },
+    "pinned_rules": 12,
+    "tasks_by_reason": {
+      "action_class": 2009,
+      "lexical_trigger": 1027,
+      "scope_match": 4094,
+      "semantic_trigger": 318,
+      "sequence_rule": 154
+    },
+    "tasks_by_tag": {
+      "bilingual": 174,
+      "incident_repeat": 61,
+      "lexical_mismatch": 168,
+      "multi_situation": 122,
+      "near_duplicate_distractor": 501,
+      "no_situation": 42,
+      "scope_hidden": 200,
+      "typo": 98
+    },
+    "incident_groups": 14
+  },
+  "files": {
+    "rules": {
+      "path": "rules.jsonl",
+      "sha256": "44e239f372f815033dc5bf71525d18ac588b68f3bb10e04a7bb8c544d7927fa8",
+      "lines": 312
+    },
+    "tasks": {
+      "path": "tasks.jsonl",
+      "sha256": "a23e2ca31086cd44e8ae1ee266712f575e23c84062ebe7d7e9b31f8541d94b92",
+      "lines": 640
+    }
+  },
+  "sha256": "6bdf8712f6feea56cdbf485745f05ef7f27b8e3f3d80ba6e1115c4af56128ac2"
+}

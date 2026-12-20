@@ -1,0 +1,598 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/adra-rules-pack.schema.json",
+  "title": "adra-rules-pack",
+  "description": "An ADRA rules pack read as one document (see adra.rules_pack.read_pack_document): the manifest (pack.yaml), rubric and playbook files keyed by their path in the pack, prompts and standards keyed by name, the language policy (language.yaml) and the finding filters (filters.yaml). $defs holds the model of each file.",
+  "x-contract": {
+    "name": "adra-rules-pack",
+    "version": "1.0.0",
+    "owner": "adra/rules_pack.py"
+  },
+  "$ref": "#/$defs/PackDocument",
+  "$defs": {
+    "FilterMatch": {
+      "additionalProperties": false,
+      "description": "What a filter rule matches; every given criterion must hold.",
+      "properties": {
+        "rubric_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Rubric Ids",
+          "type": "array"
+        },
+        "paths": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "severities": {
+          "default": [],
+          "items": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor",
+              "nit"
+            ],
+            "type": "string"
+          },
+          "title": "Severities",
+          "type": "array"
+        }
+      },
+      "title": "FilterMatch",
+      "type": "object"
+    },
+    "FilterRule": {
+      "additionalProperties": false,
+      "description": "One finding filter rule: drop a finding, or downgrade it ``to`` a severity, with a\nreason that the record and the report carry.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/FilterMatch"
+        },
+        "action": {
+          "enum": [
+            "drop",
+            "downgrade"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "enum": [
+                "blocker",
+                "major",
+                "minor",
+                "nit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "match",
+        "action",
+        "reason"
+      ],
+      "title": "FilterRule",
+      "type": "object"
+    },
+    "FiltersFile": {
+      "additionalProperties": false,
+      "description": "``filters.yaml``.",
+      "properties": {
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FilterRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "title": "FiltersFile",
+      "type": "object"
+    },
+    "GroundStepSpec": {
+      "additionalProperties": false,
+      "description": "One grounding step of a playbook: a registered tool and its arguments (literals or\n``$intake.<field>`` references).",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "tool"
+      ],
+      "title": "GroundStepSpec",
+      "type": "object"
+    },
+    "LanguagePolicy": {
+      "additionalProperties": false,
+      "description": "The language policy of a run (the default reproduces the English-only rule).",
+      "properties": {
+        "kind_globs": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "propertyNames": {
+            "enum": [
+              "code",
+              "comment",
+              "doc",
+              "commit",
+              "wiki",
+              "ui-string"
+            ]
+          },
+          "title": "Kind Globs",
+          "type": "object"
+        },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LanguageRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "leak_patterns": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LeakPattern"
+          },
+          "title": "Leak Patterns",
+          "type": "array"
+        },
+        "markers": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Markers",
+          "type": "object"
+        }
+      },
+      "title": "LanguagePolicy",
+      "type": "object"
+    },
+    "LanguageRule": {
+      "additionalProperties": false,
+      "description": "Which languages a path or artifact kind may use. A rule with no ``paths`` matches\nevery path; with no ``kinds``, every kind. The last matching rule wins.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "paths": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "kinds": {
+          "default": [],
+          "items": {
+            "enum": [
+              "code",
+              "comment",
+              "doc",
+              "commit",
+              "wiki",
+              "ui-string"
+            ],
+            "type": "string"
+          },
+          "title": "Kinds",
+          "type": "array"
+        },
+        "allowed": {
+          "default": [
+            "en"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed",
+          "type": "array"
+        },
+        "check_leaks": {
+          "default": true,
+          "title": "Check Leaks",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LanguageRule",
+      "type": "object"
+    },
+    "LeakPattern": {
+      "additionalProperties": false,
+      "description": "One AI-session-leak pattern (a case-insensitive regular expression).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "pattern": {
+          "title": "Pattern",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "pattern"
+      ],
+      "title": "LeakPattern",
+      "type": "object"
+    },
+    "PackDocument": {
+      "additionalProperties": false,
+      "description": "A whole pack read as one document (the root of the ``adra-rules-pack`` schema):\nrubric and playbook files keyed by their path inside the pack, prompts and standards\nkeyed by name.",
+      "properties": {
+        "manifest": {
+          "$ref": "#/$defs/PackManifest"
+        },
+        "rubric": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RubricFile"
+          },
+          "title": "Rubric",
+          "type": "object"
+        },
+        "prompts": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Prompts",
+          "type": "object"
+        },
+        "standards": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Standards",
+          "type": "object"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LanguagePolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "filters": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FiltersFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "playbooks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PlaybookSpec"
+          },
+          "title": "Playbooks",
+          "type": "object"
+        }
+      },
+      "required": [
+        "manifest"
+      ],
+      "title": "PackDocument",
+      "type": "object"
+    },
+    "PackManifest": {
+      "additionalProperties": false,
+      "description": "``pack.yaml``: the pack's identity.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "PackManifest",
+      "type": "object"
+    },
+    "PlaybookSpec": {
+      "additionalProperties": false,
+      "description": "``playbooks/*.yaml``: a declarative skill (intake schema, grounding steps, rubric\nsubset, prompt, artifact templates with ``{{field}}`` substitution).",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "intake": {
+          "additionalProperties": true,
+          "title": "Intake",
+          "type": "object"
+        },
+        "ground": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GroundStepSpec"
+          },
+          "title": "Ground",
+          "type": "array"
+        },
+        "rubric": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Rubric",
+          "type": "array"
+        },
+        "prompt": {
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "grounds_ci": {
+          "default": false,
+          "title": "Grounds Ci",
+          "type": "boolean"
+        },
+        "artifacts": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "minProperties": 1,
+          "title": "Artifacts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "rubric",
+        "prompt",
+        "artifacts"
+      ],
+      "title": "PlaybookSpec",
+      "type": "object"
+    },
+    "RubricFile": {
+      "additionalProperties": false,
+      "description": "``rubric/*.yaml``.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/RubricItemSpec"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "RubricFile",
+      "type": "object"
+    },
+    "RubricItemSpec": {
+      "additionalProperties": false,
+      "description": "One rubric entry of a pack: an override of an existing id (only the fields given\nchange), ``disabled: true`` (removes the item), or a new semantic item (all fields).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "enum": [
+                "blocker",
+                "major",
+                "minor",
+                "nit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Severity"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "deterministic",
+                "semantic"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "applies_to": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applies To"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "incident": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incident"
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impact"
+        },
+        "disabled": {
+          "default": false,
+          "title": "Disabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RubricItemSpec",
+      "type": "object"
+    }
+  }
+}

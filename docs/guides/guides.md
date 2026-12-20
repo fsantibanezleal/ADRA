@@ -16,6 +16,13 @@ scripts.
    any client's governance suite (no code change).
 5. [05_local-scripts.md](./05_local-scripts.md) · `scripts/` (demo, setup, test, per-skill runners)
    and the `.env` workflow.
+6. [06_rules-packs-and-playbooks.md](./06_rules-packs-and-playbooks.md) · rules packs (rubric
+   overrides, prompts, standards, language policy, filters), playbooks and skill registration.
+7. [07_model-catalog.md](./07_model-catalog.md) · the model catalog: sourced facts, role
+   defaults, `python -m adra models` and the live listing.
+8. [08_pr-lifecycle-rereview-publishing.md](./08_pr-lifecycle-rereview-publishing.md) · the
+   pull request lifecycle (drafts, gated writes), re-review buckets, experiments and data
+   skills on a `DataProvider`, and publishing a page set.
 
 ## The 30-second version
 

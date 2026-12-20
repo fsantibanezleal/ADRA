@@ -1,0 +1,65 @@
+{
+  "run_id": "20261217-120000-0123456789",
+  "seq": 11,
+  "ts": "2026-12-17T12:00:02.750000Z",
+  "type": "critic.verdict",
+  "payload": {
+    "round": 0,
+    "clean": false,
+    "grounding_only": true,
+    "blocking": [
+      {
+        "severity": "major",
+        "category": "ci",
+        "rubric_id": "exact_ci_repro",
+        "message": "Exact CI command reproduced: A 'green' verdict requires reproducing the exact CI command, not an approximation; otherwise the build state is unverified.",
+        "location": "",
+        "evidence": "no CI command declared for this review",
+        "suggested_fix": "",
+        "source": "critic",
+        "impact": "The build state is unverified; a red CI can merge as green.",
+        "fingerprint": ""
+      }
+    ],
+    "advisories": [
+      {
+        "severity": "minor",
+        "category": "ci",
+        "rubric_id": "test_discoverability",
+        "message": "Test discoverability: Test files must match the CI discovery pattern.",
+        "location": "src/app_test.py",
+        "evidence": "src/app_test.py",
+        "suggested_fix": "",
+        "source": "test_discovery",
+        "impact": "The test never runs; its checks give false confidence.",
+        "fingerprint": ""
+      }
+    ],
+    "attacks_tried": [
+      "exact_ci_repro",
+      "unverified_claim"
+    ],
+    "notes": "",
+    "filtered": [
+      {
+        "finding": {
+          "severity": "major",
+          "category": "ci",
+          "rubric_id": "test_discoverability",
+          "message": "Test discoverability: Test files must match the CI discovery pattern.",
+          "location": "src/app_test.py",
+          "evidence": "src/app_test.py",
+          "suggested_fix": "",
+          "source": "test_discovery",
+          "impact": "The test never runs; its checks give false confidence.",
+          "fingerprint": ""
+        },
+        "action": "downgrade",
+        "reason": "The repositories of this pack run pytest.",
+        "origin": "example-review-pack:filters.yaml#pytest_suffix_discovery",
+        "original_severity": "major",
+        "new_severity": "minor"
+      }
+    ]
+  }
+}

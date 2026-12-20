@@ -1,0 +1,46 @@
+name: example_data_validation
+version: 1.0.0
+description: >-
+  Example specialization of the data_validation skeleton: the checks a team runs on its
+  settlement table before a release (rows present, no null status, unique ids, amounts in
+  range). Every check reads the run's DataProvider.
+intake:
+  type: object
+  properties:
+    intended_change: {type: object}
+ground:
+  - name: rows
+    tool: data_row_count
+    args: {table: payments_settlement, min_rows: 1}
+  - name: status_not_null
+    tool: data_null_check
+    args: {table: payments_settlement, column: status}
+  - name: id_unique
+    tool: data_unique_check
+    args: {table: payments_settlement, column: id}
+  - name: amount_range
+    tool: data_range_check
+    args: {table: payments_settlement, column: amount, min: 0, max: 10000}
+rubric: [data_check_failed, unverifiable_no_access, conclusion_beyond_evidence]
+prompt: >-
+  You review the result of declared data checks on one table. Report what each check
+  measured; a check that did not run is an open gap, never a pass.
+artifacts:
+  example_data_validation.md: |
+    # Data validation: {{skill}} ({{decision}})
+
+    ## Intended change
+
+    {{intended_change}}
+
+    ## Summary
+
+    {{summary}}
+
+    ## Findings
+
+    {{findings}}
+
+    ## Filtered findings
+
+    {{filtered}}

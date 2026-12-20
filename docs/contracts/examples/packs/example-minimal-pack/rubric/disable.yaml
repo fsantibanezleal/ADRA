@@ -1,0 +1,4 @@
+items:
+  # A team without a cluster-backed warehouse turns the driver-collect check off.
+  - id: driver_collect_oom
+    disabled: true

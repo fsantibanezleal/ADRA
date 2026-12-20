@@ -18,6 +18,15 @@ grounded in the engine code **and** in validated literature (real DOIs/arXiv ids
 5. [05_human-escalation.md](./05_human-escalation.md): disciplined escalation: never silent
    approval; what stays human-owned and why (NIST AI RMF *manage/govern*).
 
+Context assembly for rule selection (`adra/context`):
+
+6. [06_scope-decision-table.md](./06_scope-decision-table.md): the scope decision table with
+   pinned rules: collect hit policy, the mandatory set, the fail-closed budget.
+7. [07_hybrid-retrieval.md](./07_hybrid-retrieval.md): hybrid retrieval with reciprocal rank
+   fusion, contextual headers and listwise reranking, with the BM25 and RRF equations.
+8. [08_context-evaluation-protocol.md](./08_context-evaluation-protocol.md): the evaluation
+   protocol: grouped temporal split, metrics, paired bootstrap, the results format.
+
 ## The spine at a glance
 
 | Method | Core claim | Engine locus | Key references |
@@ -27,6 +36,9 @@ grounded in the engine code **and** in validated literature (real DOIs/arXiv ids
 | Shared rubric | The adversarial criteria are **data**, consumed by both the deterministic checks and the critic prompt. | `rubric.py` | Constitutional AI (critique against written principles) |
 | Deterministic-first | Tools run first, are ground truth, carry the verdict; the model adds only what tools can't settle. | `tools/*`, `critic.deterministic_attacks` | *Why LMs Hallucinate* · *Calibrated LMs Must Hallucinate* · *Spontaneous Reward Hacking* |
 | Human escalation | High-consequence calls stay human-owned; escalation is correct behavior, not failure. | `orchestrator.run`, `decide` skill | NIST AI RMF (GenAI Profile) · ToolEmu · Rudin 2019 (decision support) |
+| Scope decision table | Pinned rules whose scope holds are always selected; if they exceed the budget the selection fails closed. | `context/scope.py`, `context/selection.py` | OMG DMN (collect hit policy) |
+| Hybrid retrieval | BM25 and dense rankings fused by RRF over contextually headed units, reranked listwise. | `context/retrieval.py`, `context/rerank.py` | Robertson and Zaragoza 2009 · Cormack et al. 2009 · Contextual Retrieval 2024 · RankGPT 2023 |
+| Context evaluation | Temporal split grouped by incident, recall at matched tokens, paired bootstrap intervals. | `context/evaluate.py` | Efron and Tibshirani 1994 · Sakai 2006 |
 
 ## What this section IS and is NOT
 

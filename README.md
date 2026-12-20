@@ -6,9 +6,9 @@
 > A **client-agnostic, deterministic-first, adversarial-validation engine** that supports
 > the software lifecycle: it reviews PRs, designs and runs validation/refutation
 > experiments, writes documentation back, and **escalates to a human** exactly where a
-> senior engineer would. Governed by **LLM-as-Judge + a blocking adversarial critic**,
-> grounded by **deterministic tools**, with **immutable provenance**. Runs **offline with
-> no API key**.
+> senior engineer would. Governed by a **blocking adversarial critic**, grounded by
+> **deterministic tools**, with **immutable provenance**; a bias-mitigated judge compares
+> finished runs outside the loop. Runs **offline with no API key**.
 
 `pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.04.001`
 
@@ -75,7 +75,9 @@ intake ─▶ plan ─▶ ground (deterministic tools) ─▶ generate ─▶ CR
   the deterministic critic and the critic prompt, so "what we check" never drifts.
 - `adra/orchestrator.py` · the hand-rolled, **framework-free** state machine.
 - `adra/critic.py` · deterministic red-team pass (rubric-driven) + LLM semantic attacks.
-- `adra/judge.py` · rubric scoring with **swap-and-average** + reference anchoring.
+- `adra/judge.py` · a comparison API **outside the loop**: `compare_runs` scores the artifacts
+  of two stored runs with **swap-and-average** + reference anchoring, `rank_drafts` orders
+  candidate drafts; the run loop never calls it (accept or escalate stays with the critic).
 - `adra/llm.py` · the tiny ADRA-owned `ChatModel` seam: `mock` (offline) | any real provider
   via **pydantic-ai** (`provider:model`, config-only). No LangChain/LangGraph.
 - `adra/tools/` · each returns a `ToolResult` (git / CI / bundle / lang / discovery / sql).
@@ -117,6 +119,38 @@ adra pr-eval --source task/123/x --repo /path/to/repo --external
 `--external` (or `ADRA_ALLOW_EXTERNAL=1`) lets the tools actually run git / the CI command.
 Default is **dry-run / read-only**.
 
+## Run API
+
+An application drives runs through `adra.run`: typed live events, a run handle with status
+and cancel, an incremental record, and per-run settings.
+
+```python
+from adra import PullRequestSource, Settings, start_run
+
+handle = await start_run("code_review", settings=Settings(runs_dir="runs"),
+                         source=PullRequestSource(number=101, binding={"provider": "emulator"}))
+async for event in handle.events():          # run.started ... run.decided, seq 1..n
+    print(event.seq, event.type)
+result = await handle.wait()                 # status, decision, artifacts, record_path
+```
+
+- **Handle**: `id`, `status` (`queued`, `running`, `accepted`, `escalated`, `failed`,
+  `cancelled`), `cancel()`, `wait()`, `events()`, `record_path`; `start_run_sync` and
+  `run_skill` are the synchronous forms, `RunStore` lists runs and re-opens one from its record.
+- **Events** follow the versioned contract `adra-run` 1.1.0 (`adra/events.py`, schema in
+  `docs/contracts/adra-run.schema.json`): every node emits `node.started` / `node.finished`,
+  tools emit `tool.result` (argv, exit code, duration, output hash), the critic emits
+  `critic.verdict` (rubric id and severity per finding), and exactly one terminal event ends a run.
+- **Record**: `runs/<run_id>.jsonl`, one event per line, flushed as it happens, closed by a
+  `record.seal` line with the SHA-256 of the whole record; `runs/<run_id>.json` is the summary.
+- **Settings** are per run: provider keys are secret values, connectors take credential
+  sources (environment, Azure CLI bearer, GitHub CLI token, Databricks CLI profile), commands
+  run as argv lists under an allowlist policy, and nothing inside a run reads `os.environ`.
+
+From a terminal: `python -m adra run code_review --emulator-pr 101 --events` streams the
+events as JSON lines. The full reference, with the event table and an offline example, is
+[`docs/run-api.md`](docs/run-api.md).
+
 ## Client-agnostic grounding
 
 A *client* = a governance suite (conventions, ADRs, CI standards, glossary, incident cases)
@@ -128,7 +162,80 @@ export ADRA_CLIENT_DIR=/path/to/your/standards   # or Settings(client_dir=...)
 ```
 
 The rubric references the suite by id and the prompts cite it; the engine code does not
-change per client.
+change per client. When the folder holds a `pack.yaml` it is also loaded as the first rules
+pack (below); a folder without one stays a plain standards suite.
+
+## Rules packs, playbooks and the model catalog
+
+A team adapts the review to its own rules with data, never with code:
+
+- **Rules pack** (`adra-rules-pack` 1.0.0, schema in
+  `docs/contracts/adra-rules-pack.schema.json`): a folder with `pack.yaml` and optional
+  `rubric/*.yaml` (override, disable or add semantic rubric items), `prompts/*.md`,
+  `standards/*.md`, `language.yaml` (per-path language rules, artifact kinds, leak
+  patterns), `filters.yaml` (drop or downgrade findings, each rule with its reason) and
+  `playbooks/*.yaml`. YAML is read with the safe loader, files outside the layout, links and
+  anything that looks like a credential are refused, and every pack is read once when the
+  settings are built, so a run never touches the pack folder.
+- **Playbook**: a declarative review flow (intake schema, deterministic tool steps, rubric
+  subset, prompt, artifact templates) that runs as a skill through the same loop. Skills
+  from other packages register through the `adra.skills` entry-point group; a name clash is
+  refused, never shadowed.
+- **Finding filter**: kept and filtered findings both reach the record and the report; a
+  deterministic BLOCKER is dropped only by a pack rule that names its rubric id, never by an
+  intent declaration.
+- **Report**: an intended-change paragraph, then one table with Severity, ID, Location,
+  Finding, Impact, Evidence and Source, then the filtered findings.
+- **Model catalog** (`adra/data/models.json`): ids, context windows, output limits and
+  prices taken only from the provider's pages, each with its URL and the date read, and null
+  otherwise; `python -m adra models` lists it offline, `--live` merges the provider's
+  model listing.
+
+```bash
+python -m adra run code_review --emulator-pr 101 \
+    --pack docs/contracts/examples/packs/example-review-pack
+python -m adra models
+```
+
+Guides: [`docs/guides/06_rules-packs-and-playbooks.md`](docs/guides/06_rules-packs-and-playbooks.md),
+[`docs/guides/07_model-catalog.md`](docs/guides/07_model-catalog.md) and
+[`docs/data-contract/05_review-report-and-filter.md`](docs/data-contract/05_review-report-and-filter.md).
+
+## Context assembly for rule selection
+
+Given a task and a corpus of rule units (memory facts, rules files, ADRs, incident lessons,
+instruction files and the like, each with a scope), `adra.context` assembles the rules that
+apply, with provenance and within a token budget (contract `adra-context` 1.0.0, schema in
+`docs/contracts/adra-context.schema.json`):
+
+- **Scope decision table with pinned rules**: a collect hit policy over workspace,
+  repository glob, task type, environment and action classes; every pinned rule whose scope
+  holds is always selected, and when those alone exceed the budget the selection fails
+  closed instead of dropping one.
+- **Ranking methods** under that mandatory layer: the always-loaded static set, BM25
+  (`bm25s`, Lucene variant) and hybrid retrieval (BM25 plus local multilingual embeddings
+  through `fastembed`, reciprocal rank fusion with k = 60, contextual headers, RankGPT
+  listwise reranking), each component switchable; a component without a configured model is
+  recorded as omitted.
+- **Evaluation harness**: a bundled synthetic corpus (312 rules, 640 labelled tasks,
+  `adra/data/context_corpus`, rebuilt by `scripts/build_context_corpus.py`), a temporal split
+  grouped by incident with a cold-start subset, recall at fixed budgets and at matched mean
+  tokens, MRR, fail-closed share, and paired bootstrap intervals.
+
+```bash
+pip install "adra[context]"        # BM25 and the local embedding model
+python -m adra context select --method hybrid+scope \
+    --query '{"task": "backfill payments for the last six months", "environment": "prod", "action_classes": ["write", "deploy"], "budget_tokens": 4000}'
+python -m adra context evaluate --out docs/results/context/synthetic-1.0.0.json
+```
+
+`select` exits 0 when the rules were selected and 2 when it failed closed. Set
+`ADRA_CONTEXT_MODEL_CACHE` to choose where the embedding model (about 1 GB) downloads.
+Method pages: [`docs/methodologies/06_scope-decision-table.md`](docs/methodologies/06_scope-decision-table.md),
+[`docs/methodologies/07_hybrid-retrieval.md`](docs/methodologies/07_hybrid-retrieval.md) and
+[`docs/methodologies/08_context-evaluation-protocol.md`](docs/methodologies/08_context-evaluation-protocol.md);
+results: [`docs/results/context/synthetic-1.0.0.md`](docs/results/context/synthetic-1.0.0.md);
+decisions: ADR-0010, ADR-0011 and ADR-0012.
 
 ## Connectors & emulator
 
@@ -143,6 +250,37 @@ platform or a synthetic one:
 > The GitHub, Azure DevOps, Databricks, and Azure connectors are **implemented**; the offline
 > emulator runs the full flow with no external calls. Each is enabled by its `pip install adra[...]`
 > extra and exercised read-only by default.
+
+## Pull request lifecycle, re-review and publishing
+
+A run reads a pull request (head and base SHA, draft flag, status, reviewers with votes,
+threads, iterations, line-level diff, checks, browser URL) and only **proposes**: draft
+comments in `run.decided.drafts` and, for `experiment` and `document`, a page set in
+`run.decided.page_set`. Every write (`post_comment`, `vote`, `complete`, `set_auto_complete`,
+`create_pull_request`, `link_work_item`, `create_issue`, `publish`) is listed in
+`WRITE_OPERATIONS`, refused without `allow_external` and a credential, and called only by the
+caller behind its own gate. The emulator implements every write in memory, so the lifecycle
+runs offline.
+
+```bash
+python -m adra run code_review --emulator-pr 101 --runs-dir runs
+python -m adra run code_review --emulator-pr 101 --emulator-revision 2 --re-review <run_id> --runs-dir runs
+python -m adra run experiment --intake experiment.json --data emulator --runs-dir runs
+python -m adra publish <run_id> --to wiki --plan-only --runs-dir runs
+python -m adra publish <run_id> --to wiki --runs-dir runs
+python -m adra run production_health --data emulator --runs-dir runs
+```
+
+- **Re-review** puts every prior finding in `resolved` or `still_open` and every unmatched
+  current finding in `new`, matching by rubric id, file and the text at the location.
+- **Experiments and the data skills** (`data_validation`, `production_health`, `cost_review`)
+  read data only through a `DataProvider` (`--data`); a failed probe is recorded with its
+  reason, never as zero rows.
+- **Publishing** plans read-only, then writes pages, assets and the `.order` entries the set
+  owns, never reordering or removing another entry.
+
+Guide: [`docs/guides/08_pr-lifecycle-rereview-publishing.md`](docs/guides/08_pr-lifecycle-rereview-publishing.md);
+shapes: [`docs/data-contract/06_pull-requests-and-publishing.md`](docs/data-contract/06_pull-requests-and-publishing.md).
 
 ## Security model
 
@@ -162,10 +300,10 @@ can run anywhere with your own tokens; the console is the connected instance.
 
 ## Extending
 
-- **New criterion:** add a `RubricItem` to `adra/rubric.py` (it shows up in the critic
-  prompt and, if `kind="deterministic"`, wire its check in `critic.py`).
-- **New capability:** add a `Skill` subclass + a `prompts/<skill>.md`, register it in
-  `adra/skills/__init__.py`, add a `Node`.
+- **New criterion:** a semantic item goes in a rules pack (`rubric/*.yaml`); a deterministic
+  one is a `RubricItem` in `adra/rubric.py` with its check wired in `critic.py` or a tool.
+- **New capability:** a playbook in a rules pack, or a `Skill` subclass registered through
+  the `adra.skills` entry-point group (built-ins: `adra/skills/__init__.py`).
 - **New tool:** a function returning a `ToolResult`; call it from a skill's `ground`.
 - **New provider:** config only; set `ADRA_PROVIDER` / `ADRA_MODEL` / `ADRA_MODEL_<ROLE>`
   (pydantic-ai resolves the `provider:model`); no new code.

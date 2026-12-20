@@ -26,7 +26,11 @@ condition, are **dry-run unless `--allow-external`**, and accept `--fixture
 python scripts/merge_base_health.py --repo <path> --source <branch> --target <prod-ref>
 
 # exact CI reproduction (mutating-capable → needs --allow-external to actually run)
+# no shell: the command is split into argv; && | ; > are plain arguments
 python scripts/run_ci.py --repo <path> --command "<exact CI command>" --allow-external
+# a program outside the allowlist (git, databricks, python, python3, py, pytest,
+# coverage) is refused unless named with --allow-program (repeatable)
+python scripts/run_ci.py --repo <path> --command "make test" --allow-program make --allow-external
 
 # DAB validation (read-only validate; --allow-external to reach a live workspace)
 python scripts/bundle_validate.py --repo <path> --target <env> --allow-external
@@ -64,7 +68,18 @@ any outward action.
    - `bundle_validate.py`: only if the diff touches `resources/`; require
      `Validation OK!`.
    - `run_ci.py`: reproduce the **exact** CI command; block on non-zero exit,
-     `Ran 0 tests`, or "No data was collected"; note coverage vs the gate.
+     `Ran 0 tests` (or pytest's "no tests ran"), or "No data was collected"; note
+     coverage vs the gate. The command runs as an argv list, never through a shell:
+     quotes group an argument, backslashes stay literal, and `&&`, `|`, `;` or `>`
+     reach the program as plain arguments. When the pipeline step is a shell
+     sequence (`python -m pip install -e . && python -m pytest`), run each command as its own
+     `run_ci.py` call, in order, and stop at the first blocker. A program outside the
+     allowlist is refused (`ran: false` with the reason) unless the operator names it
+     with `--allow-program <name>`. A bare program name is resolved on `PATH` only
+     (with `PATHEXT` on Windows), never in the working directory, so a program planted
+     in the repository is never run; name the interpreter by its full path (for example
+     the repository's virtual environment `python`) when the `python` on `PATH` is not
+     the one CI uses. A program that is not found is not run (`ran: false`).
    - test discovery: `test*.py` prefix, `__init__.py` present, coverable logic in
      importable non-notebook modules.
    - `lang_scan.py`: over the diff and any drafted text.

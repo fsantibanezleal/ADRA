@@ -15,6 +15,17 @@ differing only by prompt (`adra/prompts/<skill>.md`) and grounding tools.
 | 05 | `document` | a run record / context | PR / experiment / methodology page | [05_document.md](./05_document.md) |
 | 06 | `decide` | a problem + routes | `route_analysis.md` (**human-owned**) | [06_decide.md](./06_decide.md) |
 
+## Skeleton data skills (added 2026-12-17, I-23)
+
+Three registered skills (origin `built-in skeleton`, `adra/skills/skeletons.py`) ground on the
+run's DataProvider through registry tools: `data_validation` (row count, nulls, uniqueness,
+range and freshness checks on one table; rubric `data_check_failed`), `production_health`
+(failed and slow job runs; `job_run_failures`) and `cost_review` (latest daily cost per resource
+against its recent median; `cost_threshold_exceeded`). Each has a typed intake (an empty intake
+runs the generic example on the emulator), stops at plan without a DataProvider, and renders the
+shared report plus one row per check. A team specializes one with a playbook; see
+[../guides/08_pr-lifecycle-rereview-publishing.md](../guides/08_pr-lifecycle-rereview-publishing.md).
+
 ## How a skill enforces criteria
 
 Each skill's `generate` is **advisory** (the prompt asks the model to behave); the **critic

@@ -25,18 +25,21 @@ findings (deduped by `(category, message)`):
 is externalized (`prompts/critic.md`) and explicitly forbids re-litigating what the deterministic
 floor settled.
 
-## Bounded revise, then escalate (`orchestrator.run`)
+## Bounded revise, then escalate (`RunHandle._loop`, `adra/run.py`)
 
 ```
 while True:
     verdict = criticize(...)
-    if verdict.clean:        decision = "accepted"; break
-    if rounds >= max_rounds: decision = "escalate"; break
+    if verdict.clean:          decision = "accepted"; break
+    if verdict.grounding_only: decision = "escalate"; break
+    if rounds >= max_rounds:   decision = "escalate"; break
     rounds += 1
-    draft = revise(..., verdict)
+    draft, mode = revise_draft(..., verdict)
 ```
 
-The loop is **bounded** by `max_rounds` (default 3). If blockers survive revision, the run
+The loop is **bounded** by `max_rounds` (default 3). When every blocker comes from deterministic
+grounding, no revision of the draft can clear it, so the run escalates after that critic pass
+without spending revision rounds. If semantic blockers survive revision, the run
 **escalates to a human** with the evidence and a recommendation; it never silently approves
 (ADR-0005). The default `revise` records the unresolved blockers on the draft, so the loop *cannot
 mask* a blocker (`skills/base.py`).

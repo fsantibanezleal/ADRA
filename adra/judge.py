@@ -1,8 +1,13 @@
-"""The judge: rubric-based scoring with documented bias mitigations.
+"""The judge: rubric-based scoring with documented bias mitigations, as a comparison API.
 
-When ADRA scores a PR / experiment / doc it is acting as an LLM-as-a-judge, which
-has well-documented failure modes (position, verbosity, self-preference bias).
-This module bakes in the standard mitigations:
+The judge is NOT a stage of the run loop: accept or escalate stays with the blocking
+critic (ADR-0005). The judge compares finished work: two stored runs
+(:func:`compare_runs`, also :meth:`adra.run.RunStore.compare` and
+``python -m adra runs compare A B``) or several candidate drafts (:func:`rank_drafts`).
+
+When ADRA scores an artifact it is acting as an LLM-as-a-judge, which has
+well-documented failure modes (position, verbosity, self-preference bias). This module
+bakes in the standard mitigations:
 
 - **Swap-and-average** for any pairwise comparison (evaluate twice, both orders).
 - **Reference-anchored** scoring (anchor to the exact CI command / the existing
@@ -14,11 +19,17 @@ See ``refs/`` (LLM-as-judge bias mitigations) for sources.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-from adra.llm import ChatModel, invoke_text
+from adra.llm import ChatModel, MockChatModel, invoke_text
 from adra.nodes import Node
 from adra.utils import load_prompt, parse_json
+
+if TYPE_CHECKING:
+    from adra.config import Settings
+    from adra.run import RunStore
 
 # Default rubric: criterion -> weight. Tuned to our priorities (correctness and
 # evidence dominate; style is a tie-breaker).
@@ -145,3 +156,96 @@ def compare(
             winner=winner,
         )
     return result
+
+
+@dataclass(frozen=True)
+class RunComparison:
+    """The judge's comparison of two stored runs. ``winner`` is the run id of the better
+    artifacts, ``None`` when the averaged scores tie (``inconclusive``)."""
+
+    run_a: str
+    run_b: str
+    winner: str | None
+    inconclusive: bool
+    position_consistent: bool
+    scores: dict[str, float]
+    model: str
+    detail: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class RankedDraft:
+    """One candidate draft's place in :func:`rank_drafts`."""
+
+    index: int
+    total: float
+    by_criterion: dict[str, float]
+
+
+def _artifacts_of(store: RunStore, run_id: str) -> str:
+    stored = store.open(run_id)  # KeyError when the run has no record
+    artifacts: dict[str, str] = {}
+    for event in reversed(stored.snapshot()):
+        if event.type == "run.decided":
+            artifacts = {name: blob.text for name, blob in event.payload.artifacts.items()}
+            break
+    if not artifacts:
+        raise ValueError(f"run {run_id!r} has no artifact to compare "
+                         f"(status {stored.status})")
+    return "\n\n".join(f"## {name}\n{text}" for name, text in sorted(artifacts.items()))
+
+
+def _judge_model(settings: Settings | None) -> ChatModel:
+    if settings is None or settings.offline:
+        return MockChatModel()
+    from adra.llm import ModelRouter
+
+    return ModelRouter(settings).for_role("judge")
+
+
+def compare_runs(store: RunStore | Path | str, run_a: str, run_b: str, *,
+                 model: ChatModel | None = None, settings: Settings | None = None,
+                 reference: str = "", rubric: dict[str, float] | None = None) -> RunComparison:
+    """Compare the artifacts of two stored runs with swap-and-average (see :func:`compare`).
+
+    Args:
+        store: A :class:`adra.run.RunStore` or the directory of the run records.
+        run_a, run_b: The run ids.
+        model: The judge model; default the ``judge`` role of ``settings`` (the offline
+            mock without settings).
+        settings: Settings for the judge role and ``judge_swap_average``.
+        reference: The reference to anchor the scores to.
+
+    Raises:
+        KeyError: a run id without a record. ValueError: a run without artifacts (failed or
+        cancelled).
+    """
+    from adra.run import RunStore
+
+    runs = store if isinstance(store, RunStore) else RunStore(store)
+    text_a, text_b = _artifacts_of(runs, run_a), _artifacts_of(runs, run_b)
+    judge = model or _judge_model(settings)
+    swap = bool(getattr(settings, "judge_swap_average", True)) if settings is not None else True
+    result = compare(judge, text_a, text_b, reference, rubric, swap_average=swap)
+    totals = result.get("averaged") or result["forward"]
+    score_a, score_b = float(totals["A"]), float(totals["B"])
+    inconclusive = abs(score_a - score_b) < 1e-9
+    winner = None if inconclusive else (run_a if score_a > score_b else run_b)
+    return RunComparison(run_a=run_a, run_b=run_b, winner=winner, inconclusive=inconclusive,
+                         position_consistent=bool(result["position_consistent"]),
+                         scores={run_a: score_a, run_b: score_b},
+                         model=getattr(judge, "model_id", "") or type(judge).__name__,
+                         detail=result)
+
+
+def rank_drafts(model: ChatModel, drafts: list[str], reference: str = "",
+                rubric: dict[str, float] | None = None) -> list[RankedDraft]:
+    """Rank candidate drafts by their rubric score against ``reference`` (best first; a
+    tie keeps the input order)."""
+    scored = [(i, score(model, draft, reference, rubric)) for i, draft in enumerate(drafts)]
+    ranked = sorted(scored, key=lambda pair: (-pair[1].total, pair[0]))
+    return [RankedDraft(index=i, total=round(s.total, 6), by_criterion=dict(s.by_criterion))
+            for i, s in ranked]

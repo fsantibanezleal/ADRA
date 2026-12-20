@@ -62,6 +62,34 @@ structural guarantee, not a discipline.
 | `language_leak` | BLOCKER · deterministic | all |
 | `overclaim_language` | MAJOR · semantic | document, code_review, experiment |
 
+### Wave 2: engineering, model and data items (added 2026-12-17, I-23 and I-24)
+
+The deterministic engineering items are settled by the `engineering_scan` tool
+(`adra/tools/engineering_tools.py`) over the added lines of a diff, a step of `code_review` and
+a registry tool for playbooks; the semantic ones reach the critic prompt. Each item has a test
+that fires on a synthetic diff and stays quiet on a clean one (`tests/test_rubric_wave2.py`).
+No existing id changed.
+
+| id | severity · kind | applies to | what fires it |
+|---|---|---|---|
+| `schema_change_by_alter` | MAJOR · deterministic | code_review, pr_eval | an added `ALTER TABLE` statement |
+| `timezone_naive_datetime` | MAJOR · deterministic | code_review, pr_eval | `datetime.now()` without a timezone, `datetime.utcnow()` or `datetime.utcfromtimestamp()` |
+| `job_dependency_order` | MAJOR · semantic | code_review, pr_eval | a job that reads an output before the task that writes it |
+| `schedule_change` | MINOR · deterministic | code_review, pr_eval | an added cron or schedule expression |
+| `idempotent_write_key` | MAJOR · semantic | code_review, pr_eval | a write that appends again on a re-run instead of merging on a key |
+| `personal_notification_recipient` | MAJOR · deterministic | code_review, pr_eval | a literal e-mail address in a notification block |
+| `ignored_path_committed` | MINOR · deterministic | code_review, pr_eval | `.env`, `__pycache__`, `*.pyc`, `.venv` or `*.log` in the diff |
+| `ci_time_margin` | MINOR · deterministic | code_review, pr_eval | CI duration within the margin of its timeout (`ci_duration_s`, `ci_timeout_s`) |
+| `source_read_grant` | MAJOR · semantic | code_review, pr_eval | a new source table without the run identity's read grant checked |
+| `model_leakage` | BLOCKER · semantic | code_review, pr_eval, experiment | a feature built from the target or from data after the prediction time |
+| `temporal_split` | MAJOR · deterministic | code_review, pr_eval, experiment | `train_test_split(` without `shuffle=False` |
+| `champion_gate` | MAJOR · semantic | code_review, pr_eval, experiment | a model promoted without beating the current champion on the same window |
+| `drift_monitoring` | MINOR · semantic | code_review, pr_eval, experiment | a model shipped without an input or output drift check |
+| `reproducibility_seed` | MINOR · deterministic | code_review, pr_eval, experiment | a random split or randomized estimator without `random_state` |
+| `data_check_failed` | MAJOR · deterministic | data_validation | a declared data check that fails on the provider's data |
+| `job_run_failures` | MAJOR · deterministic | production_health | failed runs, or runs over the duration factor times the median |
+| `cost_threshold_exceeded` | MAJOR · deterministic | cost_review | the latest daily cost over the threshold times the recent median |
+
 ## Rubric ↔ client standards
 
 Each item's `incident` references a **client standard** (`ADR-xxxx` / `CASE-xxxx`) in the active

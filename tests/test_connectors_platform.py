@@ -16,10 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 httpx = pytest.importorskip("httpx")
 
-from adra.connectors import (  # noqa: E402
-    PullRequest, get_data_provider, get_repo_provider,
+from adra.connectors import (
+    PullRequest,
+    get_data_provider,
+    get_repo_provider,
 )
-
 
 # --- Azure DevOps (recorded REST 7.1 fixtures over httpx.MockTransport) -----------------
 
@@ -187,13 +188,13 @@ def test_databricks_to_table_maps_response():
         def __init__(self, n): self.name = n
 
     class _Schema:
-        columns = [_Col("a"), _Col("b")]
+        columns = (_Col("a"), _Col("b"))
 
     class _Manifest:
         schema = _Schema()
 
     class _Result:
-        data_array = [["1", "x"], ["2", "y"]]
+        data_array = (["1", "x"], ["2", "y"])
 
     class _Resp:
         manifest = _Manifest()

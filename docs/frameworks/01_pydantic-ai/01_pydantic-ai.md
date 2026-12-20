@@ -25,14 +25,15 @@ deterministic `mock`.
 | ADRA seam | `adra/llm.py`: `ChatModel` (interface) · `PydanticAIChatModel` · `MockChatModel` · `ModelRouter` |
 | Required for the engine? | **No.** The core has zero deps; pydantic-ai is opt-in for the semantic layer. |
 | Decisions | engine ADR-0003 |
-| Model string | `provider:model`, e.g. `anthropic:claude-haiku-4-5` |
+| Model string | `provider:model`, e.g. `anthropic:claude-haiku-5-5` |
 
 ## What ADRA IS and is NOT (re: the LLM layer)
 
 - **IS** provider-agnostic and BYOK: pick any of `anthropic` / `openai` / `groq` / `mistral` /
   `google` natively, plus the OpenAI-compatible long tail (`xai` / `deepseek` / `openrouter` /
   `together` / local `ollama`), via configuration only, never engine code.
-- **IS NOT** tied to a model version. The default is `claude-haiku-4-5`
+- **IS NOT** tied to a model version. The default is `claude-haiku-5-5`, read from the model
+  catalog `adra/data/models.json` ([../../guides/07_model-catalog.md](../../guides/07_model-catalog.md))
   (cost-appropriate for private/quality apps; switch up when reasoning depth matters), but nothing
   in the engine assumes it. The whole loop runs offline with the deterministic `mock`, so a
   missing key degrades, it does not break.

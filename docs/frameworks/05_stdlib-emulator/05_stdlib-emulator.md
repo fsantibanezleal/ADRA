@@ -1,18 +1,23 @@
 # 05 · The Python standard library (the offline engine + emulator)
 
 ADRA's most important "framework" is the one with **zero install cost**: the Python standard
-library. The engine core declares **no third-party dependencies** (`pyproject.toml`:
-`dependencies = []`). Everything that runs offline (the deterministic tools, the orchestrator,
-the provenance log, the CLI, and the self-contained emulator) is built on stdlib alone. This is
-what makes "runs offline with no API key" a true claim (ADR-0001, ADR-0002, ADR-0008).
+library. The engine core declares **one third-party dependency, pydantic** (`pyproject.toml`:
+`dependencies = ["pydantic>=2.7,<3"]`), for the typed `adra-run` run events and record lines
+(`adra/events.py`), the per-run settings and their secret values (`adra/config.py`,
+`adra/connectors/credentials.py`), the command policy (`adra/tools/commands.py`) and the health
+reports (`adra/health.py`). Everything else that runs offline (the deterministic
+tools, the run loop, the record writer, the CLI, and the self-contained emulator) is built on the
+standard library. The offline `mock` provider and the emulator need no network, no key and no
+package beyond that core install. This is what makes "runs offline with no API key" a true claim
+(ADR-0001, ADR-0002, ADR-0008).
 
 ## At a glance
 
 | | |
 |---|---|
-| Packages | none (CPython standard library) |
-| Install | nothing: `pip install adra` with **no extras** runs the full offline path |
-| Key stdlib modules | `sqlite3` (emulator warehouse) · `subprocess` (git / CI / bundle / databricks CLI) · `argparse` (CLI) · `dataclasses` / `enum` / `json` (domain model + provenance) · `re` / `fnmatch` (lang + discovery checks) · `base64` (ADO PAT auth) |
+| Packages | the CPython standard library, plus pydantic (the core's only required package) |
+| Install | `pip install adra` with **no extras** (it brings pydantic) runs the full offline path |
+| Key stdlib modules | `sqlite3` (emulator warehouse) · `subprocess` (git / CI / bundle / databricks CLI, through the argv-only command helper) · `argparse` (CLI) · `dataclasses` / `enum` / `json` / `hashlib` (domain model, record writer and its seal) · `re` / `fnmatch` (lang + discovery checks) · `base64` (ADO PAT auth) |
 | Decision | ADR-0001 (deterministic-first), ADR-0002 (framework-free orchestrator), ADR-0008 (emulator) |
 
 ## Read in order
@@ -25,8 +30,8 @@ what makes "runs offline with no API key" a true claim (ADR-0001, ADR-0002, ADR-
 
 | Concern | stdlib used | Where |
 |---|---|---|
-| Domain model + provenance | `dataclasses`, `enum`, `json` | `state.py`, `provenance.py` |
-| Deterministic tools | `subprocess` (git/CI/bundle/databricks CLI), `re`, `fnmatch` | `tools/*` |
+| Domain model + provenance | `dataclasses`, `enum`, `json`, `hashlib`, `os.fsync` (the run events themselves are pydantic models) | `state.py`, `provenance.py`, `events.py` |
+| Deterministic tools | `subprocess` (git/CI/bundle/databricks CLI) as argv lists with no shell, `re`, `fnmatch` | `tools/commands.py`, `tools/*` |
 | Offline warehouse | `sqlite3` (`:memory:`) | `connectors/emulator.py` |
 | CLI | `argparse` | `cli/__main__.py` |
 | Config + `.env` | `os`, `pathlib` (a minimal `.env` loader, no `python-dotenv`) | `config.py` |
@@ -39,8 +44,8 @@ run on stdlib + locally-installed CLIs. A missing CLI or disabled external calls
 
 ## What this IS and is NOT
 
-- **IS** a genuinely dependency-free core: the adversarial loop, the deterministic floor, and the
-  emulator all run with `pip install adra` and no extras.
+- **IS** a core with a single required package (pydantic): the adversarial loop, the
+  deterministic floor, and the emulator all run with `pip install adra` and no extras, offline.
 - **IS NOT** a toy. The emulator's synthetic PRs carry real failure modes the deterministic floor
   catches, and the warehouse is a real (seeded) SQLite DB queried with real SQL.
 

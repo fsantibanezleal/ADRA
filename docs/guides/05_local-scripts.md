@@ -40,8 +40,10 @@ mock.
 
 - Copy `.env.example` → `.env` (gitignored) and fill **only** what you use. The engine runs with
   **no keys**.
-- `adra/config.py` loads `.env` if present via a minimal built-in loader (no `python-dotenv`);
-  **explicit environment variables always win** (`os.environ.setdefault`).
+- `adra/config.py` reads `.env` if present via a minimal built-in loader (`read_dotenv`, no
+  `python-dotenv`) into a settings snapshot (`load_settings`); **explicit environment variables
+  always win**, and the process environment is never written. A run reads only its own settings
+  snapshot, never `os.environ`.
 - `.env.example` documents every knob: provider/model + per-role routing, BYOK keys per provider,
   `ADRA_MAX_ROUNDS`, `ADRA_CLIENT_DIR`, `ADRA_ALLOW_EXTERNAL`, `ADRA_REPO_PATH`, and the connector
   tokens (`GITHUB_TOKEN`, `AZURE_DEVOPS_PAT`, `DATABRICKS_*`).
@@ -50,7 +52,8 @@ mock.
 
 ## Outputs
 
-Every run writes an immutable record to `runs/<run_id>.json` (the provenance log). `record.summary()`
+Every run writes its record to `runs/<run_id>.jsonl` as events happen (sealed with a SHA-256 at
+the end) and a summary to `runs/<run_id>.json` (the provenance log). `record.summary()`
 prints a one-line view; the artifacts (e.g. `review.md`, `pr_body.md`, `route_analysis.md`) are in
 `state.artifacts`. See [../data-contract/03_run-record.md](../data-contract/03_run-record.md).
 

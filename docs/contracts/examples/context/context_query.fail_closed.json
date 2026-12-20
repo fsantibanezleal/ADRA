@@ -1,0 +1,13 @@
+{
+  "task": "Deploy the nightly loader.",
+  "workspace": "platform",
+  "repository": "ingest-orders",
+  "task_type": "release",
+  "environment": "prod",
+  "action_classes": [
+    "read",
+    "deploy",
+    "promote"
+  ],
+  "budget_tokens": 40
+}

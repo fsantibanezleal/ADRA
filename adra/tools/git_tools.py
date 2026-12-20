@@ -5,27 +5,27 @@ destructive PR in our history (a branch built on a stale ``develop`` deleted a
 notebook and dropped bundle resources). We detect a stale base and the dangerous
 operations a stale-base diff tends to carry (file deletions, resource renames).
 
-Works on a real repo when ``git`` is available, and accepts an injected ``fixture``
-so the offline path exercises the exact same decision logic.
+Works on a real repo when ``git`` is available (run as an argv list through the
+command helper), and accepts an injected ``fixture`` so the offline path exercises the
+exact same decision logic.
 """
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import Any
 
 from adra.state import Severity, ToolResult, finding
+from adra.tools.commands import CommandError, run_command
 
 
 def _git(repo: Path, *args: str) -> str:
     """Run a git command in ``repo`` and return stdout (empty on failure)."""
     try:
-        out = subprocess.run(["git", "-C", str(repo), *args],
-                             capture_output=True, text=True, timeout=30)
-        return out.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
+        result = run_command(["git", "-C", str(repo), *args], timeout_s=30)
+    except CommandError:
         return ""
+    return result.output.strip() if result.exit_code == 0 else ""
 
 
 def merge_base_health(
@@ -69,20 +69,23 @@ def merge_base_health(
             Severity.MAJOR, "merge-base",
             f"Source branch is {behind} commit(s) behind {target_ref}; rebase or "
             "recreate it on the current base before review.",
-            evidence=f"behind={behind}", source="merge_base_health"))
+            evidence=f"behind={behind}", source="merge_base_health",
+            rubric_id="stale_merge_base"))
     if deletions:
         findings.append(finding(
             Severity.BLOCKER, "destructive",
             "Diff deletes files; confirm each deletion is intended (stale-base diffs "
             "silently remove notebooks / resources).",
-            evidence=f"deletions={deletions}", source="merge_base_health"))
+            evidence=f"deletions={deletions}", source="merge_base_health",
+            rubric_id="destructive_deletions"))
     suspicious = [r for r in renames if ".yml" in r and (".yml.t" in r or "->" in r)]
     if suspicious:
         findings.append(finding(
             Severity.BLOCKER, "bundle",
             "Resource files renamed away from `.yml` (e.g. `.yml.t`) would drop them "
             "from the bundle.",
-            evidence=f"renames={suspicious}", source="merge_base_health"))
+            evidence=f"renames={suspicious}", source="merge_base_health",
+            rubric_id="dropped_bundle_resource"))
     return ToolResult(
         tool="merge_base_health", findings=findings,
         data={"source": source_ref, "target": target_ref, "behind": behind,

@@ -46,6 +46,10 @@ class Finding:
         evidence: The second-method proof backing the claim (tool output, counts).
         suggested_fix: Concrete remediation, when known.
         source: Where the finding came from, e.g. a tool name or ``"critic"``.
+        rubric_id: The :mod:`adra.rubric` item the finding violates (``"semantic"`` for a
+            model finding outside the rubric; empty when no item applies).
+        impact: What goes wrong if the finding is left as is (from the rubric item, or
+            stated by the model for a semantic finding).
     """
 
     severity: Severity
@@ -55,6 +59,8 @@ class Finding:
     evidence: str = ""
     suggested_fix: str = ""
     source: str = ""
+    rubric_id: str = ""
+    impact: str = ""
 
     @property
     def is_blocking(self) -> bool:
@@ -86,6 +92,12 @@ class ToolResult:
         findings: Issues discovered, as :class:`Finding` objects.
         data: Raw evidence (JSON-serializable scalars / lists).
         reason: Why the tool did not run, when ``ran`` is False.
+        command: The argv list of the command the tool ran (or replayed), if any.
+        exit_code: The command's exit code (``None`` when it did not finish).
+        duration_ms: How long the command ran.
+        timed_out: True when the command was killed at its timeout.
+        output: The command's full combined output (kept out of :meth:`to_dict`, which
+            feeds prompts; the run record carries it as a size-limited text blob).
     """
 
     tool: str
@@ -93,6 +105,11 @@ class ToolResult:
     findings: list[Finding] = field(default_factory=list)
     data: dict[str, Any] = field(default_factory=dict)
     reason: str = ""
+    command: list[str] | None = None
+    exit_code: int | None = None
+    duration_ms: float = 0.0
+    timed_out: bool = False
+    output: str = field(default="", repr=False)
 
     @property
     def blocking(self) -> list[Finding]:
@@ -105,13 +122,18 @@ class ToolResult:
         return not self.blocking
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "tool": self.tool,
             "ran": self.ran,
             "reason": self.reason,
             "findings": [f.to_dict() for f in self.findings],
             "data": self.data,
         }
+        if self.command is not None:
+            out["command"] = list(self.command)
+            out["exit_code"] = self.exit_code
+            out["timed_out"] = self.timed_out
+        return out
 
     def log_dict(self) -> dict[str, Any]:
         """Compact view for the provenance log (list values are summarized)."""
@@ -123,12 +145,23 @@ class ToolResult:
 
 @dataclass
 class CriticVerdict:
-    """Result of one adversarial-critic pass over a draft artifact."""
+    """Result of one adversarial-critic pass over a draft artifact.
+
+    ``blocking`` stops acceptance; ``advisories`` are non-blocking rubric findings the
+    model raised (kept for the record, never a reason to revise). ``grounding_only`` is
+    True when every blocker comes from deterministic grounding (or is the exact CI
+    reproduction check), which no revision of the draft can clear.
+    """
 
     clean: bool
     blocking: list[Finding] = field(default_factory=list)
     attacks_tried: list[str] = field(default_factory=list)
     notes: str = ""
+    advisories: list[Finding] = field(default_factory=list)
+    grounding_only: bool = False
+    #: The finding filter's actions (adra.filters.FilteredFinding): dropped, downgraded
+    #: and refused filter requests, each with its reason and origin.
+    filtered: list[Any] = field(default_factory=list)
 
     @property
     def messages(self) -> list[str]:
@@ -138,9 +171,12 @@ class CriticVerdict:
     def to_dict(self) -> dict[str, Any]:
         return {
             "clean": self.clean,
+            "grounding_only": self.grounding_only,
             "blocking": [f.to_dict() for f in self.blocking],
+            "advisories": [f.to_dict() for f in self.advisories],
             "attacks_tried": self.attacks_tried,
             "notes": self.notes,
+            "filtered": [e.to_record().model_dump() for e in self.filtered],
         }
 
 
@@ -158,6 +194,13 @@ class RunState:
     rounds: int = 0
     decision: str = "pending"  # "accepted" | "escalate" | "pending"
     artifacts: dict[str, str] = field(default_factory=dict)
+    # Run-scoped context the skill may read (the data provider of a data-grounded skill,
+    # the pull request number of a review); never serialized into prompts.
+    context: dict[str, Any] = field(default_factory=dict, repr=False)
+    # Proposals the run records on run.decided (never posted or published by the run).
+    re_review: Any = None
+    drafts: list[Any] = field(default_factory=list)
+    page_set: Any = None
 
     def grounding_findings(self) -> list[Finding]:
         """All findings produced by the deterministic grounding tools, flattened."""

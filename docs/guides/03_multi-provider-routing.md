@@ -14,7 +14,7 @@ pip install -e ".[anthropic]"        # or adra[llm] / adra[all]
 export ADRA_PROVIDER=anthropic
 export ANTHROPIC_API_KEY=...         # BYOK: read from the env, never stored by ADRA, never logged
 # optional model pin (defaults per provider otherwise):
-export ADRA_MODEL=claude-haiku-4-5
+export ADRA_MODEL=claude-haiku-5-5
 ```
 
 If `ADRA_PROVIDER` is unset, ADRA auto-detects the first provider whose key is present, else the
@@ -27,7 +27,7 @@ tail via a base URL: `xai`, `deepseek`, `openrouter`, `together`, local `ollama`
 endpoint with `ADRA_BASE_URL` + `ADRA_API_KEY`. Full matrix + default models:
 [../frameworks/01_pydantic-ai/03_usage-and-gotchas.md](../frameworks/01_pydantic-ai/03_usage-and-gotchas.md).
 
-Anthropic model ids are bare: `claude-haiku-4-5`, `claude-sonnet-4-6`, `claude-opus-4-8`.
+Anthropic model ids are bare: `claude-haiku-5-5`, `claude-sonnet-4-6`, `claude-opus-4-8`.
 
 ## Per-role routing (one run, multiple providers)
 
