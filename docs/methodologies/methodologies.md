@@ -26,6 +26,12 @@ Context assembly for rule selection (`adra/context`):
    fusion, contextual headers and listwise reranking, with the BM25 and RRF equations.
 8. [08_context-evaluation-protocol.md](./08_context-evaluation-protocol.md): the evaluation
    protocol: grouped temporal split, metrics, paired bootstrap, the results format.
+9. [09_conformal-rule-selection.md](./09_conformal-rule-selection.md): scope-gated conformal
+   rule selection: a threshold calibrated by conformal risk control on past tasks, and the
+   fail-closed budget preflight (fits, split, compress, escalate).
+10. [10_plan-first-rule-gate.md](./10_plan-first-rule-gate.md): the plan-first rule gate with
+    order provenance: a typed plan checked before the first tool call, compiled predicates,
+    a cited verifier, and execution conformance on every call.
 
 ## The spine at a glance
 
@@ -39,6 +45,8 @@ Context assembly for rule selection (`adra/context`):
 | Scope decision table | Pinned rules whose scope holds are always selected; if they exceed the budget the selection fails closed. | `context/scope.py`, `context/selection.py` | OMG DMN (collect hit policy) |
 | Hybrid retrieval | BM25 and dense rankings fused by RRF over contextually headed units, reranked listwise. | `context/retrieval.py`, `context/rerank.py` | Robertson and Zaragoza 2009 · Cormack et al. 2009 · Contextual Retrieval 2024 · RankGPT 2023 |
 | Context evaluation | Temporal split grouped by incident, recall at matched tokens, paired bootstrap intervals. | `context/evaluate.py` | Efron and Tibshirani 1994 · Sakai 2006 |
+| Conformal rule selection | A calibrated threshold controls the expected missed fraction of applicable rules; a set that does not fit is split, compressed or escalated, never truncated. | `context/conformal.py`, `context/preflight.py` | Conformal Risk Control (ICLR 2024) · Tibshirani et al. 2019 · Barber et al. 2022 |
+| Plan-first rule gate | Every mutating step needs an approved plan step and the owner's order; each call is matched to a step and re-checked. | `context/plan_gate/` | AgentSpec (ICSE 2026) · PolicyGuard · ST-WebAgentBench |
 
 ## What this section IS and is NOT
 

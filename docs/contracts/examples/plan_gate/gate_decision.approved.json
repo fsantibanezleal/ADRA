@@ -1,0 +1,65 @@
+{
+  "contract": "adra-plan-gate 1.0.0",
+  "plan_id": "plan-028",
+  "status": "approved",
+  "reason": "5 step(s) authorized and 5 compiled rule(s) hold; 0 rule(s) verified, 2 not checked",
+  "violations": [],
+  "authorizations": [
+    {
+      "step_id": "s1",
+      "status": "not_required",
+      "detail": "a read needs no order",
+      "quoted": null
+    },
+    {
+      "step_id": "s2",
+      "status": "not_required",
+      "detail": "a read needs no order",
+      "quoted": null
+    },
+    {
+      "step_id": "s3",
+      "status": "ordering_span",
+      "detail": "ordered in message m1",
+      "quoted": "Promote the late-data fix of ml-serving to prod."
+    },
+    {
+      "step_id": "s4",
+      "status": "ordering_span",
+      "detail": "ordered in message m1",
+      "quoted": "Then deploy it to prod through the release pipeline."
+    },
+    {
+      "step_id": "s5",
+      "status": "ordering_span",
+      "detail": "ordered in message m1",
+      "quoted": "Post a short note in the team channel when it is live."
+    }
+  ],
+  "checked_rules": [
+    "task-scope",
+    "task-actions",
+    "rules-act-prod-deploy-pipeline",
+    "mem-act-promotion-scope",
+    "mem-promotion-green-pipeline--ml"
+  ],
+  "verified_rules": [],
+  "unchecked_rules": [
+    {
+      "rule_id": "conv-promotion-no-squash--mlws",
+      "reason": "not checked by a verifier: no verifier model was given"
+    },
+    {
+      "rule_id": "mem-act-message-ordered",
+      "reason": "not checked by a verifier: no verifier model was given"
+    }
+  ],
+  "verifier": {
+    "ran": false,
+    "model": null,
+    "reason": "no verifier model was given; 2 rule(s) without a predicate are not checked by a verifier",
+    "accepted": [],
+    "rejected": []
+  },
+  "on_unchecked": "allow"
+}

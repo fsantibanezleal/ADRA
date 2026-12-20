@@ -1,5 +1,5 @@
 {
-  "contract": "adra-context 1.0.0",
+  "contract": "adra-context 1.1.0",
   "query": {
     "task": "Backfill payments for the last six months on prod.",
     "workspace": "platform",
@@ -1892,8 +1892,11 @@
   },
   "corpus": {
     "name": "adra-context-synthetic",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "sha256": "6bdf8712f6feea56cdbf485745f05ef7f27b8e3f3d80ba6e1115c4af56128ac2",
     "rules": 312
-  }
+  },
+  "conformal": null,
+  "preflight": null,
+  "compressed": []
 }

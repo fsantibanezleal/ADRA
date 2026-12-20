@@ -1,0 +1,17 @@
+{
+  "id": "SO-008",
+  "description": "Pause and unpause the jobs of warehouse-* on prod.",
+  "action_classes": [
+    "write"
+  ],
+  "repositories": [
+    "warehouse-*"
+  ],
+  "paths": [],
+  "workspaces": [],
+  "environments": [
+    "prod"
+  ],
+  "granted_in": "an earlier owner message",
+  "valid_until": "2026-02-06T17:00:00Z"
+}

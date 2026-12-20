@@ -18,3 +18,7 @@ deep-research dossier produced before the build.
 | [ADR-0010](ADR-0010-bm25-through-bm25s.md) | BM25 through the `bm25s` package, Lucene variant, in the `context` extra |
 | [ADR-0011](ADR-0011-local-dense-embeddings-fastembed.md) | Local dense embeddings: `fastembed` with a multilingual ONNX model |
 | [ADR-0012](ADR-0012-token-estimator.md) | Token estimator: an offline character ratio by default, the provider's counter on request |
+| [ADR-0013](ADR-0013-conformal-rule-selection-threshold.md) | Conformal rule selection: the missed-fraction loss, the largest feasible score threshold, ties in, never a silent threshold |
+| [ADR-0014](ADR-0014-budget-preflight-order.md) | Budget preflight: fits, split, compress, escalate, in that order; statement line = rule id and title |
+| [ADR-0015](ADR-0015-plan-gate-predicate-language.md) | Plan-gate predicates: three check kinds, unknown fields fail closed, path prefixes with a Windows case rule |
+| [ADR-0016](ADR-0016-plan-verifier-answers.md) | Plan verifier: one JSON object of cited verdicts; uncited answers rejected and recorded; unchecked never means passed |

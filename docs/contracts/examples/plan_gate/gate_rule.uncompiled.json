@@ -1,0 +1,5 @@
+{
+  "rule_id": "conv-promotion-no-squash--mlws",
+  "statement": "Promotion PRs of ML jobs merge without squash so that main keeps each change and its work item.",
+  "check": null
+}

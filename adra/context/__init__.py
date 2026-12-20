@@ -1,4 +1,4 @@
-"""Context assembly for rule selection (contract ``adra-context`` 1.0.0).
+"""Context assembly for rule selection (contract ``adra-context`` 1.1.0).
 
 Given a task and a corpus of rule units, assemble the rules that apply, with provenance
 and within a token budget:
@@ -17,11 +17,15 @@ Methods (``MethodSpec.name``):
 - ``bm25``: BM25 top-k (:mod:`adra.context.retrieval`);
 - ``hybrid``: hybrid retrieval with reciprocal rank fusion, contextual headers and listwise
   reranking (:mod:`adra.context.retrieval`, :mod:`adra.context.embeddings`,
-  :mod:`adra.context.rerank`).
+  :mod:`adra.context.rerank`);
+- ``conformal``: scope-gated conformal rule selection with a fail-closed budget preflight
+  (:mod:`adra.context.conformal`, :mod:`adra.context.preflight`), over any of the scorers
+  above.
 
-The evaluation harness is :mod:`adra.context.evaluate`. BM25 and dense retrieval need the
-``context`` extra (``pip install adra[context]``); the scope table and the static set need
-nothing beyond the core.
+The plan-first rule gate with order provenance is :mod:`adra.context.plan_gate`. The
+evaluation harness is :mod:`adra.context.evaluate`. BM25 and dense retrieval need the
+``context`` extra (``pip install adra[context]``); the scope table, the static set and the
+plan gate need nothing beyond the core.
 """
 
 from adra.context.corpus import (
@@ -42,11 +46,15 @@ from adra.context.models import (
     SCOPE_DIMENSIONS,
     SOURCE_KINDS,
     ApplicableRule,
+    CompressedUnit,
+    ConformalParams,
+    ConformalRecord,
     ContextQuery,
     ContextSelection,
     ContextTask,
     CorpusManifest,
     MethodSpec,
+    PreflightRecord,
     RuleScope,
     RuleUnit,
     context_schema,
@@ -65,6 +73,9 @@ __all__ = [
     "SCOPE_DIMENSIONS",
     "SOURCE_KINDS",
     "ApplicableRule",
+    "CompressedUnit",
+    "ConformalParams",
+    "ConformalRecord",
     "ContextExtraMissing",
     "ContextQuery",
     "ContextSelection",
@@ -74,6 +85,7 @@ __all__ = [
     "CorpusError",
     "CorpusManifest",
     "MethodSpec",
+    "PreflightRecord",
     "RuleScope",
     "RuleUnit",
     "context_schema",

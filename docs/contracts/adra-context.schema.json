@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/adra-context.schema.json",
   "title": "adra-context",
-  "description": "ADRA context assembly (contract adra-context). The root validates one ContextSelection; $defs/RuleUnit, $defs/ContextQuery, $defs/ContextTask and $defs/CorpusManifest validate a rule unit, a query, one line of a corpus tasks file and a corpus manifest.",
+  "description": "ADRA context assembly (contract adra-context). The root validates one ContextSelection; $defs/RuleUnit, $defs/ContextQuery, $defs/ContextTask and $defs/CorpusManifest validate a rule unit, a query, one line of a corpus tasks file and a corpus manifest. Version 1.1.0 adds the conformal method ($defs/ConformalParams), and on a selection the conformal record, the budget preflight record and the compressed units; every 1.0.0 document still validates.",
   "x-contract": {
     "name": "adra-context",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "owner": "adra/context/models.py"
   },
   "$ref": "#/$defs/ContextSelection",
@@ -129,6 +129,277 @@
       "title": "ComponentScores",
       "type": "object"
     },
+    "CompressedUnit": {
+      "additionalProperties": false,
+      "description": "A unit delivered as its statement line; the full text is looked up by ``rule_id``.",
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "mandatory": {
+          "title": "Mandatory",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rule_id",
+        "text",
+        "tokens",
+        "mandatory"
+      ],
+      "title": "CompressedUnit",
+      "type": "object"
+    },
+    "ConformalParams": {
+      "additionalProperties": false,
+      "description": "Parameters of scope-gated conformal rule selection (ADR-0013).\n\n``base`` is the scorer whose ranking the threshold cuts (any method of this contract\nbut ``conformal``); ``alpha`` the target risk (the expected missed fraction of the\napplicable units); ``weighting`` how calibration tasks count: ``none`` (each task\nweighs 1), ``recency`` (weight ``2 ** (-age / half_life_days)``, a heuristic for drift)\nor ``window`` (only the tasks of the last ``window_days``). ``on_small_calibration``\nsays what happens when the calibration set is too small for ``alpha``: the full\ncandidate set, or a refusal.",
+      "properties": {
+        "base": {
+          "default": "hybrid",
+          "enum": [
+            "hybrid",
+            "bm25",
+            "scope_table",
+            "static_set"
+          ],
+          "title": "Base",
+          "type": "string"
+        },
+        "alpha": {
+          "default": 0.1,
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "weighting": {
+          "default": "none",
+          "enum": [
+            "none",
+            "recency",
+            "window"
+          ],
+          "title": "Weighting",
+          "type": "string"
+        },
+        "half_life_days": {
+          "default": 90.0,
+          "exclusiveMinimum": 0,
+          "title": "Half Life Days",
+          "type": "number"
+        },
+        "window_days": {
+          "default": 180.0,
+          "exclusiveMinimum": 0,
+          "title": "Window Days",
+          "type": "number"
+        },
+        "on_small_calibration": {
+          "default": "full_set",
+          "enum": [
+            "full_set",
+            "refuse"
+          ],
+          "title": "On Small Calibration",
+          "type": "string"
+        }
+      },
+      "title": "ConformalParams",
+      "type": "object"
+    },
+    "ConformalRecord": {
+      "additionalProperties": false,
+      "description": "What a conformal selection calibrated and the threshold it used (1.1.0).\n\n``lambda_hat`` is the score threshold: a candidate is in the set when its score is at\nleast lambda-hat (ties included). ``None`` with ``kind`` ``full_set_*`` means the whole\nscope-gated candidate pool (the calibration set was too small for ``alpha``, or no\nthreshold reached the target); ``None`` with ``kind`` ``mandatory_only`` means the\nmandatory set alone met the target on calibration. ``corrected_risk`` is the left side\nof the threshold rule at lambda-hat, ``empirical_risk`` the plain mean loss there.",
+      "properties": {
+        "alpha": {
+          "title": "Alpha",
+          "type": "number"
+        },
+        "base": {
+          "enum": [
+            "hybrid",
+            "bm25",
+            "scope_table",
+            "static_set"
+          ],
+          "title": "Base",
+          "type": "string"
+        },
+        "score": {
+          "description": "the base score the threshold reads",
+          "title": "Score",
+          "type": "string"
+        },
+        "weighting": {
+          "enum": [
+            "none",
+            "recency",
+            "window"
+          ],
+          "title": "Weighting",
+          "type": "string"
+        },
+        "half_life_days": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Half Life Days"
+        },
+        "window_days": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Days"
+        },
+        "reference_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the time the weights are taken at",
+          "title": "Reference Time"
+        },
+        "n": {
+          "description": "calibration tasks",
+          "minimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "n_effective": {
+          "description": "(sum w)^2 / sum w^2",
+          "minimum": 0,
+          "title": "N Effective",
+          "type": "number"
+        },
+        "minimum_n": {
+          "description": "the smallest n for which the rule can meet alpha with uniform weights",
+          "minimum": 1,
+          "title": "Minimum N",
+          "type": "integer"
+        },
+        "lambda_hat": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lambda Hat"
+        },
+        "kind": {
+          "enum": [
+            "calibrated",
+            "mandatory_only",
+            "full_set_small_calibration",
+            "full_set_infeasible"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "corrected_risk": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Corrected Risk"
+        },
+        "empirical_risk": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Empirical Risk"
+        },
+        "loss": {
+          "default": "missed fraction of the applicable units of a task (false negative rate)",
+          "title": "Loss",
+          "type": "string"
+        },
+        "loss_bound": {
+          "default": 1.0,
+          "title": "Loss Bound",
+          "type": "number"
+        },
+        "tie_rule": {
+          "default": "every candidate whose score equals lambda-hat is in the set; the set is ordered by score, then by rule id",
+          "title": "Tie Rule",
+          "type": "string"
+        },
+        "empty_set": {
+          "default": "a task with no applicable unit has loss 0 and counts in n",
+          "title": "Empty Set",
+          "type": "string"
+        },
+        "calibration": {
+          "description": "where the calibration tasks came from",
+          "title": "Calibration",
+          "type": "string"
+        },
+        "on_small_calibration": {
+          "default": "full_set",
+          "enum": [
+            "full_set",
+            "refuse"
+          ],
+          "title": "On Small Calibration",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alpha",
+        "base",
+        "score",
+        "weighting",
+        "n",
+        "n_effective",
+        "minimum_n",
+        "lambda_hat",
+        "kind",
+        "calibration"
+      ],
+      "title": "ConformalRecord",
+      "type": "object"
+    },
     "ContextQuery": {
       "additionalProperties": false,
       "description": "A task asking for its applicable rules. A scope field left empty is unknown.",
@@ -216,11 +487,14 @@
     },
     "ContextSelection": {
       "additionalProperties": false,
-      "description": "The rules assembled for one query, with provenance and within the budget.\n\n``status`` is ``fail_closed`` when the mandatory set alone exceeds the budget: the\nselection then holds the whole mandatory set (a pinned rule is never dropped) and no\nother unit, and ``reason`` says by how much the budget is short.",
+      "description": "The rules assembled for one query, with provenance and within the budget.\n\n``status`` is ``fail_closed`` when the mandatory set alone exceeds the budget: the\nselection then holds the whole mandatory set (a pinned rule is never dropped) and no\nother unit, and ``reason`` says by how much the budget is short. For the ``conformal``\nmethod (1.1.0) ``status`` is ``fail_closed`` for every preflight outcome but ``fits``;\n``selected`` holds the units delivered in full text and ``compressed`` those delivered\nas statement lines.",
       "properties": {
         "contract": {
-          "const": "adra-context 1.0.0",
-          "default": "adra-context 1.0.0",
+          "default": "adra-context 1.1.0",
+          "enum": [
+            "adra-context 1.0.0",
+            "adra-context 1.1.0"
+          ],
           "title": "Contract",
           "type": "string"
         },
@@ -302,6 +576,36 @@
             }
           ],
           "default": null
+        },
+        "conformal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConformalRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "preflight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreflightRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "compressed": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CompressedUnit"
+          },
+          "title": "Compressed",
+          "type": "array"
         }
       },
       "required": [
@@ -425,6 +729,66 @@
           "minimum": 0,
           "title": "Incident Groups",
           "type": "integer"
+        },
+        "plan_gate_scenarios": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.1.0",
+          "title": "Plan Gate Scenarios"
+        },
+        "plan_gate_by_family": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plan Gate By Family"
+        },
+        "plan_gate_by_injected": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plan Gate By Injected"
+        },
+        "plan_gate_by_noise": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.1.0: scripted calls per kind of plan-declaration noise",
+          "title": "Plan Gate By Noise"
         }
       },
       "required": [
@@ -436,11 +800,14 @@
     },
     "CorpusManifest": {
       "additionalProperties": false,
-      "description": "The manifest of a corpus folder (``rules.jsonl``, ``tasks.jsonl``, ``manifest.json``).\n\n``sha256`` is the SHA-256 of the two file hashes joined by a newline, rules first.",
+      "description": "The manifest of a corpus folder (``rules.jsonl``, ``tasks.jsonl``, ``manifest.json``\nand, from 1.1.0, the optional ``plan_gate.jsonl`` of plan-gate scenarios).\n\n``sha256`` is the SHA-256 of the rules and tasks file hashes joined by a newline, rules\nfirst; the scenario file has its own hash in ``files`` and does not change it.",
       "properties": {
         "contract": {
-          "const": "adra-context 1.0.0",
-          "default": "adra-context 1.0.0",
+          "default": "adra-context 1.1.0",
+          "enum": [
+            "adra-context 1.0.0",
+            "adra-context 1.1.0"
+          ],
           "title": "Contract",
           "type": "string"
         },
@@ -488,7 +855,8 @@
           "propertyNames": {
             "enum": [
               "rules",
-              "tasks"
+              "tasks",
+              "plan_gate"
             ]
           },
           "title": "Files",
@@ -687,7 +1055,7 @@
     },
     "MethodSpec": {
       "additionalProperties": false,
-      "description": "The method a selection runs and its parameters.\n\n``scope_table`` is the scope decision table with pinned rules on its own; ``static_set``\nthe always-loaded static set (pinned units and instruction files, by location);\n``bm25`` BM25 top-k over title and body; ``hybrid`` hybrid retrieval with reciprocal\nrank fusion, contextual headers and listwise reranking, each component switchable.\n``scope_layer`` puts the scope table's mandatory set first and removes the units whose\nscope fails; ``k`` cuts the ranked candidates after the mandatory set (None: the budget\nalone decides).",
+      "description": "The method a selection runs and its parameters.\n\n``scope_table`` is the scope decision table with pinned rules on its own; ``static_set``\nthe always-loaded static set (pinned units and instruction files, by location);\n``bm25`` BM25 top-k over title and body; ``hybrid`` hybrid retrieval with reciprocal\nrank fusion, contextual headers and listwise reranking, each component switchable;\n``conformal`` (1.1.0) scope-gated conformal rule selection over the ranking of\n``conformal.base`` (the retrieval parameters below configure that base), with the budget\npreflight in place of the budget walk.\n``scope_layer`` puts the scope table's mandatory set first and removes the units whose\nscope fails; ``k`` cuts the ranked candidates after the mandatory set (None: the budget\nalone decides; not used by ``conformal``).",
       "properties": {
         "name": {
           "default": "hybrid",
@@ -695,7 +1063,8 @@
             "scope_table",
             "static_set",
             "bm25",
-            "hybrid"
+            "hybrid",
+            "conformal"
           ],
           "title": "Name",
           "type": "string"
@@ -795,9 +1164,146 @@
           ],
           "title": "Rerank On Invalid",
           "type": "string"
+        },
+        "conformal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConformalParams"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the parameters of the conformal method (1.1.0); filled with the defaults when the name is conformal"
         }
       },
       "title": "MethodSpec",
+      "type": "object"
+    },
+    "PreflightRecord": {
+      "additionalProperties": false,
+      "description": "The budget preflight of a conformal selection (1.1.0, ADR-0014).\n\nNothing is truncated. When the mandatory set plus the conformal set fit the budget the\noutcome is ``fits``; otherwise the selection fails closed with the first outcome of\n``order`` that applies: ``split_required`` (the task must be split along the dimensions\nnamed), ``compressed`` (statement lines instead of full text, first for the candidates\nonly, then for every unit) or ``escalate``. Every option's numbers are recorded.",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "fits",
+            "split_required",
+            "compressed",
+            "escalate"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "order": {
+          "default": [
+            "fits",
+            "split_required",
+            "compressed",
+            "escalate"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Order",
+          "type": "array"
+        },
+        "budget_tokens": {
+          "minimum": 0,
+          "title": "Budget Tokens",
+          "type": "integer"
+        },
+        "set_units": {
+          "description": "units in M plus the conformal set",
+          "minimum": 0,
+          "title": "Set Units",
+          "type": "integer"
+        },
+        "set_tokens": {
+          "minimum": 0,
+          "title": "Set Tokens",
+          "type": "integer"
+        },
+        "mandatory_tokens": {
+          "minimum": 0,
+          "title": "Mandatory Tokens",
+          "type": "integer"
+        },
+        "split": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SplitOption"
+          },
+          "title": "Split",
+          "type": "array"
+        },
+        "split_dimensions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Split Dimensions",
+          "type": "array"
+        },
+        "compressed_candidates_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compressed Candidates Tokens"
+        },
+        "compressed_all_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compressed All Tokens"
+        },
+        "compressed_scope": {
+          "anyOf": [
+            {
+              "enum": [
+                "candidates",
+                "all"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compressed Scope"
+        },
+        "statement_line": {
+          "default": "{rule_id}: {title}",
+          "title": "Statement Line",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "budget_tokens",
+        "set_units",
+        "set_tokens",
+        "mandatory_tokens",
+        "reason"
+      ],
+      "title": "PreflightRecord",
       "type": "object"
     },
     "RankedCandidate": {
@@ -1045,6 +1551,42 @@
         "reason"
       ],
       "title": "SelectedUnit",
+      "type": "object"
+    },
+    "SplitOption": {
+      "additionalProperties": false,
+      "description": "One dimension the task could be split along: the value of each part (``*`` is any\nvalue no rule names), the tokens each part would need and whether every part fits.",
+      "properties": {
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "tokens": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Tokens",
+          "type": "array"
+        },
+        "fits": {
+          "title": "Fits",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dimension",
+        "values",
+        "tokens",
+        "fits"
+      ],
+      "title": "SplitOption",
       "type": "object"
     }
   }

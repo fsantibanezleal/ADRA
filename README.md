@@ -205,8 +205,9 @@ Guides: [`docs/guides/06_rules-packs-and-playbooks.md`](docs/guides/06_rules-pac
 
 Given a task and a corpus of rule units (memory facts, rules files, ADRs, incident lessons,
 instruction files and the like, each with a scope), `adra.context` assembles the rules that
-apply, with provenance and within a token budget (contract `adra-context` 1.0.0, schema in
-`docs/contracts/adra-context.schema.json`):
+apply, with provenance and within a token budget (contract `adra-context` 1.1.0, schema in
+`docs/contracts/adra-context.schema.json`), and gates the plan an agent makes from them
+(contract `adra-plan-gate` 1.0.0, schema in `docs/contracts/adra-plan-gate.schema.json`):
 
 - **Scope decision table with pinned rules**: a collect hit policy over workspace,
   repository glob, task type, environment and action classes; every pinned rule whose scope
@@ -217,25 +218,54 @@ apply, with provenance and within a token budget (contract `adra-context` 1.0.0,
   through `fastembed`, reciprocal rank fusion with k = 60, contextual headers, RankGPT
   listwise reranking), each component switchable; a component without a configured model is
   recorded as omitted.
-- **Evaluation harness**: a bundled synthetic corpus (312 rules, 640 labelled tasks,
-  `adra/data/context_corpus`, rebuilt by `scripts/build_context_corpus.py`), a temporal split
-  grouped by incident with a cold-start subset, recall at fixed budgets and at matched mean
-  tokens, MRR, fail-closed share, and paired bootstrap intervals.
+- **Scope-gated conformal rule selection with a fail-closed budget preflight**: the
+  mandatory set plus every scope-gated candidate whose score clears a threshold calibrated
+  by conformal risk control on past tasks, so that the expected missed fraction of the
+  applicable rules stays under a target alpha (under exchangeability, on the corpus the
+  calibration came from). A set over the budget is never truncated: the preflight asks for
+  a split of the task along named scope dimensions, delivers rules as statement lines
+  (`<rule id>: <title>`), or escalates, with every number recorded.
+- **Plan-first rule gate with order provenance**: a typed plan is checked before its first
+  tool call. Every mutating step needs an ordering span in the owner's messages or a
+  recorded standing order that covers its class and target; compiled rules (forbid,
+  require-before, require-after) run as predicates; other rules go to a model verifier that
+  must cite rule ids and step ids, and a rule nobody checked is reported as unchecked, never
+  as passed. Each violation carries a remediation. `check_call` then checks every tool call
+  against the approved plan, free of I/O, for a pre-tool-use hook.
+- **Evaluation harness**: a bundled synthetic corpus (312 rules, 640 labelled tasks and 360
+  scripted plan-gate scenarios, `adra/data/context_corpus`, rebuilt by
+  `scripts/build_context_corpus.py`), a temporal split grouped by incident with a
+  cold-start subset, recall at fixed budgets and at matched mean tokens, MRR, fail-closed
+  share, held-out recall of the conformal arms against their target, violations per task,
+  completion under policy and false-block rate of the gate arms, paired bootstrap
+  intervals, and the declared criterion of each method printed met or not met.
 
 ```bash
 pip install "adra[context]"        # BM25 and the local embedding model
 python -m adra context select --method hybrid+scope \
     --query '{"task": "backfill payments for the last six months", "environment": "prod", "action_classes": ["write", "deploy"], "budget_tokens": 4000}'
-python -m adra context evaluate --out docs/results/context/synthetic-1.0.0.json
+python -m adra context select --method conformal --alpha 0.1 --query query.json
+python -m adra context gate --plan plan.json --rules rules.json --orders orders.json \
+    --approved-out approved.json
+python -m adra context check-call --plan approved.json --call call.json
+python -m adra context evaluate --out docs/results/context/synthetic-1.1.0.json
 ```
 
-`select` exits 0 when the rules were selected and 2 when it failed closed. Set
+`select` exits 0 when the rules were selected and 2 when it failed closed; `gate` exits 0
+when the plan is approved and 2 when it is blocked; `check-call` exits 0 when the call is
+allowed and 2 when it is denied (re-plan); each exits 1 on invalid input. Set
 `ADRA_CONTEXT_MODEL_CACHE` to choose where the embedding model (about 1 GB) downloads.
+Model-backed parts (the plan verifier and two gate comparison arms) run only with a model
+configured for the `critic` and `judge` roles; otherwise they are reported as not run.
 Method pages: [`docs/methodologies/06_scope-decision-table.md`](docs/methodologies/06_scope-decision-table.md),
-[`docs/methodologies/07_hybrid-retrieval.md`](docs/methodologies/07_hybrid-retrieval.md) and
-[`docs/methodologies/08_context-evaluation-protocol.md`](docs/methodologies/08_context-evaluation-protocol.md);
-results: [`docs/results/context/synthetic-1.0.0.md`](docs/results/context/synthetic-1.0.0.md);
-decisions: ADR-0010, ADR-0011 and ADR-0012.
+[`docs/methodologies/07_hybrid-retrieval.md`](docs/methodologies/07_hybrid-retrieval.md),
+[`docs/methodologies/08_context-evaluation-protocol.md`](docs/methodologies/08_context-evaluation-protocol.md),
+[`docs/methodologies/09_conformal-rule-selection.md`](docs/methodologies/09_conformal-rule-selection.md) and
+[`docs/methodologies/10_plan-first-rule-gate.md`](docs/methodologies/10_plan-first-rule-gate.md);
+results: [`docs/results/context/synthetic-1.0.0.md`](docs/results/context/synthetic-1.0.0.md) and
+[`docs/results/context/synthetic-1.1.0.md`](docs/results/context/synthetic-1.1.0.md) (synthetic
+data: they show how the methods behave on this corpus, not what they achieve on a real one);
+decisions: ADR-0010 to ADR-0016.
 
 ## Connectors & emulator
 
