@@ -6,6 +6,8 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+## [0.07.000] · 2026-12-20
+
 ### Added
 - **Pull request model** (issue 40, I-16): head and base SHA, draft flag, status, reviewers
   with votes, threads, iterations, line-level `Diff`, checks and the browser URL on every
@@ -75,11 +77,6 @@ Stays `0.x` while connectors are partly untested-live.
   ADR-0012.
 - **`context` extra**: `bm25s>=0.3,<0.4`, `fastembed>=0.10,<0.11`, `numpy>=2.1`; the
   synthetic corpus ships as package data.
-
-### Deprecated
-- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
-- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
-
 - **Run API** (`adra.run`, issue 36): `start_run` (async) and `start_run_sync` return a
   `RunHandle` with `id`, `status`, `cancel()`, `wait()`, `events()` and `record_path`;
   `run_skill` runs to the end; `RunStore` lists runs and re-opens one from its record;
@@ -141,6 +138,10 @@ Stays `0.x` while connectors are partly untested-live.
   removes lines.
 - **Judge comparison API**: `adra.judge.compare_runs`, `RunComparison`, `rank_drafts`,
   `RunStore.compare` and `python -m adra runs compare A B`; the judge stays outside the loop.
+
+### Deprecated
+- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
+- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
 
 ### Changed
 - `adra.__version__` comes from the installed distribution metadata, with the `VERSION` file
