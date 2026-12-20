@@ -133,7 +133,7 @@ def test_the_results_format_holds_arms_parameters_metrics_corpus_and_seed(small_
     results, _ = small_results
     manifest = load_corpus().manifest
     assert results["format"] == "adra-context-results/1"
-    assert results["contract"] == "adra-context 1.0.0"
+    assert results["contract"] == "adra-context 1.1.0"
     assert results["corpus"]["sha256"] == manifest.sha256
     assert results["corpus"]["version"] == manifest.version
     assert results["seed"] == 17

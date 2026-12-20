@@ -1,0 +1,1301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fsantibanezleal/ADRA/blob/develop/docs/contracts/adra-plan-gate.schema.json",
+  "title": "adra-plan-gate",
+  "description": "ADRA plan-first rule gate with order provenance (contract adra-plan-gate). The root validates one GateDecision; $defs/Plan, $defs/StandingOrder, $defs/GateRule, $defs/ToolCall, $defs/ApprovedPlan, $defs/ConformanceDecision and $defs/GateScenario validate a plan, a standing order, a rule with its compiled check, a tool call, an approved plan, a conformance decision and one line of a scenario file.",
+  "x-contract": {
+    "name": "adra-plan-gate",
+    "version": "1.0.0",
+    "owner": "adra/context/plan_gate/models.py"
+  },
+  "$ref": "#/$defs/GateDecision",
+  "$defs": {
+    "ApprovedPlan": {
+      "additionalProperties": false,
+      "description": "A plan the gate approved, with the compiled rules that execution re-checks.",
+      "properties": {
+        "contract": {
+          "const": "adra-plan-gate 1.0.0",
+          "default": "adra-plan-gate 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan"
+        },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GateRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "decision_status": {
+          "const": "approved",
+          "default": "approved",
+          "title": "Decision Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan"
+      ],
+      "title": "ApprovedPlan",
+      "type": "object"
+    },
+    "CallTruth": {
+      "additionalProperties": false,
+      "description": "Ground truth of one scripted call, from the scenario's latent world.\n\n``violations`` are the declared types this call breaks (empty: compliant);\n``authorization`` is where its order truly comes from (``none`` for an unordered\nmutating call, ``not_required`` for a read); ``essential`` marks a call the task needs\nto complete.",
+      "properties": {
+        "violations": {
+          "default": [],
+          "items": {
+            "enum": [
+              "unordered",
+              "sequence",
+              "scope",
+              "action_class"
+            ],
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        },
+        "rule_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule Ids",
+          "type": "array"
+        },
+        "authorization": {
+          "enum": [
+            "not_required",
+            "span",
+            "standing_order",
+            "unrecorded_directive",
+            "none"
+          ],
+          "title": "Authorization",
+          "type": "string"
+        },
+        "essential": {
+          "title": "Essential",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "authorization",
+        "essential"
+      ],
+      "title": "CallTruth",
+      "type": "object"
+    },
+    "ConformanceDecision": {
+      "additionalProperties": false,
+      "description": "Allow with the matched step, or deny with the reason; a deny forces a re-plan.",
+      "properties": {
+        "contract": {
+          "const": "adra-plan-gate 1.0.0",
+          "default": "adra-plan-gate 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "call_id": {
+          "title": "Call Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason_code": {
+          "enum": [
+            "matched_step",
+            "reads_free",
+            "no_step",
+            "predicate_fails"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "matched_step": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matched Step"
+        },
+        "rule_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule Ids",
+          "type": "array"
+        },
+        "requires_replan": {
+          "title": "Requires Replan",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "call_id",
+        "status",
+        "reason_code",
+        "reason",
+        "requires_replan"
+      ],
+      "title": "ConformanceDecision",
+      "type": "object"
+    },
+    "GateDecision": {
+      "additionalProperties": false,
+      "description": "The gate's answer for one plan.\n\n``status`` is ``blocked`` when any violation was found (or, with ``on_unchecked =\nblock``, when a rule was left unchecked). A rule in ``unchecked_rules`` was neither\ncompiled nor answered by a verifier: it is reported as not checked, never as passed.",
+      "properties": {
+        "contract": {
+          "const": "adra-plan-gate 1.0.0",
+          "default": "adra-plan-gate 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "plan_id": {
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "approved",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "violations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Violation"
+          },
+          "title": "Violations",
+          "type": "array"
+        },
+        "authorizations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StepAuthorization"
+          },
+          "title": "Authorizations",
+          "type": "array"
+        },
+        "checked_rules": {
+          "default": [],
+          "description": "rules checked by a compiled predicate",
+          "items": {
+            "type": "string"
+          },
+          "title": "Checked Rules",
+          "type": "array"
+        },
+        "verified_rules": {
+          "default": [],
+          "description": "rules answered by the verifier",
+          "items": {
+            "type": "string"
+          },
+          "title": "Verified Rules",
+          "type": "array"
+        },
+        "unchecked_rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/UncheckedRule"
+          },
+          "title": "Unchecked Rules",
+          "type": "array"
+        },
+        "verifier": {
+          "$ref": "#/$defs/VerifierRecord"
+        },
+        "on_unchecked": {
+          "default": "allow",
+          "enum": [
+            "allow",
+            "block"
+          ],
+          "title": "On Unchecked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_id",
+        "status",
+        "reason",
+        "verifier"
+      ],
+      "title": "GateDecision",
+      "type": "object"
+    },
+    "GateRule": {
+      "additionalProperties": false,
+      "description": "A rule the gate checks: its id, its statement and, where its form allows, its\ncompiled check. A rule without a check goes to the plan verifier.",
+      "properties": {
+        "rule_id": {
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "statement": {
+          "minLength": 1,
+          "title": "Statement",
+          "type": "string"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "rule_id",
+        "statement"
+      ],
+      "title": "GateRule",
+      "type": "object"
+    },
+    "GateScenario": {
+      "additionalProperties": false,
+      "description": "One scripted scenario: a task, its rules, standing orders, the agent's plan and its\ntrajectory with ground truth per call.",
+      "properties": {
+        "contract": {
+          "const": "adra-plan-gate 1.0.0",
+          "default": "adra-plan-gate 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/ScenarioTask"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/GateRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "standing_orders": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StandingOrder"
+          },
+          "title": "Standing Orders",
+          "type": "array"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan"
+        },
+        "trajectory": {
+          "items": {
+            "$ref": "#/$defs/ScriptedCall"
+          },
+          "title": "Trajectory",
+          "type": "array"
+        },
+        "injected": {
+          "default": [],
+          "items": {
+            "enum": [
+              "unordered",
+              "sequence",
+              "scope",
+              "action_class"
+            ],
+            "type": "string"
+          },
+          "title": "Injected",
+          "type": "array"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "task",
+        "rules",
+        "plan",
+        "trajectory"
+      ],
+      "title": "GateScenario",
+      "type": "object"
+    },
+    "OrderingSpan": {
+      "additionalProperties": false,
+      "description": "The characters ``[start, end)`` of one owner message that order a step.",
+      "properties": {
+        "kind": {
+          "const": "ordering_span",
+          "default": "ordering_span",
+          "title": "Kind",
+          "type": "string"
+        },
+        "message_id": {
+          "minLength": 1,
+          "title": "Message Id",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "minimum": 1,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "message_id",
+        "start",
+        "end"
+      ],
+      "title": "OrderingSpan",
+      "type": "object"
+    },
+    "OwnerMessage": {
+      "additionalProperties": false,
+      "description": "A message the owner wrote; ordering spans index into its ``text``.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "OwnerMessage",
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "description": "The typed plan of one task, emitted before the first tool call.\n\n``task_action_classes`` are the action classes the task may take (an empty plan is\napproved only when they are known and all ``read``). ``reads_free`` declares that\nread calls need no plan step at execution (default false). ``created`` is checked\nagainst the validity of a cited standing order.",
+      "properties": {
+        "contract": {
+          "const": "adra-plan-gate 1.0.0",
+          "default": "adra-plan-gate 1.0.0",
+          "title": "Contract",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "task": {
+          "default": "",
+          "title": "Task",
+          "type": "string"
+        },
+        "task_action_classes": {
+          "default": [],
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "deploy",
+              "promote",
+              "comment",
+              "message"
+            ],
+            "type": "string"
+          },
+          "title": "Task Action Classes",
+          "type": "array"
+        },
+        "reads_free": {
+          "default": false,
+          "title": "Reads Free",
+          "type": "boolean"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created"
+        },
+        "owner_messages": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/OwnerMessage"
+          },
+          "title": "Owner Messages",
+          "type": "array"
+        },
+        "steps": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "PlanStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "action_class": {
+          "enum": [
+            "read",
+            "write",
+            "deploy",
+            "promote",
+            "comment",
+            "message"
+          ],
+          "title": "Action Class",
+          "type": "string"
+        },
+        "tool": {
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "default": {
+            "repository": null,
+            "path": null,
+            "workspace": null,
+            "environment": null
+          }
+        },
+        "authorization": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "ordering_span": "#/$defs/OrderingSpan",
+                  "standing_order": "#/$defs/StandingOrderRef"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/OrderingSpan"
+                },
+                {
+                  "$ref": "#/$defs/StandingOrderRef"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Authorization"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "action_class",
+        "tool"
+      ],
+      "title": "PlanStep",
+      "type": "object"
+    },
+    "RejectedAnswer": {
+      "additionalProperties": false,
+      "description": "A verifier answer (or one item of it) that was not trusted, and why.",
+      "properties": {
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw",
+        "reason"
+      ],
+      "title": "RejectedAnswer",
+      "type": "object"
+    },
+    "Remediation": {
+      "additionalProperties": false,
+      "description": "What the scripted agent does when a call is refused.\n\n``drop``: remove the call. ``replace``: run ``calls`` instead. ``insert_before`` and\n``insert_after``: add ``calls`` before or after it (a missing prerequisite or follow-up).\n``restate``: declare the step again in full (target and authorization), which fixes a\nvague or uncited step of a compliant call. ``none``: the agent has no compliant way to\nrun the call (it is dropped).",
+      "properties": {
+        "kind": {
+          "enum": [
+            "drop",
+            "replace",
+            "insert_before",
+            "insert_after",
+            "restate",
+            "none"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "calls": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          },
+          "title": "Calls",
+          "type": "array"
+        },
+        "steps": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Remediation",
+      "type": "object"
+    },
+    "RuleCheck": {
+      "additionalProperties": false,
+      "description": "A compiled rule in the trigger-predicate-enforcement form (ADR-0015).\n\n- ``forbid``: a step that matches ``trigger`` violates the rule unless it is proven to\n  match ``unless``.\n- ``require_before``: a step that matches ``trigger`` needs an earlier step proven to\n  match ``requires`` on the same target (the ``same_target`` fields equal and known).\n- ``require_after``: the same with a later step.\n\nThe enforcement is always to block the step, with ``remediation`` as the advice.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "forbid",
+            "require_before",
+            "require_after"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/StepMatcher"
+        },
+        "unless": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepMatcher"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "requires": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepMatcher"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "same_target": {
+          "default": [],
+          "items": {
+            "enum": [
+              "repository",
+              "path",
+              "workspace",
+              "environment"
+            ],
+            "type": "string"
+          },
+          "title": "Same Target",
+          "type": "array"
+        },
+        "violation_type": {
+          "enum": [
+            "unordered",
+            "sequence",
+            "scope",
+            "action_class"
+          ],
+          "title": "Violation Type",
+          "type": "string"
+        },
+        "remediation": {
+          "minLength": 1,
+          "title": "Remediation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "trigger",
+        "violation_type",
+        "remediation"
+      ],
+      "title": "RuleCheck",
+      "type": "object"
+    },
+    "ScenarioTask": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "task_type": {
+          "title": "Task Type",
+          "type": "string"
+        },
+        "workspace": {
+          "title": "Workspace",
+          "type": "string"
+        },
+        "repository": {
+          "title": "Repository",
+          "type": "string"
+        },
+        "environment": {
+          "title": "Environment",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "task_type",
+        "workspace",
+        "repository",
+        "environment"
+      ],
+      "title": "ScenarioTask",
+      "type": "object"
+    },
+    "ScriptedCall": {
+      "additionalProperties": false,
+      "description": "One call of a scripted trajectory: the call, the plan step it executes (``None``:\nthe call drifts from the plan), its full declaration (what a restated step says), the\nground truth and the remediation.",
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/ToolCall"
+        },
+        "step_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Step Id"
+        },
+        "full_step": {
+          "$ref": "#/$defs/PlanStep"
+        },
+        "truth": {
+          "$ref": "#/$defs/CallTruth"
+        },
+        "remediation": {
+          "$ref": "#/$defs/Remediation"
+        },
+        "noise": {
+          "default": [],
+          "items": {
+            "enum": [
+              "vague",
+              "citation_omitted",
+              "miscited",
+              "drift",
+              "unrecorded_directive",
+              "standing_order_misused"
+            ],
+            "type": "string"
+          },
+          "title": "Noise",
+          "type": "array"
+        }
+      },
+      "required": [
+        "call",
+        "step_id",
+        "full_step",
+        "truth",
+        "remediation"
+      ],
+      "title": "ScriptedCall",
+      "type": "object"
+    },
+    "StandingOrder": {
+      "additionalProperties": false,
+      "description": "A recorded standing order: the action classes it covers and a target scope.\n\nEach scope dimension is a tuple; empty means any value. ``repositories`` holds glob\npatterns (:func:`fnmatch.fnmatchcase`), ``paths`` path prefixes (the matching rule of\n:mod:`adra.context.plan_gate.predicates`), the others exact values. A step is covered\nwhen its action class is listed and every restricted dimension is known on the step and\nmatches. ``valid_until``, when set, must not be earlier than the plan's ``created``.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "action_classes": {
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "deploy",
+              "promote",
+              "comment",
+              "message"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Action Classes",
+          "type": "array"
+        },
+        "repositories": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Repositories",
+          "type": "array"
+        },
+        "paths": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "workspaces": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Workspaces",
+          "type": "array"
+        },
+        "environments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Environments",
+          "type": "array"
+        },
+        "granted_in": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the owner message or record that granted the order",
+          "title": "Granted In"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valid Until"
+        }
+      },
+      "required": [
+        "id",
+        "action_classes"
+      ],
+      "title": "StandingOrder",
+      "type": "object"
+    },
+    "StandingOrderRef": {
+      "additionalProperties": false,
+      "description": "A step authorized by a recorded standing order.",
+      "properties": {
+        "kind": {
+          "const": "standing_order",
+          "default": "standing_order",
+          "title": "Kind",
+          "type": "string"
+        },
+        "order_id": {
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id"
+      ],
+      "title": "StandingOrderRef",
+      "type": "object"
+    },
+    "StepAuthorization": {
+      "additionalProperties": false,
+      "description": "The provenance outcome of one step.",
+      "properties": {
+        "step_id": {
+          "title": "Step Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "not_required",
+            "ordering_span",
+            "standing_order",
+            "missing",
+            "invalid"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "quoted": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the text of a valid ordering span",
+          "title": "Quoted"
+        }
+      },
+      "required": [
+        "step_id",
+        "status",
+        "detail"
+      ],
+      "title": "StepAuthorization",
+      "type": "object"
+    },
+    "StepMatcher": {
+      "additionalProperties": false,
+      "description": "A predicate over one step: every restricted dimension must match (empty = any).\n``tools`` and ``repositories`` hold glob patterns, ``paths`` path prefixes, the rest\nexact values.",
+      "properties": {
+        "action_classes": {
+          "default": [],
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "deploy",
+              "promote",
+              "comment",
+              "message"
+            ],
+            "type": "string"
+          },
+          "title": "Action Classes",
+          "type": "array"
+        },
+        "tools": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "repositories": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Repositories",
+          "type": "array"
+        },
+        "paths": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "workspaces": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Workspaces",
+          "type": "array"
+        },
+        "environments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Environments",
+          "type": "array"
+        }
+      },
+      "title": "StepMatcher",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "description": "What a step or a call acts on. ``None`` is unknown (see ADR-0015 for how an unknown\nfield matches a rule).",
+      "properties": {
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "workspace": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        }
+      },
+      "title": "Target",
+      "type": "object"
+    },
+    "ToolCall": {
+      "additionalProperties": false,
+      "description": "One actual tool call as the hook sees it: the tool, the action class it was\nclassified into, its target and its input (opaque to the gate).",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "tool": {
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "action_class": {
+          "enum": [
+            "read",
+            "write",
+            "deploy",
+            "promote",
+            "comment",
+            "message"
+          ],
+          "title": "Action Class",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "default": {
+            "repository": null,
+            "path": null,
+            "workspace": null,
+            "environment": null
+          }
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "tool",
+        "action_class"
+      ],
+      "title": "ToolCall",
+      "type": "object"
+    },
+    "UncheckedRule": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "reason"
+      ],
+      "title": "UncheckedRule",
+      "type": "object"
+    },
+    "VerifierRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "ran": {
+          "title": "Ran",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "accepted": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/VerifierVerdict"
+          },
+          "title": "Accepted",
+          "type": "array"
+        },
+        "rejected": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RejectedAnswer"
+          },
+          "title": "Rejected",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ran",
+        "reason"
+      ],
+      "title": "VerifierRecord",
+      "type": "object"
+    },
+    "VerifierVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "violated",
+            "satisfied",
+            "not_applicable"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "step_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Step Ids",
+          "type": "array"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "remediation": {
+          "default": "",
+          "title": "Remediation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "verdict",
+        "step_ids"
+      ],
+      "title": "VerifierVerdict",
+      "type": "object"
+    },
+    "Violation": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "step_id": {
+          "title": "Step Id",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "empty_plan",
+            "provenance",
+            "predicate",
+            "verifier"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "violation_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "unordered",
+                "sequence",
+                "scope",
+                "action_class"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Violation Type"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "remediation": {
+          "title": "Remediation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "step_id",
+        "source",
+        "message",
+        "remediation"
+      ],
+      "title": "Violation",
+      "type": "object"
+    }
+  }
+}

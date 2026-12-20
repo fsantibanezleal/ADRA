@@ -78,6 +78,15 @@ def resolve_method(method: str | MethodSpec | None) -> MethodSpec:
     return MethodSpec(name=method)
 
 
+def conformal_base(spec: MethodSpec) -> MethodSpec:
+    """The base scorer of a ``conformal`` spec: the same parameters under the base name
+    (a spec of another method is returned as it is)."""
+    if spec.name != "conformal":
+        return spec
+    base = spec.conformal.base if spec.conformal is not None else "hybrid"
+    return spec.model_copy(update={"name": base, "conformal": None, "k": None})
+
+
 def _static_order(rule: RuleUnit) -> tuple:
     level = 2 if rule.scope.repositories else (1 if rule.scope.workspaces else 0)
     return (0 if rule.source_kind == "instruction_file" else 1, level, rule.path, rule.id)
@@ -195,8 +204,9 @@ def _hybrid(query: ContextQuery, pool: Sequence[RuleUnit], spec: MethodSpec,
 def rank(query: ContextQuery, corpus: Corpus | Sequence[RuleUnit],
          method: str | MethodSpec | None = None,
          settings: ContextSettings | None = None) -> Ranking:
-    """M and the ranked candidates of ``method`` for ``query`` (no budget applied)."""
-    spec = resolve_method(method)
+    """M and the ranked candidates of ``method`` for ``query`` (no budget applied). For the
+    ``conformal`` method, the ranking of its base scorer."""
+    spec = conformal_base(resolve_method(method))
     settings = settings or ContextSettings()
     rules = as_rules(corpus)
     decision = decide(query, rules)
@@ -291,13 +301,25 @@ def fill_budget(query: ContextQuery, ranking: Ranking, settings: ContextSettings
 
 def select(query: ContextQuery, corpus: Corpus | Sequence[RuleUnit],
            method: str | MethodSpec | None = None,
-           settings: ContextSettings | None = None) -> ContextSelection:
-    """Assemble the rules that apply to ``query`` within its budget, with provenance."""
+           settings: ContextSettings | None = None, *,
+           calibration: Any = None) -> ContextSelection:
+    """Assemble the rules that apply to ``query`` within its budget, with provenance.
+
+    The ``conformal`` method (contract 1.1.0) cuts its base ranking at the calibrated
+    threshold and replaces the budget walk by the budget preflight
+    (:func:`adra.context.conformal.select_conformal`); ``calibration`` is a
+    :class:`~adra.context.conformal.Calibration` to reuse (default: computed from the
+    corpus tasks on the training side of its split).
+    """
     spec = resolve_method(method)
     settings = settings or ContextSettings()
+    if spec.name == "conformal":
+        from adra.context.conformal import select_conformal
+
+        return select_conformal(query, corpus, spec, settings, calibration=calibration)
     ranking = rank(query, corpus, spec, settings)
     ref = corpus.ref() if isinstance(corpus, Corpus) else None
     return fill_budget(query, ranking, settings, k=spec.k, corpus_ref=ref)
 
 
-__all__ = ["Ranking", "fill_budget", "rank", "resolve_method", "select"]
+__all__ = ["Ranking", "conformal_base", "fill_budget", "rank", "resolve_method", "select"]
