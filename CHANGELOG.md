@@ -6,6 +6,8 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+## [0.08.000] · 2026-12-20
+
 ### Added
 - **Scope-gated conformal rule selection with a fail-closed budget preflight** (issue 44,
   `adra/context/conformal.py`, ADR-0013): the mandatory set plus every scope-gated

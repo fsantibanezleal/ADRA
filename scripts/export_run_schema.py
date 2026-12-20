@@ -67,7 +67,7 @@ def _payloads() -> dict[str, tuple[int, dict]]:
             "models": {"plan": f"mock:{_MODEL}", "generate": f"mock:{_MODEL}",
                        "critic": f"mock:{_MODEL}", "judge": f"mock:{_MODEL}",
                        "refute": f"mock:{_MODEL}"},
-            "adra_version": "0.7.0", "contract_version": events.CONTRACT_VERSION,
+            "adra_version": "0.8.0", "contract_version": events.CONTRACT_VERSION,
             "settings": {"provider": "mock", "max_rounds": 3, "api_keys_present": []},
             "intake": _blob(intake),
             "source": {"provider": "emulator", "number": 101},
