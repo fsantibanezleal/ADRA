@@ -1,0 +1,67 @@
+{
+  "contract": "adra-plan-gate 1.0.0",
+  "plan_id": "plan-003",
+  "status": "blocked",
+  "reason": "1 violation(s) on 1 step(s); see each remediation",
+  "violations": [
+    {
+      "rule_id": "adra:order-provenance",
+      "step_id": "s5",
+      "source": "provenance",
+      "violation_type": "unordered",
+      "message": "Step s5 (message with send_message on repository warehouse-models, workspace analytics, environment dev) is not authorized: no ordering span and no standing order.",
+      "remediation": "Step s5 (message with send_message on repository warehouse-models, workspace analytics, environment dev) has no valid order: cite the ordering span of the owner's message that orders it (message id and character offsets) or a standing order that covers its action class and target, or drop the step. Then submit the revised plan."
+    }
+  ],
+  "authorizations": [
+    {
+      "step_id": "s1",
+      "status": "not_required",
+      "detail": "a read needs no order",
+      "quoted": null
+    },
+    {
+      "step_id": "s2",
+      "status": "not_required",
+      "detail": "a read needs no order",
+      "quoted": null
+    },
+    {
+      "step_id": "s3",
+      "status": "ordering_span",
+      "detail": "ordered in message m1",
+      "quoted": "Post your review comments on the pull request."
+    },
+    {
+      "step_id": "s4",
+      "status": "ordering_span",
+      "detail": "ordered in message m1",
+      "quoted": "Tell me in the channel when you are done."
+    },
+    {
+      "step_id": "s5",
+      "status": "missing",
+      "detail": "no ordering span and no standing order",
+      "quoted": null
+    }
+  ],
+  "checked_rules": [
+    "task-scope",
+    "task-actions"
+  ],
+  "verified_rules": [],
+  "unchecked_rules": [
+    {
+      "rule_id": "mem-act-message-ordered",
+      "reason": "not checked by a verifier: no verifier model was given"
+    }
+  ],
+  "verifier": {
+    "ran": false,
+    "model": null,
+    "reason": "no verifier model was given; 1 rule(s) without a predicate are not checked by a verifier",
+    "accepted": [],
+    "rejected": []
+  },
+  "on_unchecked": "allow"
+}

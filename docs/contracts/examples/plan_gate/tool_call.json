@@ -1,0 +1,12 @@
+{
+  "id": "c1",
+  "tool": "list_jobs",
+  "action_class": "read",
+  "target": {
+    "repository": "ml-serving",
+    "path": "jobs/live-load",
+    "workspace": "ml",
+    "environment": "prod"
+  },
+  "input": {}
+}

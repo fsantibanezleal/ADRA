@@ -1,0 +1,10 @@
+{
+  "contract": "adra-plan-gate 1.0.0",
+  "call_id": "c90",
+  "status": "deny",
+  "reason_code": "no_step",
+  "reason": "no approved step covers this call",
+  "matched_step": null,
+  "rule_ids": [],
+  "requires_replan": true
+}

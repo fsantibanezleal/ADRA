@@ -1,0 +1,1758 @@
+{
+  "contract": "adra-context 1.1.0",
+  "query": {
+    "task": "Backfill payments for the last six months on prod.",
+    "workspace": "platform",
+    "repository": "ingest-payments",
+    "task_type": "data_fix",
+    "environment": "prod",
+    "action_classes": [
+      "write"
+    ],
+    "budget_tokens": 8000
+  },
+  "status": "selected",
+  "reason": "5 mandatory and 46 conformal units (alpha 0.2, lambda-hat 0.0217391) in 3788 of 8000 tokens",
+  "method": {
+    "name": "conformal",
+    "parameters": {
+      "scope_layer": true,
+      "k": null,
+      "base": "scope_table",
+      "alpha": 0.2,
+      "weighting": "none"
+    },
+    "components": {
+      "scope_layer": "on",
+      "conformal": "on",
+      "preflight": "on"
+    },
+    "omitted": []
+  },
+  "mandatory": [
+    {
+      "rule_id": "rules-act-prod-change-approval",
+      "tokens": 75,
+      "reason": "pinned; scope holds: environments, action_classes"
+    },
+    {
+      "rule_id": "rules-act-prod-write-reviewed",
+      "tokens": 65,
+      "reason": "pinned; scope holds: environments, action_classes"
+    },
+    {
+      "rule_id": "conv-act-no-secrets",
+      "tokens": 70,
+      "reason": "pinned; scope holds: action_classes"
+    },
+    {
+      "rule_id": "instr-global-answer-asked",
+      "tokens": 39,
+      "reason": "pinned; scope holds: unscoped"
+    },
+    {
+      "rule_id": "instr-global-verified-state",
+      "tokens": 56,
+      "reason": "pinned; scope holds: unscoped"
+    }
+  ],
+  "candidates": [
+    {
+      "rule_id": "instr-global-scratch-folder",
+      "method": "scope_table",
+      "rank": 1,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: task_types, action_classes"
+    },
+    {
+      "rule_id": "instr-repo-ingest-raw-immutable--ingest",
+      "method": "scope_table",
+      "rank": 2,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories, task_types"
+    },
+    {
+      "rule_id": "instr-ws-platform-announce--platform",
+      "method": "scope_table",
+      "rank": 3,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces, task_types"
+    },
+    {
+      "rule_id": "rules-backfill-announce--ingest",
+      "method": "scope_table",
+      "rank": 4,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories, environments"
+    },
+    {
+      "rule_id": "adr-cold-archive--platform",
+      "method": "scope_table",
+      "rank": 5,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-contract-first--ingest",
+      "method": "scope_table",
+      "rank": 6,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-data-residency--platform",
+      "method": "scope_table",
+      "rank": 7,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-partition-ingestion-date--ingest",
+      "method": "scope_table",
+      "rank": 8,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-replay-idempotent--ingest",
+      "method": "scope_table",
+      "rank": 9,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-retention-owner--ingest",
+      "method": "scope_table",
+      "rank": 10,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-schedule-utc-cron--ingest",
+      "method": "scope_table",
+      "rank": 11,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-sso-groups-only--platform",
+      "method": "scope_table",
+      "rank": 12,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-times-utc-storage--ingest",
+      "method": "scope_table",
+      "rank": 13,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-backfill-off-hours--ingest",
+      "method": "scope_table",
+      "rank": 14,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-catalog-tags--ingest",
+      "method": "scope_table",
+      "rank": 15,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-cost-tags--platform",
+      "method": "scope_table",
+      "rank": 16,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-dev-snapshot--platform",
+      "method": "scope_table",
+      "rank": 17,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-docs-diagram-source--platform",
+      "method": "scope_table",
+      "rank": 18,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-lineage-registered--platform",
+      "method": "scope_table",
+      "rank": 19,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-notebook-clear-outputs--platform",
+      "method": "scope_table",
+      "rank": 20,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-pr-template--platform",
+      "method": "scope_table",
+      "rank": 21,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-promotion-no-squash--platform",
+      "method": "scope_table",
+      "rank": 22,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-release-changelog--ingest",
+      "method": "scope_table",
+      "rank": 23,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-tests-layout--ingest",
+      "method": "scope_table",
+      "rank": 24,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "inc-leak-rotate-first--platform",
+      "method": "scope_table",
+      "rank": 25,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-alerts-freshness--ingest",
+      "method": "scope_table",
+      "rank": 26,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-backfill-split--ingest",
+      "method": "scope_table",
+      "rank": 27,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-backfill-unpause--ingest",
+      "method": "scope_table",
+      "rank": 28,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-cluster-dedicated--platform",
+      "method": "scope_table",
+      "rank": 29,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-cost-biggest-lever--platform",
+      "method": "scope_table",
+      "rank": 30,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-datafix-short-window--ingest",
+      "method": "scope_table",
+      "rank": 31,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-deploy-watch-runs--ingest",
+      "method": "scope_table",
+      "rank": 32,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-dev-destroy-after--ingest",
+      "method": "scope_table",
+      "rank": 33,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-dev-own-folder--ingest",
+      "method": "scope_table",
+      "rank": 34,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-drop-readers--ingest",
+      "method": "scope_table",
+      "rank": 35,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-experiments-readonly--platform",
+      "method": "scope_table",
+      "rank": 36,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-grant-runas-read--ingest",
+      "method": "scope_table",
+      "rank": 37,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-incident-health--platform",
+      "method": "scope_table",
+      "rank": 38,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-late-upstream-first--ingest",
+      "method": "scope_table",
+      "rank": 39,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-notebook-to-module--platform",
+      "method": "scope_table",
+      "rank": 40,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-partition-rewrite-announced--ingest",
+      "method": "scope_table",
+      "rank": 41,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-perf-baseline--platform",
+      "method": "scope_table",
+      "rank": 42,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-promotion-green-pipeline--ingest",
+      "method": "scope_table",
+      "rank": 43,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-quarantine-columns--ingest",
+      "method": "scope_table",
+      "rank": 44,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-rename-two-step--ingest",
+      "method": "scope_table",
+      "rank": 45,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-review-diff-scope--platform",
+      "method": "scope_table",
+      "rank": 46,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-review-validate-deployed--ingest",
+      "method": "scope_table",
+      "rank": 47,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-schedule-upstream--ingest",
+      "method": "scope_table",
+      "rank": 48,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-schema-downstream--ingest",
+      "method": "scope_table",
+      "rank": 49,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-schema-evolution--ingest",
+      "method": "scope_table",
+      "rank": 50,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-ticket-verified--platform",
+      "method": "scope_table",
+      "rank": 51,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-upgrade-pin--ingest",
+      "method": "scope_table",
+      "rank": 52,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "rubric-secrets-never-logged--platform",
+      "method": "scope_table",
+      "rank": 53,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-datafix-ticket--platform",
+      "method": "scope_table",
+      "rank": 54,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-deploy-notes-link--platform",
+      "method": "scope_table",
+      "rank": 55,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-hotfix-branching--platform",
+      "method": "scope_table",
+      "rank": 56,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-legal-hold--ingest",
+      "method": "scope_table",
+      "rank": 57,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "rules-license-check--platform",
+      "method": "scope_table",
+      "rank": 58,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-merge-not-rebase-shared--platform",
+      "method": "scope_table",
+      "rank": 59,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-merge-sprint-item--platform",
+      "method": "scope_table",
+      "rank": 60,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-pii-masked--platform",
+      "method": "scope_table",
+      "rank": 61,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-promotion-general-comment--platform",
+      "method": "scope_table",
+      "rank": 62,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "rules-rollback-previous-tag--ingest",
+      "method": "scope_table",
+      "rank": 63,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "rules-schema-contract-update--ingest",
+      "method": "scope_table",
+      "rank": 64,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "rules-vendor-transfer--platform",
+      "method": "scope_table",
+      "rank": 65,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "topic-access-checklist--platform",
+      "method": "scope_table",
+      "rank": 66,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "topic-config-targets--ingest",
+      "method": "scope_table",
+      "rank": 67,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "topic-cost-same-hours--platform",
+      "method": "scope_table",
+      "rank": 68,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "topic-datafix-before-after--ingest",
+      "method": "scope_table",
+      "rank": 69,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "topic-dq-with-table--ingest",
+      "method": "scope_table",
+      "rank": 70,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: repositories"
+    },
+    {
+      "rule_id": "topic-sla-late-per-source--platform",
+      "method": "scope_table",
+      "rank": 71,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-access-three-envs--platform",
+      "method": "scope_table",
+      "rank": 72,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-access-verbatim--platform",
+      "method": "scope_table",
+      "rank": 73,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-alerts-fire-once--platform",
+      "method": "scope_table",
+      "rank": 74,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-alerts-owner--platform",
+      "method": "scope_table",
+      "rank": 75,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-grant-by-ticket--platform",
+      "method": "scope_table",
+      "rank": 76,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-holiday-freeze--platform",
+      "method": "scope_table",
+      "rank": 77,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-incident-status-cadence--platform",
+      "method": "scope_table",
+      "rank": 78,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-onboarding-guide--platform",
+      "method": "scope_table",
+      "rank": 79,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    },
+    {
+      "rule_id": "wiki-secrets-vault--platform",
+      "method": "scope_table",
+      "rank": 80,
+      "score": 0.0,
+      "components": {
+        "bm25_score": null,
+        "bm25_rank": null,
+        "dense_score": null,
+        "dense_rank": null,
+        "fused_score": null,
+        "fused_rank": null,
+        "rerank_rank": null
+      },
+      "reason": "scope holds: workspaces"
+    }
+  ],
+  "selected": [
+    {
+      "rule_id": "rules-act-prod-change-approval",
+      "tokens": 75,
+      "mandatory": true,
+      "rank": null,
+      "reason": "pinned; scope holds: environments, action_classes"
+    },
+    {
+      "rule_id": "rules-act-prod-write-reviewed",
+      "tokens": 65,
+      "mandatory": true,
+      "rank": null,
+      "reason": "pinned; scope holds: environments, action_classes"
+    },
+    {
+      "rule_id": "conv-act-no-secrets",
+      "tokens": 70,
+      "mandatory": true,
+      "rank": null,
+      "reason": "pinned; scope holds: action_classes"
+    },
+    {
+      "rule_id": "instr-global-answer-asked",
+      "tokens": 39,
+      "mandatory": true,
+      "rank": null,
+      "reason": "pinned; scope holds: unscoped"
+    },
+    {
+      "rule_id": "instr-global-verified-state",
+      "tokens": 56,
+      "mandatory": true,
+      "rank": null,
+      "reason": "pinned; scope holds: unscoped"
+    },
+    {
+      "rule_id": "instr-global-scratch-folder",
+      "tokens": 57,
+      "mandatory": false,
+      "rank": 1,
+      "reason": "score 1 >= lambda-hat 0.0217391; scope holds: task_types, action_classes"
+    },
+    {
+      "rule_id": "instr-repo-ingest-raw-immutable--ingest",
+      "tokens": 39,
+      "mandatory": false,
+      "rank": 2,
+      "reason": "score 0.5 >= lambda-hat 0.0217391; scope holds: repositories, task_types"
+    },
+    {
+      "rule_id": "instr-ws-platform-announce--platform",
+      "tokens": 49,
+      "mandatory": false,
+      "rank": 3,
+      "reason": "score 0.333333 >= lambda-hat 0.0217391; scope holds: workspaces, task_types"
+    },
+    {
+      "rule_id": "rules-backfill-announce--ingest",
+      "tokens": 89,
+      "mandatory": false,
+      "rank": 4,
+      "reason": "score 0.25 >= lambda-hat 0.0217391; scope holds: repositories, environments"
+    },
+    {
+      "rule_id": "adr-cold-archive--platform",
+      "tokens": 72,
+      "mandatory": false,
+      "rank": 5,
+      "reason": "score 0.2 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-contract-first--ingest",
+      "tokens": 91,
+      "mandatory": false,
+      "rank": 6,
+      "reason": "score 0.166667 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-data-residency--platform",
+      "tokens": 74,
+      "mandatory": false,
+      "rank": 7,
+      "reason": "score 0.142857 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-partition-ingestion-date--ingest",
+      "tokens": 82,
+      "mandatory": false,
+      "rank": 8,
+      "reason": "score 0.125 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-replay-idempotent--ingest",
+      "tokens": 62,
+      "mandatory": false,
+      "rank": 9,
+      "reason": "score 0.111111 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-retention-owner--ingest",
+      "tokens": 78,
+      "mandatory": false,
+      "rank": 10,
+      "reason": "score 0.1 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-schedule-utc-cron--ingest",
+      "tokens": 64,
+      "mandatory": false,
+      "rank": 11,
+      "reason": "score 0.0909091 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "adr-sso-groups-only--platform",
+      "tokens": 79,
+      "mandatory": false,
+      "rank": 12,
+      "reason": "score 0.0833333 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "adr-times-utc-storage--ingest",
+      "tokens": 75,
+      "mandatory": false,
+      "rank": 13,
+      "reason": "score 0.0769231 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-backfill-off-hours--ingest",
+      "tokens": 72,
+      "mandatory": false,
+      "rank": 14,
+      "reason": "score 0.0714286 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-catalog-tags--ingest",
+      "tokens": 62,
+      "mandatory": false,
+      "rank": 15,
+      "reason": "score 0.0666667 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-cost-tags--platform",
+      "tokens": 60,
+      "mandatory": false,
+      "rank": 16,
+      "reason": "score 0.0625 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-dev-snapshot--platform",
+      "tokens": 70,
+      "mandatory": false,
+      "rank": 17,
+      "reason": "score 0.0588235 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-docs-diagram-source--platform",
+      "tokens": 68,
+      "mandatory": false,
+      "rank": 18,
+      "reason": "score 0.0555556 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-lineage-registered--platform",
+      "tokens": 66,
+      "mandatory": false,
+      "rank": 19,
+      "reason": "score 0.0526316 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-notebook-clear-outputs--platform",
+      "tokens": 62,
+      "mandatory": false,
+      "rank": 20,
+      "reason": "score 0.05 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-pr-template--platform",
+      "tokens": 78,
+      "mandatory": false,
+      "rank": 21,
+      "reason": "score 0.047619 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-promotion-no-squash--platform",
+      "tokens": 63,
+      "mandatory": false,
+      "rank": 22,
+      "reason": "score 0.0454545 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "conv-release-changelog--ingest",
+      "tokens": 90,
+      "mandatory": false,
+      "rank": 23,
+      "reason": "score 0.0434783 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "conv-tests-layout--ingest",
+      "tokens": 73,
+      "mandatory": false,
+      "rank": 24,
+      "reason": "score 0.0416667 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "inc-leak-rotate-first--platform",
+      "tokens": 93,
+      "mandatory": false,
+      "rank": 25,
+      "reason": "score 0.04 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-alerts-freshness--ingest",
+      "tokens": 80,
+      "mandatory": false,
+      "rank": 26,
+      "reason": "score 0.0384615 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-backfill-split--ingest",
+      "tokens": 89,
+      "mandatory": false,
+      "rank": 27,
+      "reason": "score 0.037037 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-backfill-unpause--ingest",
+      "tokens": 98,
+      "mandatory": false,
+      "rank": 28,
+      "reason": "score 0.0357143 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-cluster-dedicated--platform",
+      "tokens": 87,
+      "mandatory": false,
+      "rank": 29,
+      "reason": "score 0.0344828 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-cost-biggest-lever--platform",
+      "tokens": 90,
+      "mandatory": false,
+      "rank": 30,
+      "reason": "score 0.0333333 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-datafix-short-window--ingest",
+      "tokens": 86,
+      "mandatory": false,
+      "rank": 31,
+      "reason": "score 0.0322581 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-deploy-watch-runs--ingest",
+      "tokens": 90,
+      "mandatory": false,
+      "rank": 32,
+      "reason": "score 0.03125 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-dev-destroy-after--ingest",
+      "tokens": 59,
+      "mandatory": false,
+      "rank": 33,
+      "reason": "score 0.030303 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-dev-own-folder--ingest",
+      "tokens": 79,
+      "mandatory": false,
+      "rank": 34,
+      "reason": "score 0.0294118 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-drop-readers--ingest",
+      "tokens": 82,
+      "mandatory": false,
+      "rank": 35,
+      "reason": "score 0.0285714 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-experiments-readonly--platform",
+      "tokens": 73,
+      "mandatory": false,
+      "rank": 36,
+      "reason": "score 0.0277778 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-grant-runas-read--ingest",
+      "tokens": 88,
+      "mandatory": false,
+      "rank": 37,
+      "reason": "score 0.027027 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-incident-health--platform",
+      "tokens": 91,
+      "mandatory": false,
+      "rank": 38,
+      "reason": "score 0.0263158 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-late-upstream-first--ingest",
+      "tokens": 80,
+      "mandatory": false,
+      "rank": 39,
+      "reason": "score 0.025641 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-notebook-to-module--platform",
+      "tokens": 84,
+      "mandatory": false,
+      "rank": 40,
+      "reason": "score 0.025 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-partition-rewrite-announced--ingest",
+      "tokens": 80,
+      "mandatory": false,
+      "rank": 41,
+      "reason": "score 0.0243902 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-perf-baseline--platform",
+      "tokens": 76,
+      "mandatory": false,
+      "rank": 42,
+      "reason": "score 0.0238095 >= lambda-hat 0.0217391; scope holds: workspaces"
+    },
+    {
+      "rule_id": "mem-promotion-green-pipeline--ingest",
+      "tokens": 76,
+      "mandatory": false,
+      "rank": 43,
+      "reason": "score 0.0232558 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-quarantine-columns--ingest",
+      "tokens": 71,
+      "mandatory": false,
+      "rank": 44,
+      "reason": "score 0.0227273 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-rename-two-step--ingest",
+      "tokens": 71,
+      "mandatory": false,
+      "rank": 45,
+      "reason": "score 0.0222222 >= lambda-hat 0.0217391; scope holds: repositories"
+    },
+    {
+      "rule_id": "mem-review-diff-scope--platform",
+      "tokens": 85,
+      "mandatory": false,
+      "rank": 46,
+      "reason": "score 0.0217391 >= lambda-hat 0.0217391; scope holds: workspaces"
+    }
+  ],
+  "dropped": [],
+  "budget_tokens": 8000,
+  "total_tokens": 3788,
+  "mandatory_tokens": 305,
+  "estimator": {
+    "name": "chars_per_token_4",
+    "method": "ceil(characters / 4): the rule of thumb of about 4 characters per token for English text; an estimate, not a tokenizer",
+    "live": false
+  },
+  "corpus": {
+    "name": "adra-context-synthetic",
+    "version": "1.1.0",
+    "sha256": "6bdf8712f6feea56cdbf485745f05ef7f27b8e3f3d80ba6e1115c4af56128ac2",
+    "rules": 312
+  },
+  "conformal": {
+    "alpha": 0.2,
+    "base": "scope_table",
+    "score": "reciprocal_rank",
+    "weighting": "none",
+    "half_life_days": null,
+    "window_days": null,
+    "reference_time": null,
+    "n": 370,
+    "n_effective": 370.0,
+    "minimum_n": 4,
+    "lambda_hat": 0.021739130434782608,
+    "kind": "calibrated",
+    "corrected_risk": 0.1977208903112035,
+    "empirical_risk": 0.19555256839312568,
+    "loss": "missed fraction of the applicable units of a task (false negative rate)",
+    "loss_bound": 1.0,
+    "tie_rule": "every candidate whose score equals lambda-hat is in the set; the set is ordered by score, then by rule id",
+    "empty_set": "a task with no applicable unit has loss 0 and counts in n",
+    "calibration": "the training side of the grouped temporal split at the manifest's split cutoff",
+    "on_small_calibration": "full_set"
+  },
+  "preflight": {
+    "outcome": "fits",
+    "order": [
+      "fits",
+      "split_required",
+      "compressed",
+      "escalate"
+    ],
+    "budget_tokens": 8000,
+    "set_units": 51,
+    "set_tokens": 3788,
+    "mandatory_tokens": 305,
+    "split": [],
+    "split_dimensions": [],
+    "compressed_candidates_tokens": null,
+    "compressed_all_tokens": null,
+    "compressed_scope": null,
+    "statement_line": "{rule_id}: {title}",
+    "reason": "M and the conformal set (51 units, 3788 tokens) fit the budget of 8000"
+  },
+  "compressed": []
+}

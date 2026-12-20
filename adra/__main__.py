@@ -13,6 +13,9 @@
     python -m adra runs compare <run_a> <run_b>
     python -m adra models [--provider anthropic] [--live]
     python -m adra context select --query query.json [--method hybrid+scope]
+    python -m adra context select --query query.json --method conformal [--alpha 0.1]
+    python -m adra context gate --plan plan.json --rules rules.json [--orders orders.json]
+    python -m adra context check-call --plan approved.json --call call.json
     python -m adra context evaluate --out docs/results/context/<name>.json [--arms a,b]
     python -m adra version
 
@@ -29,8 +32,10 @@ local wiki folder and, without ``--plan-only``, publishes it there (pages, asset
 (:func:`adra.load_settings`); offline by default. ``runs compare`` prints the judge's
 comparison of two stored runs as JSON; ``models`` prints the model catalog as JSON (a
 live listing only with ``--live`` and a configured key). ``context select`` prints the rules
-assembled for one query (exit 0 selected, 2 failed closed, 1 invalid) and ``context
-evaluate`` runs the context-assembly harness (:mod:`adra.context.cli`).
+assembled for one query (exit 0 selected, 2 failed closed, 1 invalid), ``context gate``
+approves or blocks a typed plan (0 approved, 2 blocked, 1 invalid), ``context check-call``
+checks one tool call against an approved plan (0 allowed, 2 denied, 1 invalid) and
+``context evaluate`` runs the context-assembly harness (:mod:`adra.context.cli`).
 """
 
 from __future__ import annotations

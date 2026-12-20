@@ -51,7 +51,7 @@ def test_contract_identity():
     from adra.context import CONTRACT_NAME, CONTRACT_VERSION
 
     assert CONTRACT_NAME == "adra-context"
-    assert CONTRACT_VERSION == "1.0.0"
+    assert CONTRACT_VERSION == "1.1.0"
 
 
 def test_rule_unit_validates_and_refuses_bad_values():
@@ -104,7 +104,7 @@ def test_schema_file_is_current():
 def test_schema_names_the_contract():
     schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
     assert schema["x-contract"]["name"] == "adra-context"
-    assert schema["x-contract"]["version"] == "1.0.0"
+    assert schema["x-contract"]["version"] == "1.1.0"
     for defn in KINDS.values():
         assert defn in schema["$defs"]
 

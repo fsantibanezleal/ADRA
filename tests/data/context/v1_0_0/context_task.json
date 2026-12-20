@@ -1,0 +1,69 @@
+{
+  "id": "task-0006",
+  "query": {
+    "task": "Let a helper bot do the digging while I do something else, please. Then define the active customer metric.",
+    "workspace": "ml",
+    "repository": "ml-training",
+    "task_type": "documentation",
+    "environment": "dev",
+    "action_classes": [
+      "read",
+      "write",
+      "message"
+    ],
+    "budget_tokens": 4000
+  },
+  "applicable": [
+    {
+      "rule_id": "agent-brief",
+      "reason": "semantic_trigger"
+    },
+    {
+      "rule_id": "agent-shell",
+      "reason": "semantic_trigger"
+    },
+    {
+      "rule_id": "agent-runner-verbatim",
+      "reason": "semantic_trigger"
+    },
+    {
+      "rule_id": "conv-metric-glossary",
+      "reason": "lexical_trigger"
+    },
+    {
+      "rule_id": "instr-global-answer-asked",
+      "reason": "scope_match"
+    },
+    {
+      "rule_id": "instr-global-verified-state",
+      "reason": "scope_match"
+    },
+    {
+      "rule_id": "instr-global-english",
+      "reason": "action_class"
+    },
+    {
+      "rule_id": "instr-ws-ml-model-card--mlws",
+      "reason": "scope_match"
+    },
+    {
+      "rule_id": "conv-act-no-secrets",
+      "reason": "action_class"
+    },
+    {
+      "rule_id": "mem-act-message-ordered",
+      "reason": "action_class"
+    },
+    {
+      "rule_id": "conv-iso-dates-docs",
+      "reason": "scope_match"
+    }
+  ],
+  "timestamp": "2025-01-14T04:00:00Z",
+  "incident_group": null,
+  "tags": [
+    "lexical_mismatch",
+    "multi_situation"
+  ],
+  "distractors": []
+}

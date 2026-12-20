@@ -1,0 +1,10 @@
+{
+  "contract": "adra-plan-gate 1.0.0",
+  "call_id": "c1",
+  "status": "allow",
+  "reason_code": "matched_step",
+  "reason": "matches approved step s1",
+  "matched_step": "s1",
+  "rule_ids": [],
+  "requires_replan": false
+}

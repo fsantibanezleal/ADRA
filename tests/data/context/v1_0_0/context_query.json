@@ -1,0 +1,13 @@
+{
+  "task": "Backfill payments for the last six months on prod.",
+  "workspace": "platform",
+  "repository": "ingest-payments",
+  "task_type": "data_fix",
+  "environment": "prod",
+  "action_classes": [
+    "read",
+    "write",
+    "deploy"
+  ],
+  "budget_tokens": 1500
+}

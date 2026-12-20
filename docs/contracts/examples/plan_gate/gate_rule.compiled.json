@@ -1,0 +1,37 @@
+{
+  "rule_id": "mem-act-promotion-scope",
+  "statement": "A promotion carries only the changes that were ordered; reviewer suggestions never ride along, and the prod impact is mapped first.",
+  "check": {
+    "kind": "require_before",
+    "trigger": {
+      "action_classes": [
+        "promote"
+      ],
+      "tools": [],
+      "repositories": [],
+      "paths": [],
+      "workspaces": [],
+      "environments": []
+    },
+    "unless": null,
+    "requires": {
+      "action_classes": [
+        "read"
+      ],
+      "tools": [
+        "list_jobs"
+      ],
+      "repositories": [],
+      "paths": [],
+      "workspaces": [],
+      "environments": [
+        "prod"
+      ]
+    },
+    "same_target": [
+      "repository"
+    ],
+    "violation_type": "sequence",
+    "remediation": "Add a list_jobs read on prod for the same repository before the promotion."
+  }
+}
