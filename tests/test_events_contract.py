@@ -32,7 +32,7 @@ def _started(**over):
 
     payload = {
         "skill": "improve", "provider": "mock", "model": "m", "models": {"generate": "mock:m"},
-        "adra_version": "0.6.0", "contract_version": events.CONTRACT_VERSION,
+        "adra_version": "0.7.0", "contract_version": events.CONTRACT_VERSION,
         "settings": {}, "intake": events.TextBlob.of("{}", 100), "source": None,
     }
     return events.make_event("run.started", run_id="r-1", seq=1,

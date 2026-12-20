@@ -7,6 +7,56 @@ Stays `0.x` while connectors are partly untested-live.
 ## [Unreleased]
 
 ### Added
+- **Scope-gated conformal rule selection with a fail-closed budget preflight** (issue 44,
+  `adra/context/conformal.py`, ADR-0013): the mandatory set plus every scope-gated
+  candidate at or above a threshold from conformal risk control (missed-fraction loss,
+  finite-sample correction, ties included, the full set or a refusal when the calibration
+  is too small, optional recency weights or a window); `Calibration.check_disjoint` refuses
+  a calibration that shares a task or an incident group with the test side;
+  `select(..., method=MethodSpec(name="conformal"))` over any base scorer.
+- **Budget preflight** (`adra/context/preflight.py`, ADR-0014): a set over the budget is
+  never truncated; in a fixed order it fits, requires a split along named scope dimensions,
+  is compressed to statement lines (`<rule id>: <title>`) or escalates, with every number
+  recorded and the pinned rules always delivered.
+- **Contract `adra-context` 1.1.0** (additive): `ConformalParams` on `MethodSpec`, and
+  `conformal`, `preflight` and `compressed` on `ContextSelection`; the declared statement
+  line; plan-gate counts in the corpus manifest. Every 1.0.0 document still validates.
+- **Plan-first rule gate with order provenance** (`adra/context/plan_gate/`, ADR-0015 and
+  ADR-0016): typed plans, ordering spans and standing orders; compiled rules (`forbid`,
+  `require_before`, `require_after`) with unknown fields failing closed and documented path
+  matching; a plan verifier through the chat model seam whose uncited answers are rejected
+  and recorded, with unchecked rules never reported as passed; a remediation on every
+  violation; `check_call(approved_plan, call)` for execution conformance, free of I/O.
+- **Contract `adra-plan-gate` 1.0.0**: `Plan`, `PlanStep`, `StandingOrder`, `GateRule`,
+  `GateDecision`, `ApprovedPlan`, `ToolCall`, `ConformanceDecision` and `GateScenario`;
+  schema `docs/contracts/adra-plan-gate.schema.json`, examples under
+  `docs/contracts/examples/plan_gate/`, checked by `scripts/export_context_schema.py
+  --check`.
+- **Synthetic corpus 1.1.0**: 360 scripted plan-gate scenarios (`plan_gate.jsonl`) in seven
+  task families with injected unordered, sequence, scope and action-class violations,
+  compliant trajectories, declaration noise and ground truth per call, re-derived by an
+  independent checker in `scripts/build_context_corpus.py --check`; the rule and task files
+  are unchanged.
+- **Harness arms**: `conformal_a0.05`, `conformal_a0.10`, `conformal_a0.20` and the recency
+  and window variants (held-out recall against the target with the binomial half-width,
+  mean tokens, preflight outcomes, recall against the hybrid arms at matched mean tokens);
+  the gate arms `plan_gate`, `agentspec_runtime`, `policyguard_verifier`,
+  `post_draft_critic` and `ungated` (violations per task, completion under policy,
+  false-block rate, unordered calls, re-plans, relative reduction against the best
+  comparator that ran); model-backed arms without a model are reported as not run; the
+  declared criteria are evaluated and printed met or not met. Reference run:
+  `docs/results/context/synthetic-1.1.0`.
+- **CLI**: `python -m adra context select --method conformal [--base] [--alpha]
+  [--weighting]`, `python -m adra context gate --plan --rules [--orders]
+  [--approved-out]` (exit 0 approved, 2 blocked) and `python -m adra context check-call
+  --plan --call [--history]` (exit 0 allowed, 2 denied).
+- **Method pages** `docs/methodologies/09_conformal-rule-selection.md` and
+  `10_plan-first-rule-gate.md`; the evaluation protocol (page 08) covers the new arms, their
+  metrics and the declared criteria; ADR-0013 to ADR-0016.
+
+## [0.07.000] · 2026-12-20
+
+### Added
 - **Pull request model** (issue 40, I-16): head and base SHA, draft flag, status, reviewers
   with votes, threads, iterations, line-level `Diff`, checks and the browser URL on every
   `RepoProvider`; `list_threads`, `list_iterations`, `get_diff`, `get_checks`.
@@ -75,57 +125,6 @@ Stays `0.x` while connectors are partly untested-live.
   ADR-0012.
 - **`context` extra**: `bm25s>=0.3,<0.4`, `fastembed>=0.10,<0.11`, `numpy>=2.1`; the
   synthetic corpus ships as package data.
-- **Scope-gated conformal rule selection with a fail-closed budget preflight** (issue 44,
-  `adra/context/conformal.py`, ADR-0013): the mandatory set plus every scope-gated
-  candidate at or above a threshold from conformal risk control (missed-fraction loss,
-  finite-sample correction, ties included, the full set or a refusal when the calibration
-  is too small, optional recency weights or a window); `Calibration.check_disjoint` refuses
-  a calibration that shares a task or an incident group with the test side;
-  `select(..., method=MethodSpec(name="conformal"))` over any base scorer.
-- **Budget preflight** (`adra/context/preflight.py`, ADR-0014): a set over the budget is
-  never truncated; in a fixed order it fits, requires a split along named scope dimensions,
-  is compressed to statement lines (`<rule id>: <title>`) or escalates, with every number
-  recorded and the pinned rules always delivered.
-- **Contract `adra-context` 1.1.0** (additive): `ConformalParams` on `MethodSpec`, and
-  `conformal`, `preflight` and `compressed` on `ContextSelection`; the declared statement
-  line; plan-gate counts in the corpus manifest. Every 1.0.0 document still validates.
-- **Plan-first rule gate with order provenance** (`adra/context/plan_gate/`, ADR-0015 and
-  ADR-0016): typed plans, ordering spans and standing orders; compiled rules (`forbid`,
-  `require_before`, `require_after`) with unknown fields failing closed and documented path
-  matching; a plan verifier through the chat model seam whose uncited answers are rejected
-  and recorded, with unchecked rules never reported as passed; a remediation on every
-  violation; `check_call(approved_plan, call)` for execution conformance, free of I/O.
-- **Contract `adra-plan-gate` 1.0.0**: `Plan`, `PlanStep`, `StandingOrder`, `GateRule`,
-  `GateDecision`, `ApprovedPlan`, `ToolCall`, `ConformanceDecision` and `GateScenario`;
-  schema `docs/contracts/adra-plan-gate.schema.json`, examples under
-  `docs/contracts/examples/plan_gate/`, checked by `scripts/export_context_schema.py
-  --check`.
-- **Synthetic corpus 1.1.0**: 360 scripted plan-gate scenarios (`plan_gate.jsonl`) in seven
-  task families with injected unordered, sequence, scope and action-class violations,
-  compliant trajectories, declaration noise and ground truth per call, re-derived by an
-  independent checker in `scripts/build_context_corpus.py --check`; the rule and task files
-  are unchanged.
-- **Harness arms**: `conformal_a0.05`, `conformal_a0.10`, `conformal_a0.20` and the recency
-  and window variants (held-out recall against the target with the binomial half-width,
-  mean tokens, preflight outcomes, recall against the hybrid arms at matched mean tokens);
-  the gate arms `plan_gate`, `agentspec_runtime`, `policyguard_verifier`,
-  `post_draft_critic` and `ungated` (violations per task, completion under policy,
-  false-block rate, unordered calls, re-plans, relative reduction against the best
-  comparator that ran); model-backed arms without a model are reported as not run; the
-  declared criteria are evaluated and printed met or not met. Reference run:
-  `docs/results/context/synthetic-1.1.0`.
-- **CLI**: `python -m adra context select --method conformal [--base] [--alpha]
-  [--weighting]`, `python -m adra context gate --plan --rules [--orders]
-  [--approved-out]` (exit 0 approved, 2 blocked) and `python -m adra context check-call
-  --plan --call [--history]` (exit 0 allowed, 2 denied).
-- **Method pages** `docs/methodologies/09_conformal-rule-selection.md` and
-  `10_plan-first-rule-gate.md`; the evaluation protocol (page 08) covers the new arms, their
-  metrics and the declared criteria; ADR-0013 to ADR-0016.
-
-### Deprecated
-- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
-- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
-
 - **Run API** (`adra.run`, issue 36): `start_run` (async) and `start_run_sync` return a
   `RunHandle` with `id`, `status`, `cancel()`, `wait()`, `events()` and `record_path`;
   `run_skill` runs to the end; `RunStore` lists runs and re-opens one from its record;
@@ -187,6 +186,10 @@ Stays `0.x` while connectors are partly untested-live.
   removes lines.
 - **Judge comparison API**: `adra.judge.compare_runs`, `RunComparison`, `rank_drafts`,
   `RunStore.compare` and `python -m adra runs compare A B`; the judge stays outside the loop.
+
+### Deprecated
+- `comment_on_pull_request` (2026-12-17): build a `DraftComment` and call `post_comment`.
+- `sql_tools.sql_probe` (2026-12-17): use `probe_tools.run_probe` with a DataProvider.
 
 ### Changed
 - `adra.__version__` comes from the installed distribution metadata, with the `VERSION` file
