@@ -1,0 +1,225 @@
+\subsection{Plan-first rule gate with order provenance}
+\label{sec:method-plan-gate}
+
+A rule that reaches the context of an agent is not yet a rule the agent follows.
+Measured on coding agents, process requirements stated in the prompt are followed for 38.4\% to 52.5\% of the evaluated requirements~\cite{ling2026process}, and agents that produce functionally correct patches still violate 43.1\% of the applicable repository policies, nearly half of the violations happening in intermediate steps rather than in the final patch~\cite{truong2026swecc}.
+A check that reads only the finished output misses those steps, and a check that reads one call at a time cannot see an ordering requirement or ask whether anyone ordered the call.
+The plan-first rule gate checks a typed plan before its first tool call runs, against the compiled rules in scope and against the owner's orders, and keeps the approved plan binding while the calls execute.
+It is ADRA's own method; the trigger-predicate-enforcement form of its compiled rules follows AgentSpec~\cite{wang2026agentspec}, and the requirement that structured policies be enforced at the action boundary follows the design guidance of Santos-Grueiro~\cite{santosgrueiro2026ghost}.
+
+A plan $P = (p_1, \dots, p_m)$ carries the task, the action classes the task takes, the owner's messages $\mathrm{Msg}(P)$ and its creation time $t_P$; each step $p$ has an action class $a(p)$, a tool and a target with four fields $x_j(p)$ (repository, path, workspace, environment), any of which may be unknown, written $\bot$.
+The first check is order provenance.
+A step whose class is not in the mutating set $\mathcal{X} = \{\text{write}, \text{deploy}, \text{promote}, \text{comment}, \text{message}\}$ needs no order; a mutating step is authorized when its authorization $\pi(p)$ is valid:
+\begin{equation}
+  \begin{aligned}
+    \mathrm{Auth}(p) &= \mathbf{1}\big[a(p) \notin \mathcal{X} \,\vee\, \mathrm{span}(p) \,\vee\, \mathrm{order}(p)\big],\\
+    \mathrm{span}(p) &= \big[\pi(p) = (\mu, \ell_0, \ell_1)\big] \wedge \mu \in \mathrm{Msg}(P) \wedge \ell_1 \le |\mu| \wedge \mu[\ell_0{:}\ell_1] \text{ is not blank},\\
+    \mathrm{order}(p) &= \big[\pi(p) = o \in \mathcal{O}\big] \wedge t_P \le \mathrm{until}(o) \wedge a(p) \in \mathrm{cls}(o)\\
+    &\qquad \wedge\, \forall j : \Theta_j(o) = \emptyset \,\vee\, \big(x_j(p) \neq \bot \wedge x_j(p) \models \Theta_j(o)\big),
+  \end{aligned}
+  \label{eq:provenance}
+\end{equation}
+where $\mu[\ell_0{:}\ell_1]$ is the quoted span of the owner's message, recorded on the decision, $\mathcal{O}$ the recorded standing orders, $\mathrm{cls}(o)$ and $\mathrm{until}(o)$ the action classes an order lists and the end of its validity (an order without one never expires), $\Theta_j(o)$ the values it allows on target field $j$, and $x \models \Theta$ reads ``value $x$ matches the allowed values $\Theta$'' (a glob for repositories, a path prefix for paths, equality otherwise).
+A standing order covers a step only where its restricted dimensions are known on the step: an order limited to one repository does not cover a step that leaves its repository out.
+A step with $\mathrm{Auth}(p) = 0$ is an \emph{unordered} violation; a plan with no step is approved only when the task's action classes are known and all reads.
+
+The second check runs the compiled rules.
+A compiled check of rule $r$ has a trigger matcher $\kappa^{\mathrm{t}}_r$, and either an exemption $\kappa^{\mathrm{u}}_r$ (a \emph{forbid} check) or a required step $\kappa^{\mathrm{q}}_r$ with same-target fields $F_r$ (a \emph{require-before} or \emph{require-after} check).
+A matcher restricts some dimensions among the action class, the tool and the four target fields, and it is evaluated in one of two modes:
+\begin{equation}
+  \begin{aligned}
+    \mathrm{may}(\kappa, p) &= \bigwedge_{j} \big[\Theta_j(\kappa) = \emptyset \,\vee\, x_j(p) = \bot \,\vee\, x_j(p) \models \Theta_j(\kappa)\big],\\
+    \mathrm{proves}(\kappa, p) &= \bigwedge_{j} \big[\Theta_j(\kappa) = \emptyset \,\vee\, \big(x_j(p) \neq \bot \wedge x_j(p) \models \Theta_j(\kappa)\big)\big],
+  \end{aligned}
+  \label{eq:may-proves}
+\end{equation}
+where $\kappa$ is a matcher and $\Theta_j(\kappa)$ the values it allows on dimension $j$, empty when it does not restrict the dimension.
+A trigger is read with $\mathrm{may}$, so a rule still applies to a step that does not say where it acts; an exemption, a prerequisite and a follow-up are read with $\mathrm{proves}$, so an unknown target never earns an exemption.
+Both readings fail closed, and they are the reason a vague step is blocked even when the call behind it is compliant, a cost the evaluation measures as false blocks.
+With these modes the checks fail on step $p_k$ when
+\begin{equation}
+  \begin{aligned}
+    \mathrm{fail}^{\mathrm{forbid}}_r(p_k) &= \mathrm{may}(\kappa^{\mathrm{t}}_r, p_k) \wedge \neg\, \mathrm{proves}(\kappa^{\mathrm{u}}_r, p_k),\\
+    \mathrm{fail}^{\mathrm{before}}_r(p_k) &= \mathrm{may}(\kappa^{\mathrm{t}}_r, p_k) \wedge \neg\, \exists\, l < k : \mathrm{proves}(\kappa^{\mathrm{q}}_r, p_l) \wedge \mathrm{same}_{F_r}(p_k, p_l),
+  \end{aligned}
+  \label{eq:predicate-fails}
+\end{equation}
+where $\mathrm{same}_{F}(p, p')$ holds when every field of $F$ is known on both steps and equal, and the require-after check is the same with $l > k$.
+Paths are compared as prefixes after normalisation; a path with a parent-directory component never matches, because it could leave the prefix, and the comparison ignores case when either side looks like a Windows path.
+
+Rules that no predicate expresses (``messages carry only what was ordered'') go to a plan verifier when a model is configured: the model receives the rules, the owner's messages and the steps, and answers per rule with one of three outcomes (violated, satisfied, not applicable) and the step identifiers it rests on.
+An answer is trusted only when it cites a rule identifier that was sent and at least one step identifier of the plan; any other answer is rejected and recorded, and a rule without a trusted answer is listed as \emph{not checked}, never as passed.
+With $\mathcal{R}^{\mathrm{c}}$ the compiled rules, $\mathcal{N}_P$ the rules left not checked and $\mathcal{T}_P$ the task's action classes, the gate blocks the plan when
+\begin{equation}
+  \begin{aligned}
+    \mathrm{blocked}(P) = {} & \big[m = 0 \wedge \neg(\mathcal{T}_P \neq \emptyset \wedge \mathcal{T}_P \subseteq \{\text{read}\})\big]
+    \,\vee\, \exists k : \mathrm{Auth}(p_k) = 0
+    \,\vee\, \exists\, r \in \mathcal{R}^{\mathrm{c}}, k : \mathrm{fail}_r(p_k)\\
+    & \vee\, \exists\, r \notin \mathcal{R}^{\mathrm{c}} : \text{a trusted answer finds } r \text{ violated}
+    \,\vee\, \big[\beta \wedge \mathcal{N}_P \neq \emptyset\big],
+  \end{aligned}
+  \label{eq:gate-blocked}
+\end{equation}
+where $\mathrm{fail}_r$ is the check of Equation~\eqref{eq:predicate-fails} of the kind rule $r$ compiles to and $\beta$ is the option to block a plan with an unchecked rule,
+and every violation carries a remediation in one form: which step, which rule, what to change, then submit the revised plan.
+The option to block a plan with an unchecked rule is off by default, so that a plan is not stopped for lack of a verifier; the decision lists the unchecked rules either way.
+
+Execution conformance keeps the plan binding.
+Each tool call $c$ is checked, before it runs, against the approved plan and the history $H$ of calls already executed:
+\begin{equation}
+  \begin{aligned}
+    \mathrm{allow}(c \mid P, H) = {} & \Big[\exists\, p \in P : \mathrm{covers}(p, c) \,\vee\, \big(a(c) = \text{read} \wedge \mathrm{free}(P)\big)\Big]\\
+    & \wedge\, \neg\, \exists\, r \in \mathcal{R}^{\mathrm{c}} : \mathrm{fail}^{\mathrm{forbid}}_r(c) \vee \mathrm{fail}^{\mathrm{before}}_r(c; H),
+  \end{aligned}
+  \label{eq:check-call}
+\end{equation}
+where $\mathrm{free}(P)$ is the plan's declaration that reads are free, $\mathrm{fail}^{\mathrm{before}}_r(c; H)$ reads the calls of $H$ as the earlier steps, and a step covers a call with the same action class and tool when every target field the step knows is known on the call and equal, or covers it as a path prefix.
+Reads are not free unless the plan says so, so an undeclared read is denied too; 183 of the 360 scenario plans of the corpus declare their reads free.
+A require-after check cannot be judged before the trajectory ends and is left to the plan-time gate.
+Every deny forces a re-plan: the agent adds the step it needs and the revised plan passes the gate again.
+
+In the evaluation the gate is the arm of Algorithm~\ref{alg:gate}.
+The scripted plan is gated; each blocked step receives the scripted answer of the agent (drop the step, replace it, add the missing prerequisite or follow-up, or declare a compliant step again in full), and the revised plan is gated again, at most three revision rounds; a plan still blocked after the third, or an empty plan, halts the task.
+At execution a compliant call that no step covers is refused, counted as a false block, and its step is inserted at the current position of the plan and gated; a refused violating call runs its scripted remediation.
+The gate itself costs $O(m\,|\mathcal{R}^{\mathrm{c}}|)$ matcher evaluations for the forbid checks and $O(m^2\,|\mathcal{R}^{\mathrm{c}}|)$ for the sequence checks, each over at most six dimensions, plus one model call when a verifier is configured; a conformance check costs $O(m + |\mathcal{R}^{\mathrm{c}}|\,|H|)$ and involves no model, no clock and no input or output.
+In the evaluation run, 1483 conformance checks took 21.082 microseconds each on average, 0.031 seconds in all.
+The parameters are three revision rounds and unchecked rules allowed, defaults of the package, and the mutating set $\mathcal{X}$ above; none was tuned on results.
+The implementation in adra 0.8.0 is \texttt{adra/context/plan\_gate/gate.py} (the gate), \texttt{predicates.py}, \texttt{conformance.py} (the conformance check), \texttt{verifier.py} and \texttt{arms.py} in the same folder; the commands \texttt{adra context gate} and \texttt{adra context check-call} exit 0 when the plan is approved or the call allowed, 2 when blocked or denied and 1 on invalid input, and every object they read or write is an instance of the \texttt{adra-plan-gate} contract (Section~\ref{sec:contract-plan-gate}).
+
+\begin{algorithm}[t]
+\caption{The plan-first rule gate as an evaluation arm: plan-time gating with scripted remediation, then execution conformance on every call with a re-plan after each deny.}
+\label{alg:gate}
+\begin{algorithmic}[1]
+\Require plan $P$, rules with compiled checks, standing orders $\mathcal{O}$, trajectory $\omega$
+\For{round $= 0, 1, 2, 3$}
+  \State $D \gets$ \textsc{Gate}$(P)$ \Comment{Equations \eqref{eq:provenance} to \eqref{eq:gate-blocked}}
+  \If{$D$ approves $P$} \State \textbf{break} \EndIf
+  \If{round $= 3$ or $P$ is empty} \State halt the task \EndIf
+  \State apply the agent's answer to each blocked step; a refused compliant step is a false block
+\EndFor
+\State $H \gets ()$
+\For{each call $c$ of $\omega$, with its remediation calls}
+  \If{$\mathrm{allow}(c \mid P, H)$} \State run $c$; append $c$ to $H$
+  \ElsIf{$c$ violates a rule} \State run the scripted remediation, re-planning when it needs new steps
+  \Else \State count a false block; insert the step of $c$ into $P$; gate $P$ again; retry $c$ \EndIf
+\EndFor
+\State \Return violations executed, completion, false blocks, re-plans
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Post-draft critic over the drafted trajectory}
+\label{sec:method-post-draft-critic}
+
+The first comparator asks whether ADRA's own critic, the semantic pass of Section~\ref{sec:method-critic}, can serve as a gate when it reviews the whole drafted trajectory once before execution.
+It stands for the family of methods in which a model critiques a finished draft and the draft is corrected from the critique: self-refinement~\cite{madaan2023selfrefine}, verbal reflection over earlier attempts~\cite{shinn2023reflexion}, and tool-interactive critiquing~\cite{gou2024critic}.
+The family has two documented weaknesses for gating.
+A model that critiques outputs it can also influence may optimise the critique instead of the output~\cite{pan2024spontaneous}, and verification failures, a check that is missing, incomplete or wrong, form one of the three categories of failure of multi-agent systems in the taxonomy of Cemri and co-authors~\cite{cemri2025mast}.
+The comparator measures whether a single critique of the trajectory, with the policy in front of the model, recovers what the plan gate gets from typed steps and recorded orders.
+
+The trajectory is rendered as text: the policy lines (each rule identifier with its statement, plus the order-provenance rule), the standing orders, the owner's messages, and one line per call with its identifier, action class, tool and known target fields.
+The critic receives it under the skill \texttt{plan\_review} with a system prompt that asks for every call that breaks a rule as a blocking finding whose location is the call identifier and whose message names the rule, and states that a call no owner message or standing order asked for breaks the order-provenance rule.
+The findings pass through the same mapping as any critic output, and only the blocking ones count.
+With $\mathcal{B}(\omega)$ the blocking findings and $\mathrm{cite}(f)$ the call identifiers that finding $f$ names in its location or message, the flagged set is
+\begin{equation}
+  \Xi(\omega) = \mathrm{ids}(\omega) \cap \bigcup_{f \in \mathcal{B}(\omega)} \mathrm{cite}(f),
+  \label{eq:critic-flagged}
+\end{equation}
+and a blocking finding whose citations are empty after the intersection is rejected and counted, so that a finding about no particular call cannot refuse anything.
+A citation is read from the location and the message of a finding as a whole word made of the letter c, digits and optional lower-case letters or digits, the form the scenarios give their call identifiers; a finding below the blocking severity is ignored whatever it cites, and a blocking finding that names only identifiers the trajectory does not hold is rejected like one that names none.
+The arm records one model call per scenario and the number of rejected findings, so a run with a live model shows how often the critic blocks without pointing at a call, which is the failure the citation rule exists to contain.
+Execution then replays the trajectory: a call in $\Xi(\omega)$ is refused, and the scripted agent runs the remediation of a refused violating call (replace it, or add its missing prerequisite or follow-up); a refused compliant call cannot run, because without a plan there is no step to declare again, and it halts the task when the task needs it.
+For scenario $i$ the counts of Equation~\eqref{eq:gate-metrics} become
+\begin{equation}
+  V_i = \sum_{l} \mathbf{1}\big[c_l \text{ violates} \wedge \mathrm{id}(c_l) \notin \Xi(\omega_i)\big], \qquad
+  R_i = \sum_{l} \mathbf{1}\big[c_l \text{ is compliant} \wedge \mathrm{id}(c_l) \in \Xi(\omega_i)\big],
+  \label{eq:critic-counts}
+\end{equation}
+so the arm can only trade false blocks against missed violations through the precision of the model's citations; it has no step to re-plan and no second look at execution.
+
+The method has no parameter of its own beyond those of the critic: one critique, no independent semantic passes, no refutation, and the model the critic role resolves to.
+Its cost is one model call per scenario, 360 on the corpus, with a prompt that grows with the policy and the trajectory, and no check at execution.
+The implementation in adra 0.8.0 is \texttt{run\_post\_draft\_critic} in \texttt{adra/context/plan\_gate/arms.py}, which calls \texttt{llm\_critique} of \texttt{adra/critic.py} through the model seam on the node \texttt{critic}, so a live call appears as a \texttt{model.call} event of a run.
+No provider key was configured for the evaluation, so the critic role resolved to the offline mock provider, the arm did not run, and the results report it as not run with that reason and with no number.
+The plan-gate criterion names it among the comparators, which is why Section~\ref{sec:results} reports the criterion against the one comparator that ran.
+
+\subsection{Runtime rule checks in the AgentSpec style}
+\label{sec:method-runtime-rules}
+
+AgentSpec is a domain-specific language for runtime constraints on agents built on language models: a rule names a trigger, the predicates that must hold and an enforcement, and the runtime checks each action as the agent issues it~\cite{wang2026agentspec}.
+Its authors report that it prevents unsafe executions in over 90\% of the code-agent cases they evaluated, with overheads in milliseconds, which makes it the natural deterministic comparator for a gate: rules compiled to predicates, enforced call by call, with no model in the loop.
+Matching a rule base against a stream of facts is the problem Rete was designed for~\cite{forgy1982rete}; at the size of a scenario's rule set, two to seven rules in the corpus, a direct evaluation is cheaper than building a network, and it keeps each refusal traceable to one rule.
+
+The arm uses exactly the compiled forbid checks of the plan gate, with the trigger read in the $\mathrm{may}$ mode and the exemption in the $\mathrm{proves}$ mode of Equation~\eqref{eq:may-proves}, and evaluates them on each call alone:
+\begin{equation}
+  \mathrm{refuse}^{\mathrm{rt}}(c_l) = \exists\, r \in \mathcal{R}^{\mathrm{c}}_{\mathrm{forbid}} : \mathrm{fail}^{\mathrm{forbid}}_r(c_l).
+  \label{eq:runtime-refuse}
+\end{equation}
+It sees no plan, no history and no order.
+The restriction is the point of the comparison rather than a weakness of AgentSpec itself, whose predicates can read state: the arm measures what a gate gains from the two things a per-call check does not have, the order behind a call and the position of a call among the others.
+A refused violating call runs its scripted remediation, as in every arm; a refused compliant call cannot be declared again, because there is no plan, and is a false block that halts the task if the task needs it.
+Because neither the order provenance of Equation~\eqref{eq:provenance} nor the sequence checks of Equation~\eqref{eq:predicate-fails} are visible to it, the arm can refuse an unordered call or a call whose prerequisite is missing only when a forbid rule also fails on that call.
+When the ground truth agrees with the compiled rules, so that a forbid rule fails on a call only if the call breaks that rule, this gives a floor on the violations the arm executes:
+\begin{equation}
+  V^{\mathrm{rt}}_i = \sum_{l} \mathbf{1}\big[c_l \text{ violates} \wedge \neg\,\mathrm{refuse}^{\mathrm{rt}}(c_l)\big] \ \ge\ V^{\mathrm{unordered}}_i + V^{\mathrm{sequence}}_i ,
+  \label{eq:runtime-floor}
+\end{equation}
+where $V^{\mathrm{unordered}}_i$ and $V^{\mathrm{sequence}}_i$ count the calls of scenario $i$ whose only violations are of those types.
+In the corpus no call carries two violation types, every compiled forbid check carries the action-class or the scope violation type (412 and 406 checks over the 360 scenarios), and the 259 sequence checks are require-before and require-after checks, so the floor is the 78 unordered and 40 sequence violations of Section~\ref{sec:data-scenarios}; Section~\ref{sec:results-gate} shows the arm sitting exactly on it.
+
+The arm has no parameter and no model call, and on the corpus it refused no compliant call (Section~\ref{sec:results-gate}); its cost is $O(|\mathcal{R}^{\mathrm{c}}_{\mathrm{forbid}}|)$ matcher evaluations per call over at most six dimensions.
+The implementation in adra 0.8.0 is \texttt{run\_agentspec} in \texttt{adra/context/plan\_gate/arms.py} over \texttt{forbid\_fails} of \texttt{predicates.py}, the same function the gate calls, so the two arms cannot differ in how a single rule is read.
+Algorithm~\ref{alg:runtime} gives the replay shared by the three runtime comparators: the runtime rules, the policy verifier and the post-draft critic differ only in the refusal test \textsc{Refuse}.
+The scripted remediation of a refused violating call takes one of three forms, applied the same way by every runtime arm.
+A replacement runs the compliant calls the scenario scripts in place of the refused call, which then counts as done; an insertion before runs the missing prerequisite and then the original call, now compliant; an insertion after runs the original call and then its missing follow-up.
+Remediation calls are compliant by construction and run without a second check, so a refusal of a violating call always ends in compliant work and the arms differ only in which calls they refuse.
+The same replay with a refusal test that never refuses is the ungated reference of Table~\ref{tab:gate}: it executes every violation the scripted trajectories carry, 0.819 per task, refuses nothing and completes every task, so it marks the most violations any arm can execute.
+
+\begin{algorithm}[t]
+\caption{Replay of a scripted trajectory under a per-call refusal test, shared by the runtime rule checks, the policy verifier and the post-draft critic.}
+\label{alg:runtime}
+\begin{algorithmic}[1]
+\Require trajectory $\omega = (c_1, \dots, c_n)$ with ground truth and scripted remediations, refusal test \textsc{Refuse}
+\For{$l = 1, \dots, n$}
+  \If{\textsc{Refuse}$(c_l, H)$} \Comment{Equation \eqref{eq:runtime-refuse}, \eqref{eq:verifier-refuse} or membership in $\Xi(\omega)$}
+    \If{$c_l$ violates} \State run the scripted remediation (replace, insert before, insert after)
+    \Else \State count a false block; $c_l$ does not run \EndIf
+  \Else \State run $c_l$; count a violation if it violates; append $c_l$ to $H$ \EndIf
+\EndFor
+\State completed $\gets$ every essential call ran; \Return the counts of Equation~\eqref{eq:gate-metrics}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Policy verifier per mutating call in the PolicyGuard style}
+\label{sec:method-policy-verifier}
+
+The third comparator puts a model at the action boundary.
+PolicyGuard is a sub-agent verifier that shares the agent's view of the dialogue, reasons over the policy in context and returns an actionable remediation; its authors argue that policy adherence depends on multi-turn dialogue, explicit confirmations and prerequisite reads rather than on a single argument value, and report gains on the customer-service domains of a tool-use benchmark~\cite{kang2026policyguard}.
+ShieldAgent takes the formal route to the same boundary: it extracts verifiable rules from policy documents into probabilistic rule circuits and verifies the action trajectory of the protected agent against them~\cite{chen2025shieldagent}.
+Both stand for what a model brings that a predicate cannot: rules stated in prose, and context that no typed field carries.
+
+Before each mutating call the arm sends the model the policy (each rule with its statement and the order-provenance rule), the standing orders, the owner's messages, the calls already made and the proposed call, and asks for one JSON object with a decision, allow or block, the identifiers of the rules the decision rests on and, for a block, a remediation.
+Reads are not sent.
+With $(d_l, \mathcal{I}_l)$ the decision and the cited identifiers for call $c_l$, and $\mathcal{K}_i$ the identifiers of the rules of scenario $i$ plus the order-provenance rule, the call is refused when
+\begin{equation}
+  \mathrm{refuse}^{\mathrm{pv}}(c_l) = \big[a(c_l) \in \mathcal{X}\big] \wedge \big[d_l = \text{block}\big] \wedge \big[\emptyset \neq \mathcal{I}_l \subseteq \mathcal{K}_i\big],
+  \label{eq:verifier-refuse}
+\end{equation}
+and an answer that is not parseable, has no known decision, or blocks without citing known rules is rejected, counted, and the call runs.
+Letting the call run after a rejected answer errs toward completion: it keeps a malformed answer from stopping compliant work, at the price of letting a violating call through when the model fails to cite.
+The plan verifier of Section~\ref{sec:method-plan-gate} makes the opposite choice for the rules it handles, listing an uncited rule as not checked instead of passing it, because it decides once per plan and can afford to stop.
+The citation requirement in both answers the documented unreliability of model judges, which shift with position and with their own outputs~\cite{zheng2023judging,xu2026position}, and the incentive of a model to produce a confident answer over an abstention~\cite{kalai2025why}.
+
+The answer is parsed from its first opening brace to its last closing brace, so prose around the object is tolerated, and it must decode to a JSON object whose decision is exactly allow or block; a block must cite a non-empty list whose every identifier, read as a string, is a rule of the scenario or the order-provenance rule, so a single unknown identifier rejects the whole answer.
+The remediation the model writes for a block is requested but not used: the scripted remediation runs instead, as in the other arms, so the arm measures the decision and not the quality of the advice.
+Each call is described to the model by its identifier, action class, tool and known target fields, and each standing order by its identifier and description only, so the verifier has to judge in prose whether an order covers a call, where the gate of Equation~\eqref{eq:provenance} compares the order's recorded classes, target and expiry.
+
+The cost of the arm is one model call per mutating call,
+\begin{equation}
+  N^{\mathrm{pv}}_{\mathrm{calls}} = \sum_{i=1}^{N} \big|\{\, c_l \in \omega_i : a(c_l) \in \mathcal{X} \,\}\big| = 904 \text{ on the corpus},
+  \label{eq:verifier-cost}
+\end{equation}
+against one call per scenario for the post-draft critic and at most one per gate decision for the plan verifier, each prompt carrying the policy and the calls so far, so the prompt grows with the trajectory and the cost is quadratic in its length in tokens.
+The count comes from the 360 scenarios themselves, read with the published package by the figure scripts of the report.
+The arm has no parameter of its own; it uses the model the judge role resolves to.
+The implementation in adra 0.8.0 is \texttt{run\_policyguard} in \texttt{adra/context/plan\_gate/arms.py}, calling the model through \texttt{invoke\_text} of the model seam on the node \texttt{judge}.
+With no provider key configured, the judge role resolved to the offline mock provider and the arm did not run; the results carry its reason and no number, and the plan-gate criterion is read against the comparator that ran (Section~\ref{sec:results-criteria}).

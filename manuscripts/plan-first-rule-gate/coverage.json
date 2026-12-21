@@ -1,0 +1,15 @@
+{
+  "kind": "manuscript",
+  "title_support": [
+    "tab:main-results",
+    "tab:criterion",
+    "fig:main-comparison",
+    "fig:criterion",
+    "tab:false-blocks",
+    "tab:sensitivity",
+    "fig:sensitivity"
+  ],
+  "claims": {
+    "BS-2": "sec:proposed-method"
+  }
+}

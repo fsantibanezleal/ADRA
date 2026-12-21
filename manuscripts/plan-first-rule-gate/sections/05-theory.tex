@@ -1,0 +1,94 @@
+\section{Theoretical properties}
+\label{sec:theory}
+
+This section states what the gate guarantees and where its guarantees stop. Each limit is stated as a proposition because each one reappears as a measured mechanism in Section~\ref{sec:results}. Throughout, a step or call $y$ is a completion of $x$, written $x \preceq y$, when both have the same action class and tool and every field known on $x$ has the same value on $y$; a plan $P'$ is a completion of $P$ when its steps are completions of the steps of $P$, in the same order and with the same authorizations.
+
+\subsection{Soundness under unknown fields}
+
+\begin{lemma}[Kleene monotonicity]
+\label{lem:monotone}
+If $x \preceq y$, then for every matcher $\mu$, $m(\mu, x) \in \{0, 1\}$ implies $m(\mu, y) = m(\mu, x)$.
+\end{lemma}
+
+\begin{proof}
+A dimension with $m_k(\mu, x) \in \{0, 1\}$ is unrestricted or reads a field known on $x$, and that field has the same value on $y$, so $m_k(\mu, y) = m_k(\mu, x)$. If $m(\mu, x) = 0$, some dimension is $0$ on $x$ and stays $0$ on $y$, so the minimum stays $0$. If $m(\mu, x) = 1$, every dimension is $1$ on $x$ and stays $1$ on $y$.
+\end{proof}
+
+\begin{proposition}[Approval survives every completion]
+\label{prop:completion}
+If no compiled rule fails on a plan $P$ and every step of $P$ passes order provenance, the same holds for every completion $P'$ of $P$.
+\end{proposition}
+
+\begin{proof}
+A forbid rule does not fail on $x$ when $m(\mu^{\mathrm{t}}, x) = 0$ or $m(\mu^{\mathrm{u}}, x) = 1$ (Equation~\eqref{eq:forbid}); by Lemma~\ref{lem:monotone} both values carry over to the completion. A require-before rule does not fail at $s_i$ when its trigger is $0$ on $s_i$, which carries over, or when some earlier $s_j$ proves the requirement and agrees with $s_i$ on the same-target fields; proving carries over by the lemma, and agreement carries over because it only reads fields known on both steps, which keep their values. The require-after case is symmetric. A span authorization does not read the target at all, and a standing order covers a step in the proves sense, which carries over.
+\end{proof}
+
+Proposition~\ref{prop:completion} is the reason the gate reads triggers in the may sense and exemptions in the proves sense: whatever value the agent later gives to a field it left unknown, an approved plan stays compliant with the compiled rules. The opposite reading would approve a plan that some completion breaks. The guarantee covers completions, where a known field keeps its value; at execution a call can also refine a step's path prefix to a longer path, and a trigger that is $0$ on the prefix can be $1$ on the longer path. That case is why conformance re-checks forbid and require-before rules on the concrete call (Equation~\eqref{eq:allow}) instead of trusting the plan-time result.
+
+\subsection{Where false blocks come from}
+
+The price of the fail-closed reading is incompleteness: a compliant step with an unknown field is blocked whenever a proving matcher restricts that field, although its true completion passes. The next proposition shows that this, together with the other declaration errors, is the only source of false blocks when the rules themselves are right. It needs two assumptions about the scenario, not about the gate. (A1) The compiled rules agree with the ground truth on calls whose targets are fully known: a call with the true history breaks an action-class, scope or sequence rule of the ground truth exactly when a compiled check fails on it. (A2) Every request behind a compliant mutating call is recorded, either as a span of a message the plan carries or as a standing order. Call a compliant call exactly declared when the plan holds a step with its class, tool and target and a valid authorization, and the plan lists such steps in the order of their calls.
+
+\begin{proposition}[Exact declarations are never refused]
+\label{prop:exact}
+Under (A1) and (A2), if every compliant call of a scenario is exactly declared, the gate raises no violation at a step of a compliant call and conformance refuses no compliant call.
+\end{proposition}
+
+\begin{proof}
+An exactly declared step has known fields wherever its call has them, so every matcher is two-valued on it and the plan-time checks of Equations~\eqref{eq:forbid} to~\eqref{eq:same} reduce to the compiled rules on the call; the prerequisites of a compliant call precede it in the trajectory and are themselves exactly declared, so by (A1) no rule fails at its step. Its authorization passes provenance by (A2). At execution, the call is covered by its own step (Equation~\eqref{eq:cover}), the forbid rules are the same as at plan time, and the history holds the prerequisites, which ran because they are compliant and exactly declared; by (A1) no rule fails.
+\end{proof}
+
+Proposition~\ref{prop:exact} turns the false-block rate into a measure of declaration quality. Under its assumptions every refused compliant call carries a declaration error, its own or that of a step a sequence rule pairs it with, and the fail-closed reading refuses every compliant call whose error leaves a proving matcher undetermined, omits a needed citation, cites an unrecorded order or leaves the call without a covering step. If $e$ counts the compliant calls with such an effective error,
+\begin{equation}
+\label{eq:fbr-errors}
+\mathrm{FBR} = \frac{e}{\sum_k c_k},
+\end{equation}
+so no choice of compiled rules can bring the false-block rate below the share of compliant calls that the planner declares badly. The assumptions are testable: the declaration-noise experiment of Section~\ref{sec:design} repairs the scripted errors and checks whether the rate falls to zero.
+
+\subsection{What provenance and conformance cannot see}
+
+\begin{proposition}[Provenance is a check of citations]
+\label{prop:provenance}
+For a span authorization, $\mathrm{prov}(s)$ depends only on the cited message identifier and offsets and on the messages of the plan; two steps that cite the same span pass or fail together, whatever their action and target.
+\end{proposition}
+
+\begin{proof}
+The span case of Equation~\eqref{eq:provenance} reads $\mathit{msg}$, $b$, $e$ and the message text, and nothing of the step.
+\end{proof}
+
+A miscited step, one that cites the span of a message that orders a different action, therefore passes provenance. Telling that the cited words do not ask for the step requires a model of what the words ask for, which is the work of a model verifier or of a structured order language, not of an offset check.
+
+\begin{proposition}[Conformance does not count]
+\label{prop:repetition}
+Let $\mathcal{L}(P)$ be the set of call sequences $c_1 \cdots c_n$ with $\mathrm{allow}(P, c_j, c_1 \cdots c_{j-1})$ for every $j$. If $w \in \mathcal{L}(P)$ and the call $c_j$ occurs in $w$, then $w \cdot c_j \in \mathcal{L}(P)$.
+\end{proposition}
+
+\begin{proof}
+The step match of Equation~\eqref{eq:cover} and the forbid failures do not read the history, so they decide $c_j$ at the end of $w$ as they did at position $j$. A require-before failure needs that no call of the history proves the requirement on the same target; the history $w$ contains the history $c_1 \cdots c_{j-1}$ under which $c_j$ was allowed, so a proving call present then is present now.
+\end{proof}
+
+Conformance thus checks that every call is an instance of some approved step, not how many times the step runs. In the terms of refinement \cite{abadi1991refinement} and conformance checking \cite{carmona2018conformance}, the executed trajectory refines the plan up to multiplicity and order: a step can be executed twice, and steps can be executed out of plan order unless a require-before rule forbids it. An undeclared repetition of a declared call therefore runs. Closing the gap would mean consuming a step when a call matches it, which turns the stateless check into a stateful one and changes how a deployment restarts a failed call.
+
+\begin{proposition}[Follow-ups are decided only at the end]
+\label{prop:after}
+No check that must decide before each call can enforce a require-after rule by refusing calls: every finite prefix that has not yet performed the follow-up can still be extended by it.
+\end{proposition}
+
+\begin{proof}
+A require-after rule holds on a trajectory exactly when every triggered call is followed by a proving call on the same target. A prefix without the follow-up is the prefix of a compliant trajectory (append the follow-up), so refusing any call of it would refuse a call of a compliant trajectory. The property is not a safety property, and only safety properties are enforceable by truncation \cite{schneider2000enforceable}; on a finite prefix its truth value is undetermined, the third value of runtime verification \cite{bauer2011ltl3}.
+\end{proof}
+
+The gate therefore checks require-after rules on the plan, where the whole intended trajectory is visible, and accepts that an agent which states a follow-up and then skips it is not stopped. A deployment that needs the follow-up enforced must check it when the task ends, which can report the violation but cannot prevent it.
+
+\subsection{Cost}
+
+\begin{proposition}[Cost of the checks]
+\label{prop:cost}
+Let a plan have $m$ steps, let $\kappa$ bound the cost of one matcher evaluation, and let $R^{\mathrm{f}}$ and $R^{\mathrm{s}}$ be its compiled forbid and sequence rules and $O$ its standing orders. The plan-time gate costs $O\bigl(m(|R^{\mathrm{f}}| + |O|)\kappa + |R^{\mathrm{s}}| m^2 \kappa + \sigma\bigr)$, with $\sigma$ the total length of the cited spans; one conformance check after a history of $h$ calls costs $O\bigl((m + |R^{\mathrm{f}}|)\kappa + |R^{\mathrm{b}}| h \kappa\bigr)$.
+\end{proposition}
+
+\begin{proof}
+Algorithm~\ref{alg:gate} evaluates each forbid rule once per step, each sequence rule once per pair of steps, each step's authorization against at most one message or one order, and copies each cited span once. Algorithm~\ref{alg:conformance} scans the steps once for a covering step, evaluates each forbid rule once and each require-before rule once per call of the history.
+\end{proof}
+
+Over a trajectory of $n$ calls, the conformance checks cost $O\bigl(n(m + |R^{\mathrm{f}}|)\kappa + |R^{\mathrm{b}}| n^2 \kappa\bigr)$. With the handful of steps and rules of a coding task, each check costs microseconds, which Section~\ref{sec:results} measures: the gate adds no model call and no input or output to the path of a tool call. The quadratic terms come from the sequence rules alone, and a deployment with long trajectories can keep them linear by indexing the history by tool and target, which this implementation does not need at the sizes it meets.

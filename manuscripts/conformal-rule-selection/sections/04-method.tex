@@ -1,0 +1,115 @@
+\section{Proposed method: scope-gated conformal rule selection with a budget preflight}\label{sec:proposed-method}
+
+The method chains four steps, shown in Figure~\ref{fig:pipeline}: the scope layer returns $M(x)$ and $P(x)$, a base scorer ranks $P(x)$, a calibrated threshold selects the pool units that join $M(x)$, and the preflight decides how the set meets the token limit. Calibration is done once per corpus, base scorer and target, on labelled tasks that precede the tasks the threshold will serve. Every step writes its decision and its numbers into the selection record, so that a reader of the context can see why each unit is present and what was left out.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-pipeline.pdf}
+\caption{The selection pipeline. The scope table splits the corpus into the pinned rules that hold, the pool and the rules whose scope fails; the base scorer ranks the pool; the threshold calibrated on earlier tasks selects pool units; the preflight decides how the set meets the token limit without truncating it.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Scope layer}
+
+The scope layer is a decision table with one row per unit and one input column per scope dimension, evaluated with the Collect hit policy: every row whose entries hold is returned and none is chosen over another~\cite{camunda2026hitpolicy}. Exact values match exactly, repository entries are glob patterns, and an action-class entry holds when it intersects the action classes the task may take. A row is \emph{unknown} when the query leaves open a dimension that the row restricts; unknown is never enough for $M(x)$, so a query without scope fields receives only the unscoped pinned rules in the mandatory set, while the other rows stay in the pool and compete on score. The layer has two effects that matter for the results. It removes from consideration every unit whose scope fails, which on the synthetic corpus includes the near-duplicate variants of a rule written for another repository or workspace; and it guarantees the pinned rules that hold without spending any of the recall target on them. Because $M(x)$ bypasses the threshold, the calibration measures the loss of the pool only, with the hits of $M(x)$ counted as covered.
+
+\subsection{Base scorer}
+
+The base score of a pool unit is the reciprocal rank fusion~\cite{cormack2009rrf} of a lexical and a dense ranking of the pool:
+\begin{equation}\label{eq:rrf}
+s(x,u)=\sum_{c\in\{\text{bm25},\,\text{dense}\}}\frac{\mathbf 1\{r_c(x,u)\le D\}}{k+r_c(x,u)},\qquad k=60,
+\end{equation}
+where $r_c(x,u)$ is the rank of $u$ in component $c$ and $D$ is the depth of each component list (400 in the evaluation). The lexical component is BM25 in the Lucene variant with $k_1=1.5$ and $b=0.75$~\cite{robertson2009bm25,kamphuis2020bm25}, computed with BM25S~\cite{lu2024bm25s}; it ranks only the units that share at least one term with the query. The dense component encodes the query and each unit with the multilingual paraphrase model \texttt{paraphrase-multilingual-mpnet-base-v2} (768 dimensions)~\cite{reimers2020multilingual}, run locally through ONNX, and ranks by cosine similarity~\cite{karpukhin2020dpr}. Each unit is indexed with a metadata header (its source kind, path, heading trail and scope) in front of its text, in the spirit of contextual retrieval~\cite{anthropic2024contextual} but without a language model. A unit that neither component ranks has no score. The retriever can also rerank the fused list with a listwise language model judge~\cite{sun2023rankgpt}; that step needs a model provider, none was configured, and it did not run in any result of this paper. Two properties of \eqref{eq:rrf} explain much of Section~\ref{sec:discussion}: the score depends only on ranks, so units at the same rank in one component share the same score, and a unit ranked in a single component can never score above $1/(k+1)$.
+
+\subsection{Calibrated threshold}
+
+The selected set at score threshold $t$ adds to $M(x)$ every pool unit whose score is at least $t$, ties included:
+\begin{equation}\label{eq:set}
+C_t(x)=M(x)\cup\{u\in P(x):\ s(x,u)\ge t\},\qquad C_{+\infty}(x)=M(x),\quad C_{-\infty}(x)=M(x)\cup P(x),
+\end{equation}
+where $C_{-\infty}$, the full pool, also contains the unranked units. For a calibration task $i$ let $h_i=\lvert A(x_i)\cap M(x_i)\rvert$ be the applicable units in the mandatory set and $\sigma_{i1},\dots,\sigma_{im_i}$ the scores of the applicable units in the pool (an unranked one counts only in the full pool). The loss of \eqref{eq:loss} in score form is
+\begin{equation}\label{eq:score-loss}
+L_i(t)=1-\frac{h_i+\sum_{j=1}^{m_i}\mathbf 1\{\sigma_{ij}\ge t\}}{\lvert A(x_i)\rvert},
+\end{equation}
+a step function that is non-increasing as $t$ decreases and changes only at the scores $\sigma_{ij}$. With $n$ calibration tasks the empirical risk is $\hat R_n(t)=\frac1n\sum_{i=1}^n L_i(t)$, and the corrected risk of conformal risk control with the bound $B=1$ is
+\begin{equation}\label{eq:corrected}
+\tilde R_n(t)=\frac{n}{n+1}\hat R_n(t)+\frac{1}{n+1}=\frac{\sum_{i=1}^n L_i(t)+1}{n+1}.
+\end{equation}
+Conformal risk control chooses the smallest set whose corrected risk is at most $\alpha$~\cite{angelopoulos2022crc}. Here the set grows as $t$ falls, so the rule picks the largest threshold that meets the target among the candidate thresholds $S=\{+\infty\}\cup\{\sigma_{ij}\}$:
+\begin{equation}\label{eq:threshold}
+\hat t=\max\bigl\{t\in S:\ \tilde R_n(t)\le\alpha\bigr\}.
+\end{equation}
+Section~\ref{sec:theory} proves that \eqref{eq:threshold} is the conformal risk control parameter in score form. The rule has four outcomes, each recorded with its name. If $\tilde R_n(+\infty)\le\alpha$, the mandatory set alone meets the target (\emph{mandatory only}). If a finite score meets it, $\hat t$ is that score (\emph{calibrated}). If no candidate meets it, the threshold is the paper's $\lambda_{\max}$, the full pool (\emph{infeasible}). Finally, because $\tilde R_n(t)\ge 1/(n+1)$ for every $t$, no threshold can meet $\alpha$ when $1/(n+1)>\alpha$; the minimum calibration size is
+\begin{equation}\label{eq:minimum-n}
+n_{\min}(\alpha)=\Bigl\lceil \frac{B}{\alpha}-1\Bigr\rceil,
+\end{equation}
+which is 9 at $\alpha=0.1$ and 19 at $\alpha=0.05$. Below it the method returns the full pool and records the outcome as a calibration too small, or refuses to select when the caller asks for that; it never returns a threshold that the data cannot support. Uniform and window weights are computed in exact rational arithmetic, so that a corrected risk equal to $\alpha$ is never lost to rounding; recency weights use floating point with a tolerance of $10^{-12}$ on the comparison with $\alpha$. Algorithm~\ref{alg:calibrate} gives the computation as a single sweep over the distinct scores in decreasing order.
+
+\begin{algorithm}[t]
+\caption{Calibration of the score threshold by conformal risk control (weights $w_i=1$ unless a weighting is chosen).}
+\label{alg:calibrate}
+\begin{algorithmic}[1]
+\Require calibration tasks $i=1..n$ with $h_i$, $\lvert A(x_i)\rvert$, pool scores $\sigma_{ij}$; weights $w_i\ge 0$; target $\alpha$; bound $B=1$
+\State $W\gets\sum_i w_i$
+\If{$B/(W+1)>\alpha$} \Return full pool, outcome \emph{calibration too small}
+\EndIf
+\State $\ell\gets\sum_{i:\,\lvert A(x_i)\rvert>0} w_i\,(\lvert A(x_i)\rvert-h_i)/\lvert A(x_i)\rvert$ \Comment{weighted loss at $t=+\infty$}
+\If{$(\ell+B)/(W+1)\le\alpha$} \Return $\hat t=+\infty$, outcome \emph{mandatory only}
+\EndIf
+\State for each distinct score $\sigma$: $\Delta(\sigma)\gets\sum_{(i,j):\,\sigma_{ij}=\sigma} w_i/\lvert A(x_i)\rvert$
+\For{$\sigma$ in the distinct scores, in decreasing order}
+  \State $\ell\gets\ell-\Delta(\sigma)$ \Comment{every applicable unit scored $\sigma$ is now covered}
+  \If{$(\ell+B)/(W+1)\le\alpha$} \Return $\hat t=\sigma$, outcome \emph{calibrated}
+  \EndIf
+\EndFor
+\State \Return full pool, outcome \emph{infeasible}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Weights for drift}
+
+Calibration tasks are older than the tasks they serve. Two optional weightings give recent calibration tasks more influence. Recency weights halve every $h$ days of age, and window weights keep the tasks of the last $W_d$ days:
+\begin{equation}\label{eq:weights}
+w_i^{\mathrm{rec}}=2^{-a_i/h},\qquad w_i^{\mathrm{win}}=\mathbf 1\{a_i\le W_d\},
+\end{equation}
+where $a_i$ is the age of task $i$ in days at the time of the latest calibration task; the evaluation uses $h=90$ and $W_d=180$. With weights, the corrected risk takes the form of the weighted rule of conformal risk control for covariate shift, with weight 1 for the new task~\cite{angelopoulos2022crc,tibshirani2019covariate}:
+\begin{equation}\label{eq:weighted}
+\tilde R^{w}_n(t)=\frac{\sum_{i=1}^n w_i L_i(t)+B}{\sum_{i=1}^n w_i+1}.
+\end{equation}
+The weighted rule controls risk when $w_i$ is the likelihood ratio between the test and calibration distributions. Recency and window weights are not likelihood ratios, so the guarantee is not claimed for them; they are a heuristic whose effect Section~\ref{sec:results} measures. The record stores the effective sample size $(\sum_i w_i)^2/\sum_i w_i^2$ next to $n$; window weights reduce the calibration from 370 to 201 tasks in the evaluation. Both weightings keep the minimum-size rule of \eqref{eq:minimum-n} in weighted form: when $B/(\sum_i w_i+1)>\alpha$ no threshold is feasible and the full pool is returned, so a window too short to hold enough tasks never yields a threshold that its few tasks cannot support. A weight of zero removes a task from the sums, and the recorded $n$ counts only the tasks with a positive weight.
+
+\subsection{Budget preflight}
+
+The preflight receives $M(x)$, the pool members of $C_{\hat t}(x)$ in score order and the limit $B_x$, and takes the first outcome that applies (Algorithm~\ref{alg:preflight}). Let $T_{\mathrm{full}}=T(C_{\hat t}(x))$ be the tokens of the set in full text, $T_{\mathrm{cand}}=T(M(x))+\sum_{u\in C_{\hat t}\setminus M}\tau_{\mathrm{line}}(u)$ the tokens with the pool members as statement lines and $T_{\mathrm{all}}=\sum_{u\in C_{\hat t}}\tau_{\mathrm{line}}(u)$ the tokens with every unit as a statement line, where a statement line is the rule identifier, a colon and the rule title, and $\tau_{\mathrm{line}}$ counts its tokens:
+\begin{equation}\label{eq:preflight-tokens}
+T_{\mathrm{all}}\le T_{\mathrm{cand}}\le T_{\mathrm{full}}\quad\text{whenever}\quad \tau_{\mathrm{line}}(u)\le\tau(u)\ \text{for every unit}.
+\end{equation}
+\emph{Fits}: if $T_{\mathrm{full}}\le B_x$ the whole set is delivered in full text. \emph{Split required}: otherwise the preflight tries to split the task along a scope dimension. A split is offered along action classes when the task takes several classes (one part per class) or leaves them open (one part per class of the six), and along a single-valued dimension (workspace, repository, task type, environment) when the query leaves it open and the units at stake name values for it (one part per named value plus a part for any other value). Each part keeps the pinned units that hold on it and the set members whose scope does not fail on it. If every part of some dimension fits $B_x$, the outcome names the dimensions that work with the tokens of every part, and $M(x)$ alone is delivered until the task is split; this fails closed. \emph{Compressed}: if no split fits and $T_{\mathrm{cand}}\le B_x$, $M(x)$ is delivered in full text and the pool members as statement lines; if only $T_{\mathrm{all}}\le B_x$, every unit is a statement line. \emph{Escalate}: if nothing fits, $M(x)$ is delivered in full text and the task goes to its owner with every number. In no outcome is a unit of $M(x)$ dropped, and in no outcome is a member of the set removed without the outcome saying so.
+
+\begin{algorithm}[t]
+\caption{Budget preflight of a conformal selection; the set is never truncated.}
+\label{alg:preflight}
+\begin{algorithmic}[1]
+\Require query $x$, mandatory set $M$, set members $C\setminus M$ in score order, limit $B_x$
+\If{$T_{\mathrm{full}}\le B_x$} \Return \emph{fits}: deliver $M\cup C$ in full text
+\EndIf
+\For{each scope dimension $\delta$ with at least two parts}
+  \For{each part value $v$} $M_v\gets$ pinned units that hold on $x[\delta{=}v]$; $C_v\gets$ members whose scope does not fail on $x[\delta{=}v]$
+  \EndFor
+  \State $\delta$ fits when $T(M_v\cup C_v)\le B_x$ for every $v$
+\EndFor
+\If{some dimension fits} \Return \emph{split required}: deliver $M$, record the fitting dimensions and the tokens of every part
+\EndIf
+\If{$T_{\mathrm{cand}}\le B_x$} \Return \emph{compressed} (candidates): $M$ in full text, members as statement lines
+\EndIf
+\If{$T_{\mathrm{all}}\le B_x$} \Return \emph{compressed} (all): every unit as a statement line
+\EndIf
+\State \Return \emph{escalate}: deliver $M$ in full text, send the task to its owner with all numbers
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{What the record contains}
+
+A selection is useful to its reader only if its decisions can be checked. The record of a selection carries the parameters (base scorer, score name, $\alpha$, weighting with its half-life or window), the calibration (its source, $n$, the effective sample size and $n_{\min}$), the threshold with its outcome, the empirical and corrected risk at $\hat t$, and for each delivered unit the reason it is there: pinned and holding, or pool member with its score against $\hat t$. The preflight adds its outcome, the tokens of the set, of $M(x)$ and of both compressed forms, every split option with the tokens of each part, and which units were compressed. Two consequences follow. A reader can recompute whether a rule was in the set without rerunning retrieval, because the score and the threshold are both recorded. And a shortfall against the token limit always appears as a recorded outcome, which is the property that the comparison with truncation in Section~\ref{sec:results} measures.
+
+The design keeps the four steps separable on purpose. The scope layer can run without the threshold (the scope table alone is one of the compared methods), the threshold can sit on any base scorer that produces a score per unit (Section~\ref{sec:results} runs it on four), the weighting is a parameter of the calibration, and the preflight works on any set with a mandatory part. The ablation in Section~\ref{sec:ablation} removes each step in turn.

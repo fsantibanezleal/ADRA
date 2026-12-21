@@ -1,0 +1,32 @@
+\section{Limitations}
+\label{sec:limitations}
+
+The evidence of this report is bounded in six ways, and each bound names the evaluation that would lift it.
+
+\paragraph{A synthetic corpus written by the same project.}
+The rule book, the tasks, the scenarios, their difficulty tags and the rates of declaration noise were written for this evaluation by the authors of the methods it measures.
+The ground truth is computed from a latent world and checked by code independent of the methods, which rules out the leakage of labels from the methods into the data, but not a corpus that happens to suit them; Kapoor and Narayanan document across many fields how information shared between the construction of an evaluation and the method evaluated inflates reported performance~\cite{kapoor2023leakage}.
+Emulated environments are known to approximate real ones only in part: in ToolEmu's own human evaluation, 68.8\% of the failures it identifies would be valid real-world failures~\cite{ruan2023toolemu}.
+The corpus is one draw of its generator, so the intervals of Section~\ref{sec:results} measure the sampling of tasks and scenarios, not the variation between rule books.
+Real rule books, with their contradictions, stale entries and rules nobody pinned, and real task streams are the evaluation that would lift this bound.
+
+\paragraph{Model-backed components that did not run.}
+No provider key was configured, so the post-draft critic and the PolicyGuard-style verifier did not run, the reranker and the model-written headers were recorded as omitted, and the plan verifier did not run, which left 413 rules of the scenarios as not checked.
+The plan-gate criterion was therefore evaluated against one of its three comparators, and the ablation of the reranker measures nothing.
+A run with a configured provider, recorded with the model identifier of every call, is the evaluation that would complete the comparison; the harness already reports each arm that cannot run instead of a number.
+
+\paragraph{The review loop is validated, not evaluated.}
+The loop is checked on emulator pull requests with planted flaws, where its deterministic floor and its escalation rule behave as specified; its value on real pull requests with a live model, the share of real defects it finds and the share of its findings a reviewer accepts, is not measured here.
+The judge scores a criterion the model omits as 0.7, so that the mock provider returns a total; with a real model that default inflates totals, and a judge total should be read with the criteria it actually scored.
+
+\paragraph{Estimated tokens.}
+Every budget and every cost is in estimated tokens, the character count divided by four.
+The estimate is consistent across arms, so the comparisons hold, but the absolute numbers differ from the count of any real tokenizer, more so for Spanish text and code.
+
+\paragraph{The scope of the guarantees.}
+The conformal bound holds in expectation over tasks exchangeable with the calibration tasks; it says nothing about one task, and the temporal split of the evaluation shows the point estimates sitting slightly below their nominal levels.
+The plan gate verifies that a quoted span exists in an owner's message, not that it orders the step that cites it, and the scripted agent of the scenarios re-plans exactly as its script says, which a real agent may not do; how a real agent responds to a remediation message is outside this evaluation.
+
+\paragraph{One benchmark, no external one.}
+No result in this report comes from a public benchmark of agent tasks such as SWE-bench~\cite{jimenez2023swebench}, whose tests measure functional correctness rather than rule compliance, or from the compliance benchmarks cited in Section~\ref{sec:discussion-related}.
+Running the gate and the rule assembly on those benchmarks, with their own policies, is the comparison with other teams' numbers that this report cannot offer.

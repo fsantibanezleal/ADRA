@@ -1,0 +1,47 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Language-model agents now take part in everyday engineering work: they review pull requests, evaluate whether a branch can be merged, run probes against data platforms, propose fixes and operate scheduled jobs.
+Two failure modes recur in that work, and both are costly because they look like success.
+The first is the unverified claim.
+An agent states that a test suite passes, that a table has the expected row count or that a deletion is harmless, and no tool ever checked the statement.
+Kalai and Vempala show that a calibrated language model must produce a rate of such errors on facts it saw rarely in training~\cite{kalai2023calibrated}, and Kalai, Nachum, Vempala and Zhang trace the persistence of the errors to evaluation schemes that reward a confident guess over an abstention~\cite{kalai2025why}.
+Self-correction does not remove the problem by itself: iterative self-refinement can optimise the evaluator instead of the task~\cite{pan2024spontaneous}, a model judging its own output shows position and verbosity biases~\cite{zheng2023judging,xu2026position}, and the failure analysis of more than 1,600 multi-agent traces names task verification as one of three failure categories~\cite{cemri2025mast}.
+Tool-interactive critiquing~\cite{gou2024critic}, verbal reinforcement~\cite{shinn2023reflexion}, self-feedback~\cite{madaan2023selfrefine}, debate between model instances~\cite{du2023debate} and principle-based critique~\cite{bai2022constitutional} all improve some outputs, but none of them makes a deterministic check a condition of acceptance.
+
+The second failure mode is the violated rule.
+Engineering teams write down how work must be done: deploy to production only through the release pipeline, list the readers of a table before dropping it, announce a backfill before it starts.
+Agents break such rules even when the rules are in their context.
+On a benchmark of repository policies, coding agents produce functionally correct patches yet violate 43.1\% of the applicable policies, nearly half of them during intermediate steps~\cite{truong2026swecc}; on process requirements, four models follow between 38.4\% and 52.5\% of the requirements on average~\cite{ling2026process}.
+Instruction following degrades with instruction density: the best of twenty models reaches 68\% accuracy at 500 simultaneous instructions~\cite{jaroslawicz2025ifscale}.
+Long contexts lose information placed in their middle~\cite{liu2024lost} and degrade as input length grows~\cite{chroma2025contextrot}, and repository-level context files do not generally raise task success while they raise inference cost by more than 20\%~\cite{gloaguen2026agentsmd}.
+Loading every rule is therefore not an answer, and retrieving rules by similarity has its own trap: in long-horizon tool use the governing rule is retrieved at rank one for only 7\% of states~\cite{ding2026metrics}.
+When a rule does reach the agent, checking it after the action has run is too late for the actions that matter, which is why runtime enforcement~\cite{wang2026agentspec}, verifiable policy reasoning~\cite{chen2025shieldagent} and dialogue-grounded verifiers~\cite{kang2026policyguard} check actions before they run.
+Completion under policy, the share of tasks completed without any policy breach, is below two thirds of the nominal completion rate for current web agents~\cite{levy2024stwebagentbench}.
+
+ADRA is an open-source package~\cite{adra2026} that treats both failure modes as engineering problems with explicit contracts.
+For the first, it runs every task through a draft-and-refute review loop with a blocking critic: a plan, a grounding step in which read-only tools establish the facts the draft may rest on, a draft, and a critic whose deterministic rubric items run before any model and whose blocking findings decide the run.
+A run is accepted only when no blocking finding remains; it is revised at most three times, and it escalates to its owner at once when every blocking finding comes from a tool, because no revision of the text can change what a tool measured.
+For the second, ADRA assembles the rules that apply to a task before the task runs, and gates a typed plan before its first tool call.
+
+The contributions documented in this report are the following.
+\begin{enumerate}
+  \item A review loop whose critic is deterministic first and blocking, with grounded escalation, a versioned event stream and a sealed run record per run (Sections~\ref{sec:architecture} and~\ref{sec:method-loop}).
+  \item A rule-assembly layer that combines a scope decision table with pinned rules, hybrid lexical and dense retrieval fused by reciprocal ranks, a conformal threshold that bounds the expected fraction of missed rules, and a budget preflight that never truncates a calibrated set (Sections~\ref{sec:method-scope} to~\ref{sec:method-conformal}).
+  \item A plan-first rule gate that checks the provenance of every mutating step in the owner's messages and the compiled predicates of the rules before execution, and then checks every tool call against the approved plan (Section~\ref{sec:method-plan-gate}).
+  \item An evaluation harness on a synthetic corpus of 312 rule units, 640 tasks and 360 plan-gate scenarios, with acceptance criteria and thresholds written into the harness code, a grouped temporal split, paired bootstrap intervals and a reproducible recomputation (Sections~\ref{sec:data} and~\ref{sec:protocol}).
+  \item Four data contracts with JSON schemas, versions and stated missing-data behaviour, which every result in this report traverses (Section~\ref{sec:contracts}).
+\end{enumerate}
+
+The results are mixed and are reported as such.
+Conformal rule selection at risk level $\alpha=0.1$ meets its acceptance criterion: held-out recall is 0.886 with a 95\% bootstrap interval of $[0.870, 0.902]$, above the floor of 0.864, and 0.524 above the hybrid retrieval arm at matched mean tokens.
+The same comparison against hybrid retrieval with the scope layer gives $-0.006$ $[-0.012, 0.000]$: the recall gain belongs to the scope layer, not to the conformal threshold, whose contribution is a calibrated stopping rule.
+The plan-first gate executes 0.047 violations per task against 0.328 for an AgentSpec-style runtime checker, a relative reduction of 0.856 $[0.788, 0.915]$, but it refuses 10.7\% of compliant calls against a limit of 5\%, so its criterion is not met.
+The two model-backed comparators, a PolicyGuard-style verifier and ADRA's post-draft critic, did not run because no model provider was configured; no table or figure shows a value for them.
+
+The report follows the order of the content it documents.
+Section~\ref{sec:problem} states the problems formally and Section~\ref{sec:notation} collects the notation.
+Section~\ref{sec:data} describes the synthetic corpus and the four data contracts, and Section~\ref{sec:architecture} the system.
+Section~\ref{sec:methods} gives every method with its equations, pseudocode, parameters, complexity and implementation.
+Section~\ref{sec:protocol} defines the experimental protocol, Section~\ref{sec:results} the results and Section~\ref{sec:validation} how the results are known to be correct.
+Sections~\ref{sec:discussion} and~\ref{sec:limitations} discuss what the results mean and what they cannot show, and Section~\ref{sec:reproducibility} gives the commands that rebuild every number.

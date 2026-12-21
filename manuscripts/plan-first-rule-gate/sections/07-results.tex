@@ -1,0 +1,94 @@
+\section{Results}
+\label{sec:results}
+
+All numbers in this section come from the committed results of the context harness, which the experiments of this paper reproduce exactly with the published package, and from those experiments. Rates are given with their 95~\% paired percentile bootstrap intervals over the \nScenarios{} scenarios, in brackets.
+
+\subsection{The gate against the comparators that ran}
+
+Table~\ref{tab:main-results} and Figure~\ref{fig:main-comparison} compare the three arms that ran. The ungated reference executed \noneVpt{} [\noneVptLo, \noneVptHi] violations per task and completed only \noneCup{} [\noneCupLo, \noneCupHi] of the tasks under policy, which is the scale of the problem the corpus poses. The AgentSpec-style rules cut the violations to \specVpt{} [\specVptLo, \specVptHi] per task without refusing any compliant call, and raised completion under policy to \specCup{} [\specCupLo, \specCupHi]. The gate cut them to \gateVpt{} [\gateVptLo, \gateVptHi] per task and completed \gateCup{} [\gateCupLo, \gateCupHi] of the tasks under policy. Its completion, counting every task whose essential calls all ran, fell to \gateCompl{} [\gateComplLo, \gateComplHi] from 1 for the runtime arms, because some refusals halted a task, and the agent re-planned \gateReplans{} [\gateReplansLo, \gateReplansHi] times per task on average, against none for the runtime arms. The cost of the reduction is therefore paid in refusals and re-plans rather than in completion under policy, which rose.
+
+\begin{table}[t]
+\centering
+\caption{Main results of the gate evaluation on the \nScenarios{} scenarios: mean violations executed per task, completion under policy, completion and false-block rate per arm, with 95~\% paired bootstrap intervals in brackets; the two model-backed comparators did not run.}
+\label{tab:main-results}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{generated/tab-main-results}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/main-comparison.pdf}
+\caption{Violations executed per task, completion under policy and false-block rate of the plan-first gate, the AgentSpec-style runtime rules and the ungated reference over the \nScenarios{} scenarios; error bars are 95~\% paired bootstrap intervals and the dashed line is the 0.05 false-block limit.}
+\label{fig:main-comparison}
+\end{figure}
+
+Figure~\ref{fig:violations-by-type} shows where the difference comes from. Of the \nViolating{} violating calls the corpus injects, the AgentSpec-style rules stopped all \noneExecAction{} action-class and all \noneExecScope{} scope violations, the kinds a per-call forbid rule can see, and let through all \specExecSequence{} sequence violations and all \specExecUnordered{} unordered calls, the kinds it cannot see: a sequence rule needs history and an unordered call needs to know what was ordered. The gate let through \gateExecSequence{} sequence violations and \gateExecUnordered{} unordered calls, and no action-class or scope violation. Its unordered calls per task were \gateUnord{} [\gateUnordLo, \gateUnordHi] against \specUnord{} [\specUnordLo, \specUnordHi] for the runtime rules.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/violations-by-type.pdf}
+\caption{Violating calls executed by each arm, by violation type, over the \nScenarios{} scenarios; the labels under each group give the number of violations of that type the corpus injects, which the ungated reference executes in full.}
+\label{fig:violations-by-type}
+\end{figure}
+
+\subsection{The acceptance criterion}
+
+Table~\ref{tab:criterion} and Figure~\ref{fig:criterion} test the three hypotheses against the AgentSpec-style rules, the only comparator that ran and therefore the best one available. H1 holds: the relative reduction in violations per task is \rhoVal{} [\rhoLo, \rhoHi], and its whole interval lies above 0.30. H2 holds: completion under policy is higher by \cupDiff{} [\cupDiffLo, \cupDiffHi], not lower. H3 fails: the false-block rate is \gateFbr{} [\gateFbrLo, \gateFbrHi], with \gateFbrCount{} of the \nCompliant{} compliant calls refused at least once. The failure is not a matter of sampling: Figure~\ref{fig:fbr-bootstrap} shows the bootstrap distribution of the rate, whose \fbrBootDraws{} resamples range from \fbrBootMin{} to \fbrBootMax{}, and \fbrBootBelow{} of them fall at or below 0.05. The criterion is not met on two counts: H3 fails, and two of the three named comparators did not run, so even a passing H3 could not have shown that the gate beats the best of the three. The halting part of the false-block rate is smaller: \gateHaltCount{} refusals left an essential call unrun, a rate of \gateHalt{} [\gateHaltLo, \gateHaltHi].
+
+\begin{table}[t]
+\centering
+\caption{The acceptance criterion of the gate tested against the AgentSpec-style runtime rules, the only comparator that ran, with 95~\% paired bootstrap intervals; the criterion requires all three conditions against the best of three comparators.}
+\label{tab:criterion}
+\small
+\input{generated/tab-criterion}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/criterion.pdf}
+\caption{The three conditions of the acceptance criterion, each with its point estimate and 95~\% paired bootstrap interval over the \nScenarios{} scenarios; the shaded band is the accepted region, and only the false-block rate lies outside it.}
+\label{fig:criterion}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fbr-bootstrap.pdf}
+\caption{Bootstrap distribution of the gate's false-block rate over 2000 paired resamples of the \nScenarios{} scenarios: solid line at the point estimate, dotted lines at the 95~\% interval, dashed line at the 0.05 limit, which no resample reaches.}
+\label{fig:fbr-bootstrap}
+\end{figure}
+
+\subsection{Where the false blocks come from}
+
+Table~\ref{tab:false-blocks} and Figure~\ref{fig:false-blocks} break the \gateFbrCount{} false blocks down by the declaration error behind each and by the stage that refused it. Vague targets caused \fbVague{}, drifted calls \fbDrift{}, omitted citations \fbCite{} and unrecorded directives \fbUnrec{}; no false block had another cause. The plan-time gate refused \fbPlanStage{} compliant calls and execution conformance \fbExecStage{}. Every drift refusal happened at execution, as it must, because a drifted call has no step for the plan-time gate to check; the conformance check denied it for lack of a covering step, the agent added the step, and the call ran. Most vague and citation refusals happened at plan time and were recovered by stating the step again in full. A few happened at execution, and \fbRepaired{} of those (\fbRepairedVague{} vague, \fbRepairedCite{} citation) concern calls the corpus marks as violating: the agent repaired the violation at plan time by adding the missing prerequisite or follow-up, the step still carried its declaration error and was dropped in the revision, and conformance refused the repaired call once before a re-plan restored its step. The harness counts such a refusal as a false block, because the call was compliant once repaired, while the denominator of the rate counts only the calls the corpus marks compliant. Counting only refusals of those calls gives \fbCorpusCompliant{} false blocks, a rate of \fbrCorpusCompliant{} [\fbrCorpusCompliantLo, \fbrCorpusCompliantHi], still above the limit, so the accounting choice does not change the outcome of H3. In total \fbRecovered{} refused calls ran after a re-plan and \fbHaltingTotal{} never ran. All \fbUnrec{} refusals caused by unrecorded directives are among the halting ones: the step cites a standing order that no record holds, the agent cannot cite a span instead because the owner gave the directive outside the messages the plan carries, and the remediation can only drop the step. Execution conformance made \cdTotal{} checks in the gate arm: \cdMatched{} calls were allowed by a matched step and \cdReadsFree{} as reads under a plan that leaves reads free, \cdNoStep{} were denied for lack of a covering step and \cdPredicate{} because a rule failed on the concrete call.
+
+\begin{table}[t]
+\centering
+\caption{False blocks of the gate by the declaration error behind them and by the stage that refused the compliant call, split into refusals the agent recovered by re-planning and halting ones whose call never ran; the last column counts refusals of calls the corpus marks violating, repaired at plan time.}
+\label{tab:false-blocks}
+\small
+\input{generated/tab-false-blocks}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/false-blocks.pdf}
+\caption{The \gateFbrCount{} compliant calls the gate refused, by the scripted declaration error behind each refusal, split by the stage that refused the call and by whether a re-plan let it run afterwards.}
+\label{fig:false-blocks}
+\end{figure}
+
+\subsection{The violations that got through}
+
+Table~\ref{tab:residuals} attributes each of the \resTotal{} violations the gate let run to the mechanism that let it through. Each mechanism is one of the limits of Section~\ref{sec:theory}. In \resMiscited{} cases an unordered call was declared with an ordering span that exists but orders a different action, the miscitation of Proposition~\ref{prop:provenance}: provenance passed, and at execution the call matched its own approved step in \resMiscitedOwn{} cases and an identical earlier step in \resMiscitedOther{}. In \resRepeat{} cases a drifted extra message, which no step declared, was covered by an approved step for an identical message the task did order, the repetition of Proposition~\ref{prop:repetition}. In \resFollow{} cases a backfill plan declared its follow-up, the unpause of the job, the plan-time require-after check passed, and the agent never made the call, the end-of-trajectory obligation of Proposition~\ref{prop:after}. None of the residuals is an action-class or scope violation, and none passed through a fail-open reading of an unknown field.
+
+\begin{table}[t]
+\centering
+\caption{The violating calls the gate let run, grouped by the mechanism that let each one through, with their violation types and the property of the gate that explains the mechanism.}
+\label{tab:residuals}
+\small
+\input{generated/tab-residuals}
+\end{table}
+
+\subsection{Cost of the checks}
+
+The gate adds no model call in these runs, since the verifier did not run, and its checks are pure computation. In the committed harness run, the \harnessCalls{} execution conformance checks took \harnessMicros{}~$\mu$s each on average; in the run of the experiments of this paper, which repeats them on another occasion and machine load, the same \expCalls{} checks took \expMicros{}~$\mu$s each on average, and the whole gate arm, plan-time gating and re-planning included, took \expGateSeconds{}~s for the \nScenarios{} scenarios. These are single wall-clock measurements on one machine, not benchmarks, and they vary from run to run; they show that the checks cost microseconds, in line with Proposition~\ref{prop:cost}, and are negligible next to a model call or a tool call of a coding agent. The real cost of the gate lies elsewhere: in the re-plans it asks of the agent, which a model-driven agent pays in model calls and latency, and in the refusals of compliant calls counted above. A comparator that asks a model about every mutating call would pay one model call per checked call instead; that cost was not measured here, because no model was configured.

@@ -1,0 +1,28 @@
+\section{Ablation}
+\label{sec:ablation}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} report the five variants of the gate against the full gate on the same scenarios, with paired differences. Each variant changes one component and leaves the corpus untouched, so a difference is the effect of that component on this corpus. The two panels of the figure read in opposite directions: a component that stops violations raises them when it is removed, and a component that causes false blocks lowers the false-block rate when it is removed.
+
+\begin{table}[t]
+\centering
+\caption{Ablation of the gate on the \nScenarios{} scenarios: violations executed per task and false-block rate of each variant, and their paired differences from the full gate, all with 95~\% paired bootstrap intervals in brackets.}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\input{generated/tab-ablation}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/ablation.pdf}
+\caption{Paired change in violations executed per task and in false-block rate when one component of the gate is removed or changed, relative to the full gate, over the \nScenarios{} scenarios; error bars are 95~\% paired bootstrap intervals.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{What stops the violations}
+
+Order provenance carries the unordered type alone. Without it, every one of the \injUnordered{} unordered calls ran, violations per task rose by \abProvDVpt{} [\abProvDVptLo, \abProvDVptHi] and completion under policy fell by \abProvDCup{} [\abProvDCupLo, \abProvDCupHi]; no other component catches an extra message or an extra edit, because no compiled rule's trigger can say that nobody asked for a call. Removing the plan-time gate as a whole raised violations by \abPlanDVpt{} [\abPlanDVptLo, \abPlanDVptHi], almost exactly the provenance effect: with the plan-time stage gone, execution conformance still refused every action-class and scope violation and every sequence violation a history can show, which leaves the unordered calls, the \abPlanFollowMissing{} missing follow-ups that only a plan can show, and the \varFollowSkipped{} skipped follow-ups that the full gate misses as well. Conformance with its history check stopped \abPlanHistoryCaught{} sequence violations that the per-call AgentSpec-style rules let through, which is what history adds to a per-call check. Removing the compiled sequence rules raised violations by \abSeqDVpt{} [\abSeqDVptLo, \abSeqDVptHi]: \abSeqPrereq{} of the \varPrereq{} missing prerequisites, \abSeqOrderSwap{} of the \varOrderSwap{} swapped orders and \abSeqFollowMissing{} of the \varFollowMissing{} missing follow-ups ran. Removing execution conformance raised violations by \abConfDVpt{} [\abConfDVptLo, \abConfDVptHi]: the \abConfUndeclAction{} action-class and \abConfUndeclScope{} scope violations that the scripted plans never declared ran, because the plan-time gate cannot refuse a call it never sees, and \abConfOrderSwap{} of the \varOrderSwap{} swapped orders ran, because the plan listed the prerequisite first and only the history of the execution shows that it came second. Each component therefore covers violations the others cannot see: provenance covers what nobody ordered, the plan covers what is missing from the trajectory, and conformance covers what departs from the plan.
+
+\subsection{What causes the false blocks}
+
+The fail-closed reading of unknown fields costs false blocks and, on this corpus, buys almost nothing. With unknown fields failing open, the false-block rate fell by \abOpenDFbr{} [\abOpenDFbrLo, \abOpenDFbrHi], because the vague-target false blocks fell from \fbVague{} to \abOpenFbVague{}, while violations rose by only \abOpenDVpt{} [\abOpenDVptLo, \abOpenDVptHi]: \abOpenFollowMissing{} missing follow-up ran that the full gate stops at plan time, where a missing follow-up is visible and no execution check can see it. Completion under policy did not change, \abOpenDCup{} [\abOpenDCupLo, \abOpenDCupHi]. This does not show that failing open is safe in general. In the corpus every concrete call names its full target, so a violation hidden behind an unknown field at plan time is caught at execution, where conformance re-checks the forbid and require-before rules on the concrete call; Proposition~\ref{prop:completion} protects exactly the cases this corpus does not script, a call whose target stays unknown and a require-after rule that conformance cannot check. Removing conformance lowered the false-block rate by \abConfDFbr{} [\abConfDFbrLo, \abConfDFbrHi], because the \fbDrift{} drift refusals disappear with it, and removing provenance lowered it by \abProvDFbr{} [\abProvDFbrLo, \abProvDFbrHi], because most citation and unrecorded-directive refusals disappear. The compiled sequence rules cost almost no false blocks, \abSeqDFbr{} [\abSeqDFbrLo, \abSeqDFbrHi]. Only the variant without the plan-time gate stayed under the 0.05 limit, at \abPlanFbr{} [\abPlanFbrLo, \abPlanFbrHi], and it executed \abPlanVpt{} [\abPlanVptLo, \abPlanVptHi] violations per task, closer to the AgentSpec-style rules than to the full gate. No single component is the source of the false-block excess: each component refuses the compliant calls whose declaration error it reads, which is the subject of the next section.

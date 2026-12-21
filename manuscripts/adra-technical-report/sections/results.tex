@@ -1,0 +1,156 @@
+\section{Results}
+\label{sec:results}
+
+This section reports the committed results of the harness on the synthetic corpus, read from the results file by the table and figure scripts; every value below is a value of that file or of its recomputation with the published package, which agrees with it to the last digit (Section~\ref{sec:validation}).
+Rule selection is read on the 270 held-out tasks, gating on the 360 scenarios, and every interval is the 95\% paired bootstrap interval of Section~\ref{sec:protocol-statistics}.
+Two model-backed comparators of the gate did not run, and the reranker of the hybrid arms was recorded as omitted, because no provider key was configured; neither has a number anywhere in this section.
+
+\subsection{Rule selection}
+\label{sec:results-selection}
+
+Table~\ref{tab:retrieval} gives the recall of the applicable rules for every selection arm.
+At the 4000-token budget the hybrid arm with the scope layer reaches 0.801 [0.782, 0.821] and the scope decision table alone 0.791 [0.766, 0.816], a difference of $+0.010$ [$-0.016$, $+0.035$] that the interval does not separate from zero; the static set reaches 0.565, BM25 alone 0.257 and the hybrid arm without the scope layer 0.314.
+The scope layer is the largest single effect in the table: it adds 0.367 [0.352, 0.382] to BM25 and 0.487 [0.467, 0.506] to the hybrid arm at 4000 tokens (Table~\ref{tab:paired}).
+Without it, a text ranking has no access to the rules that apply because of where the task runs or what it does, the pinned and scoped rules whose text shares nothing with the task; with it, those rules come first as the mandatory set, which is also why every arm with the scope layer has a mean reciprocal rank of 1.000 and every arm without it stays near 0.4.
+At 8000 tokens the hybrid arm with the scope layer reaches 0.970, while the scope decision table stops at 0.826 because it runs out of rows that hold with a restricted dimension: it spends 4739 of the 8000 tokens and has nothing more to add.
+
+Recall at a budget rewards spending it.
+At matched mean tokens, about 957 tokens per task, the order changes: the scope decision table keeps 0.673, while the hybrid arm with the scope layer drops to 0.560 and is indistinguishable from the static set at the same cost, a difference of $-0.004$ [$-0.025$, $+0.016$].
+Figure~\ref{fig:recall-tokens} shows the whole trade-off: the recall of each arm against its mean tokens at the curve depths, with the three conformal arms as points.
+The scope table climbs fastest at small budgets and then flattens; the hybrid arm with the scope layer starts at the same mandatory set, 0.392 at 261 tokens, crosses the table's curve near 4000 tokens and keeps climbing to 0.990 at 160 candidates and 7989 tokens.
+The cold-start subset, the 28 held-out tasks whose applicable set holds a rule created after the cutoff, gives the same ordering: 0.830 for the hybrid arm with the scope layer, 0.800 for the scope table and 0.628 for the static set at 4000 tokens.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/recall_tokens.pdf}
+\caption{Recall of the applicable rules against the mean estimated tokens of the assembled rules on the 270 held-out tasks, for six selection arms at the curve depths 0 to 160, and for the three conformal arms as points with their 95\% intervals; the token axis is logarithmic.}
+\label{fig:recall-tokens}
+\end{figure}
+
+\input{generated/retrieval}
+
+Figure~\ref{fig:reason-class} breaks recall down by the reason a rule applies.
+The static set recovers scope matches (0.667) and action-class rules (0.851) and no triggered rule at all, since it never reads the task text.
+The scope table adds part of the triggered rules only through their scope, 0.475 for lexical and 0.531 for semantic triggers.
+BM25 with the scope layer recovers lexical triggers (0.756) and no semantic trigger, as expected of a method that matches tokens; the dense component is what reaches semantic triggers, 0.589 in the hybrid arm with the scope layer, which leads on lexical (0.880), semantic and sequence (0.843) triggers and trails the table by 0.083 on scope matches.
+Table~\ref{tab:tags} reads the same results by difficulty tag.
+Hidden scope fields cost the scope table most: its recall falls to 0.559 on the 83 held-out tasks that hide a field, where the hybrid arm with the scope layer keeps 0.738, because the text still names the situation the hidden field would have settled.
+Lexical mismatch costs BM25 most (0.438 with the scope layer) and, among the text rankings with the scope layer, the hybrid arm least (0.725).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/reason_class.pdf}
+\caption{Recall at 4000 tokens on the held-out tasks by the reason a rule applies to the task, for five selection arms, with 95\% bootstrap intervals; a reason class with zero recall for an arm is a class the arm cannot see.}
+\label{fig:reason-class}
+\end{figure}
+
+\input{generated/tags}
+
+The ablations of Figure~\ref{fig:ablation} remove one component of the hybrid arm at a time.
+With the scope layer, removing the dense component costs the most at 4000 tokens, $-0.147$ [$-0.169$, $-0.127$], followed by the headers, $-0.033$ [$-0.046$, $-0.021$], and BM25, $-0.022$ [$-0.034$, $-0.009$]; at matched mean tokens the first two differences vanish ($-0.005$ and $+0.001$, both intervals containing zero), and only BM25 keeps a cost, $-0.025$ [$-0.036$, $-0.015$].
+The dense component therefore matters mostly by supplying candidates: without it, BM25 returns only units that share a term with the task, and the arm spends 2385 tokens of its 4000.
+Removing the reranker changes nothing, because the reranker was omitted in every arm for lack of a model: the full arm and the arm without reranking are the same ranking, and the ablation measures nothing about RankGPT.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/ablation.pdf}
+\caption{Ablation of the hybrid arm on the held-out tasks: recall at 4000 tokens of the full arm and of the arm without one of its components, with and without the scope layer (filled and open markers), with 95\% bootstrap intervals.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Conformal rule selection}
+\label{sec:results-conformal}
+
+The calibration on the 370 tasks before the cutoff gives the thresholds of Table~\ref{tab:conformal}, and Figure~\ref{fig:crc-risk} shows how they are reached: the corrected risk of Equation~\eqref{eq:crc} falls as the threshold on the fused score decreases, and each $\hat\lambda$ is the first threshold at which it crosses its level.
+At $\alpha = 0.10$ the threshold is $\hat\lambda = 0.0078125 = 1/128$, the fusion score that rank 68 in one component list contributes on its own, with a corrected risk of 0.0985 and an empirical risk of 0.0961 on the calibration tasks.
+On the held-out tasks the recall of the conformal set at $\alpha = 0.10$ is 0.886 [0.870, 0.902], above the limit of 0.864 that the binomial half-width allows and below the nominal 0.9 by 0.014, with an interval that contains 0.9.
+The same pattern holds at the other levels: 0.941 against 0.95 at $\alpha = 0.05$ and 0.792 against 0.80 at $\alpha = 0.20$, each above its limit (Figure~\ref{fig:conformal-alpha}).
+All three point estimates sit slightly below their nominal level, which is what the temporal split predicts for a guarantee that assumes exchangeability; the recency weighting moves the held-out recall at $\alpha = 0.10$ to 0.897 [0.881, 0.912] for 175 more tokens per task, and the window weighting to 0.888.
+On the 28 cold-start tasks the recall at $\alpha = 0.10$ is 0.904 [0.865, 0.939].
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/crc_risk.pdf}
+\caption{Conformal risk control on the 370 calibration tasks: the empirical and the corrected missed fraction of applicable rules against the threshold on the fused score, decreasing to the right, with the calibrated threshold marked at the three risk levels.}
+\label{fig:crc-risk}
+\end{figure}
+
+\input{generated/conformal}
+
+The price of the guarantee is the size of the set.
+At $\alpha = 0.10$ the conformal set holds 79.1 units and 5780 tokens on average, more than the 4000-token budget on every held-out task.
+Figure~\ref{fig:preflight} shows what the preflight does with that: at 4000 tokens no set fits, 13 tasks get the mandatory set with split options, and 257 get compressed statement lines for the whole set; at 8000 tokens 257 sets fit in full text, 11 need a split and 2 are compressed; no task escalates at either budget.
+No set is truncated in any case, and every pinned rule in scope is present in every outcome.
+At $\alpha = 0.20$ the set shrinks to 56.5 units and 4143 tokens, and 145 sets fit the 4000-token budget.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/conformal_alpha.pdf}
+\caption{Conformal arms on the held-out tasks: (a) recall with its 95\% interval against the target $1-\alpha$ and the limit that subtracts the binomial half-width, and (b) the mean tokens of the conformal set against the two budgets of the evaluation.}
+\label{fig:conformal-alpha}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/preflight.pdf}
+\caption{Outcome of the budget preflight for every conformal arm on the 270 held-out tasks at 4000 and 8000 tokens: the set fits in full text, needs a scope split, is delivered as compressed statement lines, or escalates to the owner.}
+\label{fig:preflight}
+\end{figure}
+
+Figure~\ref{fig:matched} compares each conformal arm with the hybrid arms at the conformal arm's own mean tokens.
+Against the hybrid arm without the scope layer, the conformal arm at $\alpha = 0.10$ gains 0.524 [0.503, 0.544] at a cutoff of 77 units, far above the 0.10 the criterion asks.
+Against the hybrid arm with the scope layer, cut at 74 units to the same mean tokens, the difference is $-0.006$ [$-0.012$, $+0.000$]: the conformal set is no better than a fixed cut of the same scope-gated ranking at the same cost, and at $\alpha = 0.05$ and with the weighted variants the interval lies just below zero.
+The gain over hybrid retrieval is therefore carried by the scope layer, and what the conformal threshold adds is not recall at a given cost but the choice of the cost, calibrated so that the expected missed fraction stays at the level, with a statement that holds on new tasks under exchangeability.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/matched.pdf}
+\caption{Recall difference between each conformal arm and the two hybrid arms at matched mean tokens on the held-out tasks, with the cutoff $k_m$ of the hybrid arm and the paired bootstrap 95\% interval; the dashed line is the gain the conformal criterion requires.}
+\label{fig:matched}
+\end{figure}
+
+\subsection{Plan gating}
+\label{sec:results-gate}
+
+Table~\ref{tab:gate} and Figure~\ref{fig:gate-arms} give the gating results on the 360 scenarios.
+Ungated, the scripted agent executes 0.819 violations per task and completes under policy 0.339 of its tasks.
+The runtime rule checks bring the violations to 0.328 [0.278, 0.381] with no false block and full completion, and the plan-first gate to 0.047 [0.028, 0.069], a relative reduction of 0.856 [0.788, 0.915] against the runtime checks and a gain in completion under policy of 0.214 [0.164, 0.264], to 0.908.
+The gate pays for it in false blocks: it refuses 134 of the 1258 compliant calls, a rate of 0.107 [0.090, 0.124], twice the 0.05 the criterion allows.
+Most of those refusals are recovered by a re-plan: 16 compliant calls, a halting rate of 0.013, were needed by their task and never ran, which is why completion falls from 1.000 to 0.956; the gate re-plans 0.889 times per task on average.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/gate_arms.pdf}
+\caption{Gating arms that ran on the 360 scenarios: violations per task, completion under policy, completion and false-block rate with 95\% bootstrap intervals; the dashed line marks the false-block limit of the gate criterion.}
+\label{fig:gate-arms}
+\end{figure}
+
+\input{generated/gate}
+
+Figure~\ref{fig:gate-causes} explains both numbers.
+The runtime checks execute exactly the 78 unordered and 40 sequence violations of the corpus and stop every action-class and scope violation, the floor of Equation~\eqref{eq:runtime-floor}.
+The gate stops all but 15 unordered and 2 sequence violations, and the figure scripts replay the gate to say which ones pass.
+Fourteen of the unordered calls that pass cite the sentence of another, ordered call, which the gate verifies as a real span of an owner's message but cannot tell from the right one; the fifteenth repeats a message step the plan declared, with the same tool and target, and conformance matches it to that step.
+The two sequence violations are backfills whose plan declared the follow-up unpause that the trajectory then never ran: a require-after check holds on the plan and cannot fail on any single call.
+The false blocks are all attributed to a declaration noise of the scenario, none to the category of other causes: 45 to vague steps that leave out a target field and so fail a reading that needs the field known (an exemption, a prerequisite, a follow-up or a standing order), 44 to drift, calls the plan did not declare, denied by conformance and then re-planned, 30 to omitted citations, and 15 to orders given outside the recorded messages, all 15 of the corpus.
+Each of these causes is a property of how the agent declared its plan rather than of the rules the gate enforces, which places the remedy in the declaration; Section~\ref{sec:discussion} returns to it.
+The plan verifier did not run, so the 413 rules of the scenarios that no predicate expresses were listed as not checked and none was counted as passed; 1483 conformance checks ran, at 21 microseconds each.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/gate_causes.pdf}
+\caption{Plan gating on the 360 scenarios: (a) false blocks of the plan-first gate by the declaration noise of the refused call, and (b) executed violations by type for the three arms that ran.}
+\label{fig:gate-causes}
+\end{figure}
+
+\subsection{Acceptance criteria}
+\label{sec:results-criteria}
+
+Table~\ref{tab:criteria} gives both criteria with every check, as the harness evaluated them.
+The conformal criterion is met: the held-out recall at $\alpha = 0.10$ of 0.886 reaches the limit of 0.864, the gain over the hybrid retrieval arm at matched mean tokens is 0.524, and its interval [0.503, 0.544] excludes zero.
+The criterion compares with the hybrid arm without the scope layer, and the comparison with the hybrid arm with the scope layer, reported next to it, shows no gain; both statements belong to the result.
+The plan-gate criterion is not met.
+Two of its three checks pass against the runtime rule checks, the only comparator that ran, with a relative reduction of 0.856 against the required 0.30 and a completion under policy 0.214 higher instead of at most 0.02 lower; the false-block rate of 0.107 fails the 0.05 limit.
+The criterion names a PolicyGuard-style verifier and ADRA's post-draft critic among the comparators; neither ran, so the criterion as evaluated is the criterion against one comparator, and the table says so.
+
+\input{generated/criteria}

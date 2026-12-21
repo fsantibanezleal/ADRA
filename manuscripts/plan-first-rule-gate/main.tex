@@ -1,0 +1,40 @@
+\documentclass[11pt]{article}
+\newcommand{\doctype}{Preprint}
+\newcommand{\docversion}{v0.01}
+\newcommand{\docdate}{21 December 2026}
+\newcommand{\versiondoi}{}
+\newcommand{\conceptdoi}{}
+\newcommand{\docrepo}{github.com/fsantibanezleal/ADRA}
+\newcommand{\docscope}{ADRA: rule context assembly and plan gating for coding agents}
+\newcommand{\shorttitle}{Plan-first rule gate with order provenance}
+\input{../shared/base.tex}
+\input{generated/numbers.tex}
+\newcommand{\unk}{\bot}
+\newcommand{\Kl}{\mathbb{K}}
+\newcommand{\Ind}{\mathbf{1}}
+\newcommand{\fn}[1]{\mathrm{#1}}
+\title{A plan-first rule gate with order provenance for coding agents: 86~\% fewer executed violations than per-call runtime rules on a synthetic corpus, with a false-block rate of 10.7~\%, above its 5~\% limit, caused by plan declaration errors}
+\author{Felipe Santib\'a\~nez-Leal\,\orcidlink{0000-0002-0150-3246}}
+\date{\docdate}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\headerblock
+\input{sections/00-abstract}
+
+\input{sections/01-introduction}
+\input{sections/02-related-work}
+\input{sections/03-problem}
+\input{sections/04-method}
+\input{sections/05-theory}
+\input{sections/06-design}
+\input{sections/07-results}
+\input{sections/08-ablation}
+\input{sections/09-discussion}
+\input{sections/10-limitations}
+\input{sections/11-reproducibility}
+\input{sections/12-conclusions}
+
+\bibliographystyle{plainurl}
+\bibliography{references}
+\end{document}

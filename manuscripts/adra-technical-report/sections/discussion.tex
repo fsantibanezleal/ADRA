@@ -1,0 +1,47 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The results answer three questions about ADRA's rule machinery and leave a fourth, about the review loop, to the evaluations of Section~\ref{sec:limitations}.
+This section reads each answer against the design choices of Section~\ref{sec:methods} and states what a team that adopts the package should take from it.
+
+\subsection{Where the recall of rule selection comes from}
+\label{sec:discussion-selection}
+
+The largest effect in the selection results is the scope layer, a deterministic table with no parameter.
+It adds between 0.37 and 0.49 of recall to every text ranking at 4000 tokens, and at matched mean tokens the scope table alone is the best arm of the evaluation.
+The reason is structural rather than statistical: most applicable rules in an engineering rule book apply because of where a task runs and what it does, not because of the words the task uses, and no ranking of text can recover a rule whose text shares nothing with the task.
+A decision table makes each inclusion inspectable, row by row and entry by entry, which is the property Rudin argues a high-stakes decision should have instead of an explanation produced after the fact~\cite{rudin2019stop}; a rule that the agent must obey is such a decision.
+Text retrieval earns its place on the triggered rules, the ones that apply because of the situation the task describes: there the dense component reaches semantic triggers that neither the table nor BM25 can see, and the hybrid arm with the scope layer is the only arm above 0.5 on every reason class.
+A team that adopts the package should therefore invest first in the scope fields of its rules and of its tasks, and second in retrieval.
+The hidden-scope tag shows the cost of not doing so: the table loses a third of its recall when one or two scope fields are missing from the query, while the hybrid arm loses less because the text still names the situation.
+
+\subsection{What the conformal threshold adds}
+\label{sec:discussion-conformal}
+
+The conformal arm meets its criterion against hybrid retrieval and shows no gain against a fixed cut of the same scope-gated ranking at the same cost.
+Both statements are correct and they are not in tension.
+A fixed cut at 74 units recovers as much as the conformal set at $\alpha = 0.10$, but nothing tells an operator to cut at 74 units, and the right cut changes with the rule book, the task mix and the level of risk the team accepts.
+The conformal threshold is the procedure that finds the cut from past tasks with a stated bound on the expected missed fraction; the held-out recall of 0.886 against the nominal 0.9 shows the bound holding within sampling error under a temporal shift, and the recency weighting shows how to buy back the gap.
+The evaluation also shows the price: a set calibrated for 90\% recall costs about 5800 tokens, beyond a 4000-token budget on every held-out task.
+The preflight turns that conflict into a decision the record shows, compressed statement lines for 257 tasks and a scope split for 13, instead of a silent truncation that would void the guarantee.
+Whether compressed statement lines carry enough of a rule for an agent to follow it is a question about agents that this evaluation cannot answer.
+
+\subsection{What the plan gate trades}
+\label{sec:discussion-gate}
+
+The plan-first gate removes 86\% of the violations that per-call runtime rules let through, because two of the four violation types, calls nobody ordered and calls out of sequence, are invisible to a check that sees one call at a time.
+Order provenance is the part of the gate that no runtime rule can replace, and it is cheap: a span check and a standing-order lookup per mutating step, 21 microseconds per conformance check.
+The gate fails its criterion on false blocks, and the causes of Figure~\ref{fig:gate-causes} say what to change.
+Every false block is attributed to a defect of the declaration: a step that leaves out its target, a call outside the plan, a missing citation, an order given outside the recorded messages.
+The fail-closed reading of unknown fields is what turns a vague step into a refusal, and it is deliberate; relaxing it would let an unknown target earn an exemption, which is the failure the gate exists to prevent.
+The remedy belongs in front of the gate: a declaration step that fills the target fields from the task and the tool before the plan is gated, and a requirement that every directive the agent acts on be recorded as an owner message or a standing order.
+Of the 134 false blocks, 118 were recovered by a re-plan, so the cost the owner sees is a revision round in most cases and a halted task in 16; the criterion counts recovered refusals on purpose, because a revision round has a cost, and it is evaluated as written.
+The 14 miscited calls that pass point to the gate's other boundary: it verifies that a quoted span exists in an owner's message, not that the span orders that call, and closing that gap needs the plan verifier or a structured link from each ordering sentence to the action it orders.
+
+\subsection{Relation to evaluations of agents and to governance}
+\label{sec:discussion-related}
+
+Benchmarks of coding agents judge a patch by its tests~\cite{jimenez2023swebench}, and the compliance studies that followed show what that leaves out: agents violate repository policies in intermediate steps~\cite{truong2026swecc}, follow about half of the process requirements they are given~\cite{ling2026process}, and almost never retrieve a repository's contribution rules by themselves~\cite{yang2026contribution}.
+That last finding is the strongest argument for assembling rules before a task rather than expecting an agent to look for them, and for gating the plan rather than trusting the agent to apply what it found.
+Emulated environments make such risks testable at scale; ToolEmu emulates tools with a model and reports that most of the failures it finds are realistic~\cite{ruan2023toolemu}, where ADRA's emulator and scenarios are deterministic, which trades realism for exact reproducibility of every number in this report.
+The risk-management profile for generative systems published by NIST lists confabulation and information integrity among the risks an organisation must manage~\cite{nist2024genai}; the grounded escalation of the review loop, the record of every tool result and the provenance requirement of the gate are concrete controls for those risks, each with a record an auditor can read.

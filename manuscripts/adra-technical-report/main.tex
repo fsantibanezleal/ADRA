@@ -1,0 +1,59 @@
+\documentclass[11pt]{article}
+\newcommand{\doctype}{Technical report}
+\newcommand{\docversion}{v0.09.000}
+\newcommand{\docdate}{\today}
+\newcommand{\versiondoi}{}
+\newcommand{\conceptdoi}{}
+\newcommand{\docrepo}{github.com/fsantibanezleal/ADRA}
+\newcommand{\docscope}{Grounded review runs, rule assembly and plan gating for engineering agents}
+\newcommand{\shorttitle}{ADRA technical report}
+\input{../shared/base.tex}
+\usepackage{makecell}
+\setlength{\belowcaptionskip}{4pt}
+\setlength{\LTcapwidth}{\textwidth}
+\renewcommand{\arraystretch}{1.08}
+
+\title{ADRA: grounded review runs and rule assembly for engineering agents, with conformal rule selection meeting its held-out recall floor and a plan-first rule gate that cuts violations but exceeds its false-block limit}
+\author{Felipe Santib\'a\~nez-Leal\,\orcidlink{0000-0002-0150-3246}}
+\date{\docdate}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\headerblock
+
+\begin{abstract}
+Engineering agents that review pull requests, change data pipelines or operate production jobs fail in two recurrent ways: they state conclusions that no tool has checked, and they act against written rules that never reached their context or were never checked before the action ran.
+ADRA, an open-source Python package, addresses both.
+Its review loop plans, grounds the task in read-only tool results, drafts, and hands the draft to a blocking critic whose deterministic rubric items run before any model; a run is accepted only when no blocking finding remains, is revised at most three times, and escalates at once when every blocker comes from a tool.
+Every step is an event of a versioned run contract, and every run leaves a sealed record.
+Its rule assembly takes the pinned rules from a scope decision table, ranks the rest with BM25 and dense retrieval fused by reciprocal ranks, keeps the units above a threshold calibrated by conformal risk control, and fails closed when the set exceeds the token budget.
+A plan-first gate checks a typed plan against compiled rule predicates and the provenance of each mutating step in the owner's messages, then checks every tool call against the approved plan.
+On a synthetic corpus of 312 rules and 640 tasks, conformal selection at risk level 0.1 reaches held-out recall 0.886 (95\% interval 0.870 to 0.902) against a floor of 0.864, and 0.524 above hybrid retrieval at matched mean tokens; against hybrid retrieval with the scope layer the difference is $-0.006$ ($-0.012$ to $0.000$), so the scope layer carries the gain.
+On 360 scripted scenarios the gate executes 0.047 violations per task against 0.328 for runtime rule checks, but refuses 10.7\% of compliant calls, above its 5\% limit.
+The model-backed comparators did not run.
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/problem}
+\input{sections/notation}
+\input{sections/data}
+\input{sections/architecture}
+\input{sections/methods-review}
+\input{sections/methods-selection}
+\input{sections/methods-gate}
+\input{sections/protocol}
+\input{sections/results}
+\input{sections/validation}
+\input{sections/discussion}
+\input{sections/limitations}
+\input{sections/reproducibility}
+\input{sections/conclusions}
+
+\bibliographystyle{plainurl}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

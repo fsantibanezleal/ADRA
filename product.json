@@ -63,8 +63,8 @@
     "adra.context.plan_gate.scenarios.load_scenarios"
   ],
   "manuscripts": [
-    {"kind": "technical-report", "concept_doi": "", "title": "ADRA technical report", "version": "0.09.000", "covers": ["BS-1", "BS-2"]},
-    {"kind": "manuscript", "concept_doi": "", "title": "Scope-gated conformal rule selection", "version": "1.0", "covers": ["BS-1"]},
-    {"kind": "manuscript", "concept_doi": "", "title": "Plan-first rule gate with order provenance", "version": "1.0", "covers": ["BS-2"]}
+    {"kind": "technical-report", "concept_doi": "", "title": "ADRA: grounded review runs and rule assembly for engineering agents, with conformal rule selection meeting its held-out recall floor and a plan-first rule gate that cuts violations but exceeds its false-block limit", "version": "0.09.000", "covers": ["BS-1", "BS-2"]},
+    {"kind": "manuscript", "concept_doi": "", "title": "Scope-gated conformal rule selection with a fail-closed budget preflight: the scope layer carries the recall gain and the calibrated threshold sets the operating point", "version": "0.01", "covers": ["BS-1"]},
+    {"kind": "manuscript", "concept_doi": "", "title": "A plan-first rule gate with order provenance for coding agents: 86 % fewer executed violations than per-call runtime rules on a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit, caused by plan declaration errors", "version": "0.01", "covers": ["BS-2"]}
   ]
 }

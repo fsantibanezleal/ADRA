@@ -1,0 +1,219 @@
+\subsection{Scope decision table with pinned rules}
+\label{sec:method-scope}
+
+The scope decision table is the deterministic layer of rule assembly and the part of it that never depends on wording.
+Every rule unit is one row of a decision table in the sense of the Decision Model and Notation standard~\cite{omg2024dmn}: its input columns are the five scope dimensions, workspace, repository, task type, environment and action classes, and an empty entry means ``any''.
+The hit policy is \emph{collect}: every row whose entries hold is returned, and no row is chosen over another, which is the right policy for rules, since two rules that both apply must both be respected.
+Matching many rules against many facts is the long-standing concern of production systems, which Rete solves with a shared discrimination network~\cite{forgy1982rete}; a rule book of a few hundred units with five columns does not need one, and ADRA evaluates every row directly, which keeps the decision of every row inspectable.
+
+Each entry is evaluated with three outcomes.
+For dimension $j$ with allowed values $\Theta_j(u)$ on unit $u$ and value $\theta_j(q)$ on the query,
+\begin{equation}
+  e_j(u, q) = \begin{cases}
+    \text{holds} & \text{if } \Theta_j(u) = \emptyset \text{ or } \theta_j(q) \text{ matches } \Theta_j(u),\\
+    \text{unknown} & \text{if } \Theta_j(u) \neq \emptyset \text{ and } \theta_j(q) \text{ is empty},\\
+    \text{fails} & \text{otherwise},
+  \end{cases}
+  \label{eq:scope-entry}
+\end{equation}
+where ``matches'' is equality for workspaces, task types and environments, a glob match for repositories, and a non-empty intersection for action classes, since a task may take several.
+A row fails when any entry fails, is unknown when no entry fails and some entry is unknown, and holds otherwise.
+The mandatory set is the set of pinned rows that hold, ordered by specificity, the number of dimensions the unit restricts, and then by identifier:
+\begin{equation}
+  M(q) = \{\, u \in \mathcal{U}_t : \mathrm{pinned}(u) \wedge \forall j,\ e_j(u, q) = \text{holds} \,\}, \qquad
+  \nu(u) = \big|\{\, j : \Theta_j(u) \neq \emptyset \,\}\big|.
+  \label{eq:mandatory}
+\end{equation}
+Unknown is never enough for the mandatory set: a query with no scope fields gets only the unscoped pinned rules, and a pinned rule scoped to production is not forced onto a task that does not say where it runs.
+That choice is deliberate in both directions; the corpus hides scope fields from 30\% of its queries precisely to measure what it costs.
+
+The table is used in two ways.
+As a selection arm of its own, it returns $M(q)$ followed by the non-pinned rows that hold with at least one restricted dimension, ordered by specificity; an unscoped non-pinned row says nothing about the query and is not collected.
+As a layer under the other arms, it removes the rows that fail from the candidate pool before any ranking, keeps the unknown rows, and puts $M(q)$ first.
+Either way, the budget is applied by Algorithm~\ref{alg:scope}: the mandatory set goes in whole whatever the budget, and if it alone exceeds the budget the selection fails closed with exactly $M(q)$; otherwise the ranked candidates are taken in order, a unit that fits is taken whole, and a unit that does not fit is listed as dropped while the walk continues, so that a long unit near the top does not block shorter units further down.
+Formally, with the candidates $u_{(1)}, u_{(2)}, \dots$ in rank order, unit $u_{(i)}$ is selected when
+\begin{equation}
+  T(M(q)) + \sum_{l < i,\ u_{(l)} \in S} \tau(u_{(l)}) + \tau(u_{(i)}) \le B ,
+  \label{eq:fill}
+\end{equation}
+and the selection is fail-closed when $T(M(q)) > B$.
+
+The static set, the reference arm of the matched-token comparisons, is built from the same table: it loads the pinned units and the instruction files whose workspace and repository hold, in the order a coding agent loads them, unscoped files first, then workspace files, then repository files.
+It stands for what an agent does today when it reads every instruction file of a repository into its context, the practice whose cost and benefit Gloaguen and co-authors measured on coding tasks~\cite{gloaguen2026agentsmd}.
+
+The table has no tunable parameter: no weight, no threshold, no learned component.
+Its cost is one pass over the rows, $O(5\,|\mathcal{U}_t|)$ entry evaluations per query plus the glob matches of the repository column, followed by a sort of the rows that hold; the budget fill is linear in the number of candidates.
+The implementation is \texttt{adra/context/scope.py} (the table) and \texttt{adra/context/selection.py} (the arms and the budget fill), and the selection is an instance of the \texttt{adra-context} contract with every mandatory, selected and dropped unit and its tokens.
+
+\begin{algorithm}[t]
+\caption{Scope decision table with the budget fill shared by every selection arm; the ranking step is the scope table itself or a retrieval arm over the scope-gated pool.}
+\label{alg:scope}
+\begin{algorithmic}[1]
+\Require query $q$ with budget $B$, units $\mathcal{U}_t$, a ranking method
+\For{$u \in \mathcal{U}_t$}
+  \State evaluate $e_j(u, q)$ for the five dimensions; status $\gets$ fails, unknown or holds
+\EndFor
+\State $M \gets$ pinned units that hold, ordered by $(-\nu(u), \mathrm{id})$
+\State pool $\gets \{u : \text{status}(u) \neq \text{fails}\} \setminus M$
+\State $(u_{(1)}, u_{(2)}, \dots) \gets$ \textsc{Rank}(pool, $q$)
+\If{$T(M) > B$} \State \Return fail-closed selection with $M$ only \EndIf
+\State $S \gets M$; used $\gets T(M)$
+\For{$i = 1, 2, \dots$}
+  \If{used $+ \tau(u_{(i)}) \le B$} \State $S \gets S \cup \{u_{(i)}\}$; used $\gets$ used $+ \tau(u_{(i)})$
+  \Else \State record $u_{(i)}$ as dropped for budget \EndIf
+\EndFor
+\State \Return selected $S$ with tokens, ranks and reasons
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Hybrid lexical and dense retrieval}
+\label{sec:method-hybrid}
+
+The scope table knows where a rule applies, but not which situation a task is in: a rule about backfills applies to a task that asks to ``repopulate old periods'' only if something reads the meaning of the text.
+Hybrid retrieval ranks the units of the scope-gated pool by their textual relevance to the task, combining a lexical ranking that matches exact tokens with a dense ranking that matches meaning, and fusing the two by their ranks.
+
+The lexical component is BM25 from the probabilistic relevance framework~\cite{robertson2009bm25}, in the Lucene variant that drops the $(k_1+1)$ factor of the numerator~\cite{kamphuis2020bm25}, as implemented by the eager sparse scoring of \texttt{bm25s}~\cite{lu2024bm25s}:
+\begin{equation}
+  \begin{aligned}
+    \mathrm{BM25}(u, q) &= \sum_{w \in q} \mathrm{IDF}(w)\, \frac{f(w, u)}{f(w, u) + k_1\left(1 - b + b\,\dfrac{|u|}{\overline{|u|}}\right)},\\
+    \mathrm{IDF}(w) &= \ln\!\left(1 + \frac{N_{\mathcal{U}} - n(w) + 0.5}{n(w) + 0.5}\right),
+  \end{aligned}
+  \label{eq:bm25}
+\end{equation}
+with $k_1 = 1.5$ and $b = 0.75$, the defaults of the variant.
+Each query term counts once.
+Text is folded before tokenization: Unicode NFKD normalisation with combining marks removed, so an accented and an unaccented spelling are one token, lower case, runs of letters and digits as tokens, and English and Spanish stopwords removed; there is no stemming and no typo correction, so a misspelled word does not match its correct form, which is one of the difficulties the corpus tags.
+Figure~\ref{fig:rrf-bm25}(a) shows the saturation of the term weight: a term that occurs once in a short unit already carries most of the weight it can reach, and longer units are penalised through $b$.
+
+The dense component embeds the query and the units with \texttt{paraphrase-\allowbreak{}multilingual-\allowbreak{}mpnet-\allowbreak{}base-\allowbreak{}v2}~\cite{mpnetmultilingual}, a 768-dimensional sentence encoder trained by multilingual knowledge distillation~\cite{reimers2020multilingual} from a Sentence-BERT model~\cite{reimers2019sbert}, run through ONNX by \texttt{fastembed}~\cite{fastembed}; retrieval by dense similarity follows dense passage retrieval~\cite{karpukhin2020dpr}.
+The score is the cosine of the two vectors,
+\begin{equation}
+  \mathrm{cos}(u, q) = \frac{\mathbf{e}(q)^{\top} \mathbf{e}(h(u) \oplus u)}{\lVert \mathbf{e}(q) \rVert\, \lVert \mathbf{e}(h(u) \oplus u) \rVert},
+  \label{eq:dense}
+\end{equation}
+where $h(u)$ is the contextual header of the unit and $\oplus$ concatenation; scores are rounded to six decimals before ranking so that the last-digit noise of a floating-point kernel cannot reorder candidates.
+The multilingual encoder is the reason the dense component exists: the corpus generator draws a task text in Spanish or mixed Spanish and English with weight 28 out of 100, and a paraphrase that may share no token with the rule it triggers with weight 32 out of 100 (Section~\ref{sec:data-corpus}).
+
+The header $h(u)$ is prepended to a unit before it is indexed and embedded.
+The offline default is a metadata header with the source kind, the path, the heading trail and the scope of the unit; the optional alternative is a header written by a chat model with the prompt of the Contextual Retrieval recipe~\cite{anthropic2024contextual}, cached by content hash.
+The two rankings are fused by reciprocal rank fusion~\cite{cormack2009rrf}:
+\begin{equation}
+  s(u, q) = \sum_{c \in \{\mathrm{bm25},\, \mathrm{dense}\}} \frac{1}{k_{\mathrm{rrf}} + r_c(u)}, \qquad k_{\mathrm{rrf}} = 60,
+  \label{eq:rrf}
+\end{equation}
+summed over the component lists that rank the unit, with ties broken by the best component rank and then by identifier.
+Figure~\ref{fig:rrf-bm25}(b) shows why the constant matters: with $k_{\mathrm{rrf}} = 60$ the contribution of a rank decays slowly over the first tens of positions, so a unit ranked well by both components beats a unit ranked first by one and absent from the other.
+Each component keeps its top $D$ candidates before fusion, 100 by default and 400 in the evaluation, so that the conformal threshold can reach deep into the pool.
+
+The last stage is listwise reranking by a chat model in the manner of RankGPT~\cite{sun2023rankgpt}: a window of 20 candidates slides from the bottom of the top 40 to the top in steps of 10, three model calls in all.
+The answer of each window is parsed by the published rule of the reference implementation (duplicates removed, out-of-range identifiers dropped, missing identifiers appended in their input order), and the parse is recorded as valid, repaired or rejected; with the strict option a repair is refused and the window keeps its input order, so a model answer is never trusted silently.
+No model was configured for the evaluation, so the reranker was recorded as omitted in every hybrid arm and the arm without reranking is identical to the full arm; Section~\ref{sec:results-selection} reads the ablations with that in mind.
+Retrieval to keep a prompt small has precedent in tool selection, where it cut prompt tokens by more than half~\cite{gan2025ragmcp}, but retrieval metrics alone can mislead about whether the governing rule reaches the agent~\cite{ding2026metrics}, which is why the harness measures recall of the applicable set at a token budget rather than a ranking metric alone.
+
+The cost of indexing is linear in the number of tokens of the units and one encoder pass per unit, cached per rule set; a query costs one encoder pass, a sparse score lookup per query term, a dense product of $|\mathcal{U}_t| \times 768$, a fusion over at most $2D$ candidates sorted in $O(D \log D)$, and, with a reranker, three model calls.
+The implementation in adra 0.8.0 is \texttt{adra/context/retrieval.py}, \texttt{adra/context/embeddings.py} and \texttt{adra/context/rerank.py}, with \texttt{bm25s} 0.3.17, \texttt{fastembed} 0.10.0 and \texttt{onnxruntime} 1.32.0 in the evaluated environment, and Algorithm~\ref{alg:hybrid} gives the procedure.
+
+\begin{algorithm}[t]
+\caption{Hybrid retrieval over the scope-gated pool: indexing with contextual headers, two component rankings, reciprocal rank fusion and the optional listwise reranking.}
+\label{alg:hybrid}
+\begin{algorithmic}[1]
+\Require pool of units for query $q$, depth $D$, fusion constant $k_{\mathrm{rrf}}$, optional chat model
+\For{each unit $u$ of the pool} \Comment{cached per rule set}
+  \State $h(u) \gets$ metadata header, or a model-written header cached by content hash
+  \State index the folded tokens of $h(u) \oplus u$ for BM25; $\mathbf{e}_u \gets \mathbf{e}(h(u) \oplus u)$
+\EndFor
+\State $L_{\mathrm{bm25}} \gets$ top $D$ units by Equation~\eqref{eq:bm25}; $L_{\mathrm{dense}} \gets$ top $D$ units by Equation~\eqref{eq:dense}
+\State fuse $L_{\mathrm{bm25}}$ and $L_{\mathrm{dense}}$ by Equation~\eqref{eq:rrf}; break ties by best component rank, then identifier
+\If{a chat model is configured}
+  \For{windows of 20 from the bottom of the top 40 upward, step 10}
+    \State ask for a permutation; parse it by the published rule; record valid, repaired or rejected
+  \EndFor
+\Else \State record the reranker as omitted \EndIf
+\State \Return the ranked list with its scores $s(u, q)$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/rrf_bm25.pdf}
+\caption{The two scoring functions of hybrid retrieval at the parameters of the evaluation: (a) the Lucene BM25 term weight against term frequency for three unit lengths relative to the mean, and (b) the reciprocal-rank-fusion contribution of one component rank for three fusion constants.}
+\label{fig:rrf-bm25}
+\end{figure}
+
+\subsection{Scope-gated conformal rule selection with a budget preflight}
+\label{sec:method-conformal}
+
+A ranking answers which units come first, not how many to take.
+A fixed cut, the first $k$ units or the units that fit a budget, gives no statement about how many applicable units are lost, and it loses more on tasks whose applicable sets are large.
+Conformal rule selection replaces the cut by a threshold on the base score, calibrated so that the expected fraction of missed applicable units on a new task is at most a chosen level $\alpha$.
+The guarantee comes from conformal risk control~\cite{angelopoulos2022crc}, the extension of split conformal prediction~\cite{angelopoulos2021gentle} from coverage to the expected value of any bounded loss that is monotone in the threshold.
+Conformal filtering of retrieved context has been shown to meet its coverage target while cutting the retained context two to three times in retrieval-augmented generation~\cite{chakraborty2025principled}; ADRA applies the same principle to rules and adds two things a rule book needs: the scope layer, so that a unit whose scope fails can never enter the set, and a preflight that refuses to truncate a calibrated set.
+
+For a query $q$ the conformal set at threshold $\lambda$ is the mandatory set plus every unit of the scope-gated pool whose base score reaches $\lambda$, ties included:
+\begin{equation}
+  C_\lambda(q) = M(q) \cup \{\, u \in \mathcal{U}_t \setminus M(q) : \mathrm{status}(u, q) \neq \text{fails},\ s(u, q) \ge \lambda \,\}.
+  \label{eq:conformal-set}
+\end{equation}
+The base score is the fused score of Equation~\eqref{eq:rrf} of the hybrid ranking with the scope layer; with a reranker it would be the reciprocal of the reranked position.
+On calibration task $i$, with applicable set $A_i$, the loss is the missed fraction,
+\begin{equation}
+  L_i(\lambda) = 1 - \frac{|C_\lambda(q_i) \cap A_i|}{|A_i|} \in [0, L_{\max}], \qquad L_{\max} = 1,
+  \label{eq:conformal-loss}
+\end{equation}
+with $L_i = 0$ for a task with no applicable unit, which still counts in $n$.
+Lowering $\lambda$ can only add units, so $L_i$ is non-increasing as $\lambda$ decreases, the monotonicity the guarantee needs.
+An applicable unit that the scope layer removed is unreachable by any threshold and stays in the denominator, so the loss counts it as missed: the calibration sees the cost of the scope layer instead of hiding it.
+
+With the empirical risk $\hat R(\lambda) = \frac{1}{n}\sum_{i=1}^{n} L_i(\lambda)$ over the $n$ calibration tasks, the threshold is the largest candidate value whose corrected risk is within the level,
+\begin{equation}
+  \hat\lambda = \max\left\{\, \lambda \in \Lambda : \frac{n\,\hat R(\lambda) + L_{\max}}{n+1} \le \alpha \,\right\},
+  \label{eq:crc}
+\end{equation}
+where $\Lambda$ holds $+\infty$ (the mandatory set alone) and every distinct score of the calibration pools in decreasing order.
+If the calibration tasks and the new task are exchangeable, $\mathbb{E}[L_{n+1}(\hat\lambda)] \le \alpha$~\cite{angelopoulos2022crc}.
+The correction term $L_{\max}/(n+1)$ sets a minimum calibration size: the condition can only be met when
+\begin{equation}
+  n \ge \left\lceil \frac{L_{\max}}{\alpha} - 1 \right\rceil ,
+  \label{eq:minimum-n}
+\end{equation}
+that is 19 tasks at $\alpha = 0.05$, 9 at $0.10$ and 4 at $0.20$.
+The outcome has four kinds: \emph{calibrated}, a finite threshold; \emph{mandatory only}, when $\hat\lambda = +\infty$; \emph{full set infeasible}, when no threshold meets the level and the whole pool is delivered; and \emph{full set, small calibration}, when $n$ is below the minimum, which can instead be configured to refuse.
+With uniform weights the sweep runs in exact rational arithmetic, so the comparison with $\alpha$ is never decided by rounding.
+Risk control in high probability rather than in expectation is available through Learn then Test~\cite{angelopoulos2021ltt}; ADRA uses the expectation form because it needs only one threshold and no multiple-testing correction.
+
+The temporal split breaks exchangeability on purpose, so two weighted variants are evaluated.
+With the age $a_i$ of calibration task $i$ in days at the time of the latest calibration task, the recency variant weights tasks by $w_i = 2^{-a_i/h}$ with half-life $h = 90$ days, and the window variant by $w_i = \mathbf{1}[a_i \le W]$ with $W = 180$ days; the threshold then uses the weighted corrected risk
+\begin{equation}
+  \frac{\sum_{i} w_i L_i(\lambda) + L_{\max}}{\sum_{i} w_i + 1} \le \alpha, \qquad n_{\mathrm{eff}} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2},
+  \label{eq:weighted-crc}
+\end{equation}
+in the spirit of conformal prediction under covariate shift and beyond exchangeability~\cite{tibshirani2019covariate,barber2022beyond}, with the effective size recorded next to the threshold.
+
+A calibrated set is useless if it is cut to fit a budget, because a truncated set no longer has the coverage the threshold was calibrated for.
+The preflight, the last step of Algorithm~\ref{alg:conformal}, compares the tokens of $M(q)$ plus the set with the budget and takes the first outcome that applies: \emph{fits}, the whole set is delivered in full text; \emph{split required}, the set does not fit but splitting the task along one scope dimension (one part per action class, or one part per value the units name for a dimension the query left unknown) gives parts that each fit, and the mandatory set alone is delivered with the options; \emph{compressed}, statement lines of the form ``\texttt{rule\_id: title}'' fit, first for the candidates only and then for every unit; and \emph{escalate}, nothing fits and the task goes to its owner with the numbers.
+A pinned unit is never dropped in any outcome.
+The preflight answers the requirement that the complete active policy set be checked to fit before assembly and fail closed on overload, stated by Santos-Grueiro as a design rule for policy-carrying agents~\cite{santosgrueiro2026ghost}.
+
+Calibration costs one ranking per calibration task, here 370 rankings with BM25 and the dense encoder, and a sort of the $m$ scored applicable units of the calibration pools, $O(m \log m)$, followed by a linear sweep; selection costs one ranking and a pass over the pool; the preflight costs at most one pass per candidate dimension.
+The parameters are $\alpha = 0.1$ by default (0.05, 0.10 and 0.20 evaluated), the recency half-life of 90 days and the window of 180 days, all defaults of \texttt{ConformalParams}; none was tuned on the held-out tasks.
+The implementation is \texttt{adra/context/conformal.py}, \texttt{adra/context/preflight.py} and \texttt{adra/context/selection.py}, and the threshold, its kind, the risks and the preflight outcome with every option it weighed are written on the selection record.
+
+\begin{algorithm}[t]
+\caption{Scope-gated conformal rule selection: calibration of the threshold on past tasks, selection for a new task, and the budget preflight that never truncates the set.}
+\label{alg:conformal}
+\begin{algorithmic}[1]
+\Require calibration tasks $\{(q_i, A_i)\}_{i=1}^{n}$, level $\alpha$, query $q$ with budget $B$
+\For{$i = 1, \dots, n$}
+  \State rank the scope-gated pool of $q_i$ over $\mathcal{U}_{t_i}$; keep the scores of the units in $A_i$ and the count of $A_i \cap M(q_i)$
+\EndFor
+\If{$n < \lceil L_{\max}/\alpha - 1 \rceil$} \State \Return full pool (or refuse) \EndIf
+\For{$\lambda \in \Lambda$ in decreasing order}
+  \If{$(n \hat R(\lambda) + L_{\max})/(n+1) \le \alpha$} \State $\hat\lambda \gets \lambda$; \textbf{break} \EndIf
+\EndFor
+\State $C \gets M(q) \cup \{u : \mathrm{status}(u,q) \neq \text{fails},\ s(u,q) \ge \hat\lambda\}$
+\If{$T(C) \le B$} \State deliver $C$ in full text (fits)
+\ElsIf{a scope split gives parts that each fit} \State deliver $M(q)$ and the split options (split required)
+\ElsIf{statement lines fit} \State deliver compressed lines, candidates first (compressed)
+\Else \State deliver $M(q)$ and escalate to the owner \EndIf
+\end{algorithmic}
+\end{algorithm}

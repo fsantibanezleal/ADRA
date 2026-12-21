@@ -1,0 +1,121 @@
+\section{Notation}
+\label{sec:notation}
+
+Table~\ref{tab:notation} lists every symbol used in the equations of this report, with its meaning and its unit.
+A few conventions hold throughout.
+Sets are written in calligraphic or capital letters and their elements in lower case: $\mathcal{U}$ is the rule corpus and $u$ one of its units, $P$ is a plan and $p_k$ one of its steps.
+A subscript $t$ restricts a set to what exists at time $t$, so $\mathcal{U}_t$ holds the units created at or before the task's timestamp; the evaluation always answers a task over $\mathcal{U}_t$, never over the whole corpus, which keeps rules written after a task out of its answer.
+Times are in coordinated universal time, ages and windows in days, and costs in estimated tokens, the ceiling of the character count divided by four.
+Scores are unitless and only their order matters, except in the conformal method, where the threshold $\lambda$ is a value of the base score itself and ties at $\lambda$ are kept in the set.
+A probability or a rate lies in $[0, 1]$ and is printed with three decimals; a 95\% interval is printed in square brackets after the point estimate and comes from the paired percentile bootstrap of Section~\ref{sec:protocol-statistics} unless the text names the binomial half-width.
+
+The arms of the evaluation are named by their method in the text and by the identifier of the harness in tables and figures where space is short: \texttt{hybrid+scope} is the hybrid retrieval arm with the scope layer, \texttt{conformal\_a0.10} the conformal arm at $\alpha = 0.10$, and \texttt{plan\_gate} the plan-first rule gate.
+Contract names and versions are printed as the schemas print them, for example \texttt{adra-context} 1.1.0, and field names in typewriter type.
+Severities of findings are written in small capitals, \textsc{blocker}, \textsc{major}, \textsc{minor} and \textsc{nit}, in decreasing order.
+The symbol $\mathbf{1}[\cdot]$ is the indicator of its condition, $|\cdot|$ the size of a set, and $\lceil \cdot \rceil$ the ceiling.
+Vectors are in bold lower case, so $\mathbf{e}(q)$ is the embedding of a query, and a superscript on a set names the subset a method defines, as $\mathcal{R}^{\mathrm{c}}$ names the rules that compile to a check.
+When a symbol is reused in one method with a narrower meaning, the method section restates it.
+Where the code of the package uses a different name for a quantity, the method section gives the name of the field that holds it, so that every symbol of the report can be found in a run record or in the results file.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.6\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}@{}}
+\caption{Symbols used in the equations of the report, grouped by the problem they belong to, with their meaning and their unit; a dash marks a unitless quantity.}
+\label{tab:notation}\\
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+\endfirsthead
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{@{}l}{\textit{Review runs}} \\
+$s$, $x$ & skill of a run and its intake (the structured task) & -- \\
+$G(x)$ & grounding results of the intake: tool records with command, exit code and findings & -- \\
+$d_k$ & draft after $k$ revision rounds & -- \\
+$C$, $\mathcal{F}_k$ & critic and its findings on $d_k$ & -- \\
+$\mathrm{sev}(f)$ & severity of finding $f$ & ordinal \\
+$\mathcal{B}_k$, $\mathcal{G}_k$ & blocking findings of round $k$; those produced by grounding tools & -- \\
+$K$, $k^\star$ & maximum revision rounds (3); round at which the loop stops & rounds \\
+$\delta$ & decision of the run (accepted or escalated) & -- \\
+$\mathcal{D}$ & set of deterministic rubric items & -- \\
+$r$, $\mathcal{S}_1, \dots, \mathcal{S}_r$ & independent semantic critic passes; their findings & passes, -- \\
+$\Gamma$, $\Psi$ & refutation gate on semantic findings; finding filter of the rules packs & -- \\
+$w_c$, $\sigma_c(d)$ & judge weight of criterion $c$; judge score of draft $d$ on $c$ & --, $[0,1]$ \\
+$J(d)$ & weighted judge score of a draft & $[0,1]$ \\
+$J^{(1)}$, $J^{(2)}$, $\bar J$ & judge totals in the two orders of a pairwise comparison; their average & $[0,1]$ \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{Rule selection}} \\
+$\mathcal{U}$, $\mathcal{U}_t$ & rule corpus; units created at or before time $t$ & units \\
+$u$, $q$, $t$ & rule unit; task query; task time & --, --, UTC time \\
+$B$ & token budget of a query & tokens \\
+$\tau(u)$, $T(S)$ & estimated tokens of a unit; of a set & tokens \\
+$A(q)$, $M(q)$ & applicable set; mandatory set (pinned units whose scope holds) & units \\
+$S(q)$, $\rho(S,q)$ & selected set; its recall of $A(q)$ & units, $[0,1]$ \\
+$e_j(u,q)$ & outcome of scope dimension $j$ of unit $u$ for query $q$ & holds, fails, unknown \\
+$\Theta_j(u)$, $\theta_j(q)$ & values unit $u$ allows on dimension $j$ (empty: any); value of the query & -- \\
+$\mathrm{status}(u,q)$ & outcome of the row of $u$: fails, unknown or holds & -- \\
+$\nu(u)$ & specificity: number of scope dimensions $u$ restricts & dimensions \\
+$f(w,u)$, $|u|$ & frequency of term $w$ in $u$; length of $u$ & tokens \\
+$\overline{|u|}$, $N_{\mathcal{U}}$, $n(w)$ & mean unit length; number of units; units containing $w$ & tokens, units, units \\
+$k_1$, $b$ & BM25 saturation and length normalisation (1.5, 0.75) & -- \\
+$\mathrm{IDF}(w)$ & inverse document frequency of term $w$ & -- \\
+$\mathbf{e}(\cdot)$, $\cos(u,q)$ & dense embedding of a text (768 dimensions); cosine score & --, $[-1,1]$ \\
+$h(u)$, $\oplus$ & contextual header of unit $u$; concatenation of texts & -- \\
+$r_c(u)$, $k_{\mathrm{rrf}}$ & rank of $u$ in component list $c$; fusion constant (60) & rank, -- \\
+$D$ & candidates kept per component before fusion (100; 400 in the harness) & units \\
+$s(u,q)$ & base score of $u$ for $q$ (fused RRF score) & -- \\
+$\lambda$, $\hat\lambda$ & score threshold; calibrated threshold & score \\
+$\Lambda$ & candidate thresholds: $+\infty$ and the distinct calibration scores & score \\
+$C_\lambda(q)$ & conformal set: $M(q)$ plus units scored at or above $\lambda$ & units \\
+$L_i(\lambda)$, $L_{\max}$ & missed fraction of calibration task $i$; its bound (1) & $[0,1]$ \\
+$n$, $\alpha$ & calibration tasks; target risk level & tasks, $[0,1]$ \\
+$\hat R(\lambda)$ & empirical risk on the calibration tasks & $[0,1]$ \\
+$w_i$, $a_i$ & weight and age of calibration task $i$ & --, days \\
+$h$, $W$ & recency half-life (90); window length (180) & days \\
+$n_{\mathrm{eff}}$ & effective calibration size $(\sum w_i)^2/\sum w_i^2$ & tasks \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{Plan gating}} \\
+$P$, $p_k$, $m$ & plan; its $k$-th step; number of steps & --, --, steps \\
+$\omega$, $c$, $c_l$ & trajectory of tool calls; one call; its $l$-th call & -- \\
+$\mathrm{Msg}(P)$, $t_P$, $\mathcal{T}_P$ & owner's messages of a plan; its creation time; the task's action classes & --, UTC time, -- \\
+$a(\cdot)$, $\mathcal{X}$ & action class of a step or call; the mutating classes & -- \\
+$x_j(\cdot)$, $\bot$ & target field $j$ of a step or call; an unknown value & -- \\
+$\pi(p)$ & authorization of a mutating step: a message span or a standing order & -- \\
+$\mu$, $\ell_0$, $\ell_1$ & owner message cited by a span; start and end offsets of the span & --, characters \\
+$\mathcal{O}$, $o$ & recorded standing orders; one order & -- \\
+$\mathrm{cls}(o)$, $\mathrm{until}(o)$ & action classes an order lists; end of its validity & --, UTC time \\
+$\mathrm{Auth}(p)$ & indicator that step $p$ is authorized (Equation~\ref{eq:provenance}) & $\{0,1\}$ \\
+$\kappa$, $\Theta_j(\kappa)$ & matcher; values it allows on dimension $j$ & -- \\
+$\mathrm{may}$, $\mathrm{proves}$ & matching modes: unknown fields match; restricted fields must be known & -- \\
+$\kappa^{\mathrm{t}}_r$, $\kappa^{\mathrm{u}}_r$, $\kappa^{\mathrm{q}}_r$ & trigger, exemption and required-step matchers of rule $r$ & -- \\
+$F_r$, $\mathrm{same}_F$ & same-target fields of rule $r$; equality of those fields, all known & -- \\
+$\mathrm{fail}_r$ & failure of the compiled check of rule $r$ (forbid, require before, require after) & -- \\
+$\mathcal{R}^{\mathrm{c}}$, $\mathcal{N}_P$ & compiled rules; rules left not checked on plan $P$ & rules \\
+$\beta$ & option to block a plan with an unchecked rule (off) & -- \\
+$H$, $\mathrm{free}(P)$ & calls already executed; the plan's declaration that reads are free & calls, -- \\
+$\mathcal{B}(\omega)$, $\mathrm{cite}(f)$ & blocking findings on a trajectory; call identifiers finding $f$ names & -- \\
+$\Xi(\omega)$ & calls flagged by the post-draft critic & calls \\
+$\mathrm{refuse}^{\mathrm{rt}}$, $\mathrm{refuse}^{\mathrm{pv}}$ & refusal tests of the runtime rules and of the policy verifier & -- \\
+$d_l$, $\mathcal{I}_l$, $\mathcal{K}_i$ & verifier decision on call $c_l$; rule ids it cites; known rule ids of scenario $i$ & -- \\
+$N^{\mathrm{pv}}_{\mathrm{calls}}$ & model calls of the policy verifier on the corpus & calls \\
+$V_i$, $Z_i$ & executed violations; completion indicator of scenario $i$ & calls, -- \\
+$V^{\mathrm{unordered}}_i$, $V^{\mathrm{sequence}}_i$ & calls of scenario $i$ whose only violation is of that type & calls \\
+$g$, $g'$ & a gating arm; the comparator it is measured against & -- \\
+$R_i$, $Q_i$ & refused compliant calls; compliant calls of scenario $i$ & calls \\
+$N$ & number of scenarios (360) & scenarios \\
+$\bar V$, $\mathrm{CuP}$, $\mathrm{FBR}$ & violations per task; completion under policy; false-block rate & calls, $[0,1]$, $[0,1]$ \\
+$\Delta_{\mathrm{rel}}$ & relative reduction of violations against a comparator & $[0,1]$ \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{Evaluation}} \\
+$N_b$, $z$ & bootstrap resamples (2000); two-sided normal quantile (1.96) & --, -- \\
+$y_i$, $I_b$, $\bar y^{(b)}$ & per-unit value; indices of resample $b$; its mean & -- \\
+$\mathrm{Pct}_p$, $\gamma^{(b)}$ & empirical quantile at level $p$; resampled ratio of sums & -- \\
+$\eta$, $p$, $n_{\mathrm{test}}$ & binomial half-width of a recall target; target recall; held-out tasks & --, --, tasks \\
+$\mathcal{Q}$ & evaluated tasks & tasks \\
+$k_m$, $\bar T_{\mathrm{ref}}$ & matched cutoff: ranked units kept to match a mean-token target; that target & units, tokens \\
+$\mathrm{RR}(q)$, $\mathrm{MRR}$ & reciprocal rank of the first applicable unit; its mean & -- \\
+\end{longtable}
+}

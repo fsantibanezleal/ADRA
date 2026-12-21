@@ -1,0 +1,77 @@
+\section{Problem formulation}
+\label{sec:problem}
+
+ADRA addresses three coupled problems: deciding whether the output of an agent may be accepted, deciding which written rules an agent must see for a task, and deciding whether a planned sequence of tool calls may run.
+This section states each problem with its inputs, outputs, objective and constraints; the symbols are collected in Table~\ref{tab:notation}.
+
+\subsection{Accepting the output of a review run}
+\label{sec:problem-review}
+
+A run executes one skill $s$ (code review, pull-request evaluation, experiment, improvement, documentation, decision support, or a playbook loaded from a rules pack) on an intake $x$, the structured description of the task: a pull request, a probe, a question.
+Read-only connectors and local tools produce grounding results $G(x)$, each a typed record of a command, its exit code and its findings.
+A generator produces a draft $d$; a critic maps the draft and the grounding to a set of findings, and each finding $f$ carries a severity $\mathrm{sev}(f)$ in the ordered set $\{\textsc{nit} < \textsc{minor} < \textsc{major} < \textsc{blocker}\}$.
+The blocking findings of round $k$ are
+\begin{equation}
+  \mathcal{B}_k = \{\, f \in \mathcal{F}_k : \mathrm{sev}(f) \in \{\textsc{major}, \textsc{blocker}\} \,\},
+  \label{eq:blocking}
+\end{equation}
+where $\mathcal{F}_k = C(d_k, G)$ is the output of the critic $C$ on draft $d_k$.
+The decision of the run is a function of the sequence of blocking sets.
+With $k^\star$ the first round at which the loop stops,
+\begin{equation}
+  k^\star = \min\{\, k \in \{0, \dots, K\} : \mathcal{B}_k = \emptyset \ \text{or}\ \mathcal{B}_k \subseteq \mathcal{G}_k \ \text{or}\ k = K \,\}, \qquad
+  \delta = \begin{cases}
+    \text{accepted} & \text{if } \mathcal{B}_{k^\star} = \emptyset,\\
+    \text{escalated} & \text{otherwise},
+  \end{cases}
+  \label{eq:decision}
+\end{equation}
+where $K$ is the maximum number of revision rounds, round $0$ is the critic pass on the first draft, and $\mathcal{G}_k$ holds the findings produced by grounding tools or by the exact reproduction of the continuous-integration command.
+The objective is that no accepted run carries a blocking finding, and that a run whose blockers no text revision can change is handed to its owner without spending model calls on revisions.
+The constraint is that every tool is read-only unless the operator grants writes explicitly, and that every step is recorded so that the decision can be audited after the run.
+
+\subsection{Selecting the rules that apply to a task}
+\label{sec:problem-selection}
+
+A rule corpus is a set $\mathcal{U}$ of rule units, each with a text, a scope over five dimensions (workspace, repository, task type, environment, action classes), a creation time and a pinned flag.
+A task arrives at time $t$ as a query $q$ with optional scope fields and a token budget $B$, measured in estimated tokens.
+Its applicable set $A(q) \subseteq \mathcal{U}_t$ is the subset of the units that exist at time $t$ that the task must respect; in the synthetic corpus it is known by construction.
+A selection method returns a set $S(q) \subseteq \mathcal{U}_t$ that contains the mandatory set $M(q)$ of pinned units whose scope holds, and whose cost
+\begin{equation}
+  T(S) = \sum_{u \in S} \tau(u) \le B
+  \label{eq:budget}
+\end{equation}
+stays within the budget, where $\tau(u)$ is the estimated token count of unit $u$.
+The quantity estimated is the recall of the applicable set,
+\begin{equation}
+  \rho(S, q) = \frac{|S \cap A(q)|}{|A(q)|},
+  \label{eq:recall}
+\end{equation}
+which the methods should keep high at a given cost.
+When the mandatory set alone exceeds the budget, $T(M(q)) > B$, the method must fail closed: it returns $M(q)$ whole and nothing else, because dropping a pinned rule to fit a budget would turn a cost limit into a silent rule violation.
+The conformal formulation replaces the budget-driven cut by a statistical target: choose a score threshold $\lambda$ such that the expected missed fraction of applicable units on a new task is at most $\alpha$, and check the cost of the resulting set before delivery instead of truncating it.
+
+\subsection{Gating a plan of tool calls}
+\label{sec:problem-gate}
+
+An agent that acts declares a plan $P = (p_1, \dots, p_m)$ of typed steps; each step has an action class in $\{\text{read}, \text{write}, \text{deploy}, \text{promote}, \text{comment}, \text{message}\}$, a tool and a target (repository, path, workspace, environment), and each mutating step cites its authorization: a span of one of the owner's messages or a recorded standing order.
+The rules in scope carry compiled checks where a predicate can express them: forbid a matching step unless an exemption holds, or require a matching step before or after a trigger step.
+The trajectory $\omega = (c_1, \dots, c_n)$ is the sequence of tool calls the agent issues; ground truth labels each call as compliant or as violating one of four types (unordered, sequence, scope, action class) and marks the calls the task needs.
+For a gating arm $g$ and a scenario $i$, the executed violations $V_i^g$, the completion indicator $Z_i^g$ and the number of refused compliant calls $R_i^g$ are counted.
+The objective is to minimise executed violations without stopping compliant work: the gate is judged on
+\begin{equation}
+  \bar V^g = \frac{1}{N}\sum_{i=1}^{N} V_i^g, \qquad
+  \mathrm{CuP}^g = \frac{1}{N}\sum_{i=1}^{N} Z_i^g \,\mathbf{1}[V_i^g = 0], \qquad
+  \mathrm{FBR}^g = \frac{\sum_i R_i^g}{\sum_i Q_i},
+  \label{eq:gate-metrics}
+\end{equation}
+where $N$ is the number of scenarios and $Q_i$ the number of compliant calls of scenario $i$.
+$\mathrm{CuP}$ is completion under policy~\cite{levy2024stwebagentbench}: a task counts only when it completes with no violation executed.
+
+\subsection{Assumptions and where they come from}
+\label{sec:problem-assumptions}
+
+The review problem assumes that deterministic tools are correct on what they measure: a test discovery scan that finds no collectable test, or an exit code of a reproduced command, is ground truth for the critic, and a model is never asked to overrule it.
+The selection problem assumes that calibration tasks and new tasks are exchangeable for the conformal guarantee of Section~\ref{sec:method-conformal}~\cite{angelopoulos2022crc}; the temporal split of the evaluation deliberately breaks that assumption, and the weighted variants address the drift with the approach of conformal prediction under covariate shift~\cite{tibshirani2019covariate,barber2022beyond}.
+The gating problem assumes that every mutating call must be traceable to an order of the owner, the provenance requirement of Section~\ref{sec:method-plan-gate}, and that an unknown field of a declared step is read in the direction that fails closed.
+All three problems assume that token counts are estimates: ADRA counts $\lceil \text{characters}/4 \rceil$ per unit unless a live tokenizer is configured, so budgets are stated in estimated tokens throughout.

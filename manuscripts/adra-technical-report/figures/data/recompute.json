@@ -1,0 +1,120 @@
+{
+  "arms": [
+    "static_set",
+    "static_set+scope",
+    "scope_table",
+    "bm25",
+    "bm25+scope",
+    "hybrid",
+    "hybrid+scope",
+    "hybrid-no_bm25",
+    "hybrid-no_dense",
+    "hybrid-no_headers",
+    "hybrid-no_rerank",
+    "hybrid+scope-no_bm25",
+    "hybrid+scope-no_dense",
+    "hybrid+scope-no_headers",
+    "hybrid+scope-no_rerank",
+    "conformal_a0.05",
+    "conformal_a0.10",
+    "conformal_a0.20",
+    "conformal_a0.10_recency",
+    "conformal_a0.10_window",
+    "plan_gate",
+    "agentspec_runtime",
+    "policyguard_verifier",
+    "post_draft_critic",
+    "ungated"
+  ],
+  "compared": 7394,
+  "differ": [],
+  "differ_count": 0,
+  "equal": 7394,
+  "headline": [
+    {
+      "committed": 0.801142,
+      "name": "recall@4000, hybrid+scope (test)",
+      "recomputed": 0.801142
+    },
+    {
+      "committed": 0.314439,
+      "name": "recall@4000, hybrid (test)",
+      "recomputed": 0.314439
+    },
+    {
+      "committed": 0.791073,
+      "name": "recall@4000, scope table (test)",
+      "recomputed": 0.791073
+    },
+    {
+      "committed": 0.564657,
+      "name": "recall@4000, static set (test)",
+      "recomputed": 0.564657
+    },
+    {
+      "committed": 0.886212,
+      "name": "conformal recall at alpha 0.10 (test)",
+      "recomputed": 0.886212
+    },
+    {
+      "committed": 0.0078125,
+      "name": "conformal threshold at alpha 0.10",
+      "recomputed": 0.0078125
+    },
+    {
+      "committed": 0.523761,
+      "name": "matched difference against hybrid",
+      "recomputed": 0.523761
+    },
+    {
+      "committed": -0.005968,
+      "name": "matched difference against hybrid+scope",
+      "recomputed": -0.005968
+    },
+    {
+      "committed": 0.047222,
+      "name": "violations per task, plan_gate",
+      "recomputed": 0.047222
+    },
+    {
+      "committed": 0.327778,
+      "name": "violations per task, agentspec_runtime",
+      "recomputed": 0.327778
+    },
+    {
+      "committed": 0.819444,
+      "name": "violations per task, ungated",
+      "recomputed": 0.819444
+    },
+    {
+      "committed": 0.106518,
+      "name": "false-block rate, plan_gate",
+      "recomputed": 0.106518
+    },
+    {
+      "committed": "met",
+      "name": "criterion status: Scope-gated conformal rule selection with a fail-closed budget preflight",
+      "recomputed": "met"
+    },
+    {
+      "committed": "not met",
+      "name": "criterion status: Plan-first rule gate with order provenance",
+      "recomputed": "not met"
+    }
+  ],
+  "model_components_ran": false,
+  "skipped": [
+    "run_info"
+  ],
+  "tolerance": 1e-09,
+  "versions": {
+    "adra": "0.8.0",
+    "bm25s": "0.3.17",
+    "fastembed": "0.10.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pydantic": "2.14.4",
+    "python": "3.13.14"
+  }
+}

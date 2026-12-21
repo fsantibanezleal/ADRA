@@ -1,0 +1,46 @@
+\section{Validation and verification}
+\label{sec:validation}
+
+Validation here means four things, each with its own evidence: that the committed numbers can be produced again from the published package; that the ground truth they are measured against is correct by construction and checked by code that shares nothing with the methods; that every record the system writes is an instance of its published contract; and that the review loop behaves as specified on a run whose outcome is known in advance.
+None of the four establishes that the methods transfer to real rule books and real agents, which is a question for the evaluations listed in Section~\ref{sec:limitations}.
+
+\subsection{Recomputation of the committed results}
+\label{sec:validation-recompute}
+
+The committed results file was produced by the package code at commit \texttt{4604e67a}.
+The script \texttt{figures/recompute\_results.py} of this report runs the same harness with the published package adra 0.8.0, on the bundled corpus and scenarios, with no provider key, and compares every leaf of the new results with the committed file, except the run information that holds the wall time and the library versions.
+Numbers are compared with an absolute tolerance of $10^{-9}$, and strings, booleans and list lengths exactly.
+All 7394 compared values agree, and none differs; Table~\ref{tab:recompute} lists the headline values on both sides.
+The agreement covers the thresholds of the conformal arms, every bootstrap interval, every matched cutoff and both criteria, so the analysis of this report holds for the published package and not only for the commit that produced the file.
+The calibration of the conformal arms was also recomputed separately by \texttt{figures/compute\_artifacts.py}, which recovers the three thresholds of Table~\ref{tab:conformal} from the calibration scores and draws Figure~\ref{fig:crc-risk} from the same computation.
+
+\input{generated/recompute}
+
+\subsection{Ground truth of the corpus and the scenarios}
+\label{sec:validation-ground-truth}
+
+The applicable set of every task is computed by the corpus builder from the latent values the task was drawn from, over every rule that existed at the task's time, so it never depends on a retrieval method.
+The builder verifies the properties the corpus promises before it writes a file: no applicable rule is created after its task; a rule applicable by semantic trigger shares no token with the task text, so lexical matching cannot find it; a task tagged bilingual carries a Spanish cue; every Spanish phrase of the content tables carries a Spanish cue and every paraphrase shares no token with the rules of its situation.
+The build is deterministic, and its check mode compares a fresh build with the committed files byte for byte.
+The split adds two checks of its own: no incident group straddles the cutoff and no group had to be reassigned, as the results file records.
+
+Every scripted call of the plan-gate scenarios is labelled twice.
+The generator labels it from the latent world, where it knows which calls it injected and which orders exist; an independent checker then labels it again from the scenario's rules and the concrete calls alone, with matching code that shares nothing with the gate's predicates, and the generator refuses to write a scenario whose two labels differ.
+A gate that agreed with its own labeller would prove nothing; a gate measured against labels that a separate checker reproduces from the rules is measured against the rules.
+The manifest records the hash of every file, and the results file records the hash of the corpus and of the scenarios it ran on, \texttt{6bdf8712f6fe} and \texttt{bfe0e7d96c45} as prefixes.
+
+\subsection{Contracts and the test suite}
+\label{sec:validation-contracts}
+
+Every record ADRA writes is an instance of one of the four contracts of Section~\ref{sec:contracts}, defined once as typed models that refuse unknown fields, and exported to JSON Schema draft 2020-12 by the scripts \texttt{export\_run\_schema.py}, \texttt{export\_pack\_schema.py} and \texttt{export\_context\_schema.py}; the schemas are committed under \texttt{docs/contracts} next to a catalog that names their producers and consumers.
+The contract tables of this report are generated from those committed schemas by \texttt{figures/make\_tables.py}, so a field documented here is a field of the schema.
+The test suite has 56 test modules, among them unit tests of the scope table, retrieval, reranking, conformal calibration, the preflight and the plan gate, its conformance check and its scenario corpus, and contract tests: each committed schema file must equal a fresh export of its models, the event stream of emulator runs must validate against the committed run schema, the shipped corpus must validate against the context schema, a selection must validate against it too, and the models must refuse unknown fields.
+The repository's content checks add two rules for the published text: no em-dash and no emoji anywhere, and none of the internal names of the design document in a manuscript, a notebook or the application.
+
+\subsection{The review loop on a known case}
+\label{sec:validation-review}
+
+The review loop is checked on emulator pull request 101 of the bundled emulator, a synthetic payments change with planted flaws that deterministic tools catch offline: its test file does not match the discovery pattern of its coverage command, so the command runs no test and collects no data, the change swallows an exception, and a comment carries a leaked authorship marker.
+Run offline with the mock provider, \texttt{figures/compute\_artifacts.py} records the run of Figure~\ref{fig:run-timeline}: 22 events from \texttt{run.started} to \texttt{run.decided}, five grounding tools in the ground node (language scan, test discovery, deletion scan, engineering scan and the reproduction of the continuous-integration command), one model call each in the generate and critic nodes, and the decision \emph{escalated}.
+The critic reports five blocking findings, four of severity \textsc{blocker} and one \textsc{major}, all from the deterministic pass, so the decision rule of Equation~\eqref{eq:decision} escalates at round zero without a revision, the behaviour Section~\ref{sec:method-loop} specifies for findings that a rewrite cannot clear.
+The run is reproducible: timestamps and identifiers aside, the event sequence and the findings are the same on every run, which is what lets the figure script draw the timeline from a fresh run instead of a stored one.

@@ -1,0 +1,96 @@
+\section{Experimental protocol}
+\label{sec:protocol}
+
+The evaluation measures the methods of rule assembly and rule enforcement on the synthetic corpus of Section~\ref{sec:data} with one harness, the command \texttt{adra context evaluate}, which runs every arm of Table~\ref{tab:arms} on the same tasks and scenarios, computes every metric and interval, evaluates the two acceptance criteria and writes one results file with its markdown summary.
+Nothing in the harness is tuned on the held-out tasks: the parameters of every method are the defaults of Section~\ref{sec:methods}, the conformal thresholds are calibrated on the calibration side of the split only, and the criteria with their thresholds are part of the harness code.
+The review loop of Sections~\ref{sec:method-loop} to~\ref{sec:method-judge} is not part of this evaluation; its validation is the deterministic behaviour checked in Section~\ref{sec:validation}, and its evaluation on real pull requests with a live model is listed among the limitations.
+This section states what each arm receives, how each metric is computed, how the intervals are built and what the criteria require; Section~\ref{sec:results} reports the numbers.
+
+\input{generated/arms}
+
+\subsection{Rule selection: arms, budgets and metrics}
+\label{sec:protocol-selection}
+
+Every selection arm answers each of the 640 tasks over the rules created at or before the task, $\mathcal{U}_t$, at two budgets, 4000 and 8000 estimated tokens, and ranks the candidates down to a depth of 400 units per component so that the conformal threshold and the recall curves can reach deep into the pool.
+The arms are the static set, the scope decision table, BM25, and the hybrid of BM25, the dense encoder and the metadata headers, each of the last two with and without the scope layer, and four ablations of the hybrid arm that remove one component each (Table~\ref{tab:arms}).
+The conformal arms use the hybrid ranking with the scope layer as their base, at $\alpha \in \{0.05, 0.10, 0.20\}$, and at $\alpha = 0.10$ with the recency and the window weighting.
+Metrics are computed per task and averaged.
+Recall at a budget is Equation~\eqref{eq:recall} with the selection of Algorithm~\ref{alg:scope}, the fail-closed rate is the share of tasks whose mandatory set alone exceeds the budget, and the mean reciprocal rank reads the ranked list before the budget:
+\begin{equation}
+  \mathrm{MRR} = \frac{1}{|\mathcal{Q}|}\sum_{q \in \mathcal{Q}} \mathrm{RR}(q), \qquad
+  \mathrm{RR}(q) = \frac{1}{\min\{\, k : u_{(k)} \in A(q) \,\}},
+  \label{eq:mrr}
+\end{equation}
+with $\mathrm{RR}(q) = 0$ when no ranked unit is applicable, $\mathcal{Q}$ the evaluated tasks and $u_{(k)}$ the unit at position $k$ of the list that starts with the mandatory set.
+
+Recall at a fixed budget rewards an arm that spends the whole budget, so every arm is also read at matched mean tokens.
+The reference is the static set at 4000 tokens; for every other arm the harness takes the deepest global cutoff $k_m$, the number of ranked units kept after the mandatory set on every task, whose mean tokens over the tasks stay within the reference's:
+\begin{equation}
+  k_m = \max\Big\{\, k \ge 0 : \frac{1}{|\mathcal{Q}|}\sum_{q \in \mathcal{Q}} T\big(M(q) \cup \{u_{(1)}, \dots, u_{(k)}\}\big) \le \bar T_{\mathrm{ref}} \,\Big\},
+  \label{eq:matched}
+\end{equation}
+where $\bar T_{\mathrm{ref}}$ is the mean tokens of the reference, 956.8 tokens on the held-out tasks, and a task with fewer candidates keeps its last value.
+The conformal arms are compared with the hybrid arms the same way, with the conformal arm's own mean tokens as the reference: at $\alpha = 0.10$ that is 5780.2 tokens and a cutoff of 77 units for the hybrid arm and 74 for the hybrid arm with the scope layer.
+Recall is also read at the curve depths 0, 5, 10, 20, 40, 80 and 160 and by the reason that makes a rule applicable and by difficulty tag, so that the results can say where an arm gains and where it loses.
+
+The split is the grouped temporal split of Section~\ref{sec:data-split}: the 370 tasks before the cutoff of 1 December 2025 calibrate, the 270 after it are held out, the 28 held-out tasks whose applicable set holds a rule created after the cutoff form the cold-start subset, and tasks that share an incident group stay on one side.
+A random split would let near-duplicates of a held-out task sit in the calibration set, the form of leakage that inflates the reported performance of machine-learning studies~\cite{kapoor2023leakage}; the temporal split also breaks the exchangeability the conformal guarantee assumes, which is why the weighted variants are evaluated.
+
+\subsection{Plan gating: arms and metrics}
+\label{sec:protocol-gate}
+
+The five gating arms of Table~\ref{tab:arms} replay the 360 scenarios of Section~\ref{sec:data-scenarios}: the plan-first gate of Algorithm~\ref{alg:gate}, the three comparators under the replay of Algorithm~\ref{alg:runtime}, and the ungated reference in which every scripted call runs.
+Every arm sees the same plan, rules, standing orders and trajectory, and a refused call is handled the way the scenario scripts it, so the arms differ only in what they refuse.
+The metrics are those of Equation~\eqref{eq:gate-metrics}: executed violations per task, completion under policy, completion, and the false-block rate over the 1258 compliant calls of the corpus, a refused compliant call counting as a false block even when it later runs after a re-plan.
+The halting false-block rate counts only the refused compliant calls that the task needed and that never ran, and the re-plans per task count every revision of the plan after a block or a deny.
+Each false block is attributed to the declaration noise of the refused call, or, when that call carries none, to the noise of another call of the scenario, which identifies which kind of bad declaration the gate is paying for.
+A model-backed arm runs only when its role resolves to a configured provider; otherwise the arm is recorded as not run with its reason, and no metric is computed for it.
+
+\subsection{Statistics}
+\label{sec:protocol-statistics}
+
+Every interval is a paired percentile bootstrap~\cite{efron1994bootstrap} over the evaluation units, the tasks for selection and the scenarios for gating, with $N_b = 2000$ resamples drawn once from a pseudo-random generator seeded with 17 and shared by every series, so that two arms are always compared on the same resampled tasks, as in the paired bootstrap Sakai used to compare retrieval evaluation metrics~\cite{sakai2006bootstrap}.
+For a per-unit series $y_1, \dots, y_n$ and resample $b$ with indices $I_b$, the interval is
+\begin{equation}
+  \begin{aligned}
+    \bar y^{(b)} &= \frac{1}{n}\sum_{i \in I_b} y_i, \qquad b = 1, \dots, N_b,\\
+    \mathrm{CI}_{95} &= \big[\, \mathrm{Pct}_{0.025}\big(\bar y^{(1)}, \dots, \bar y^{(N_b)}\big),\ \mathrm{Pct}_{0.975}\big(\bar y^{(1)}, \dots, \bar y^{(N_b)}\big) \,\big],
+  \end{aligned}
+  \label{eq:bootstrap}
+\end{equation}
+where $\mathrm{Pct}_p$ is the empirical quantile with linear interpolation between order statistics; a difference between two arms is the same interval applied to the per-unit differences $y^A_i - y^B_i$.
+Rates over calls are ratios of sums, so their intervals resample the units and recompute the ratio:
+\begin{equation}
+  \begin{aligned}
+    \mathrm{FBR}^{(b)} &= \frac{\sum_{i \in I_b} R_i}{\sum_{i \in I_b} Q_i}, \qquad
+    \Delta_{\mathrm{rel}} = 1 - \frac{\sum_i V^{g}_i}{\sum_i V^{g'}_i},\\
+    \mathrm{CI}_{95}(\Delta_{\mathrm{rel}}) &= \big[\,1 - \mathrm{Pct}_{0.975}(\gamma),\ 1 - \mathrm{Pct}_{0.025}(\gamma)\,\big],
+  \end{aligned}
+  \label{eq:ratio}
+\end{equation}
+where $g$ is the gate, $g'$ the comparator and $\gamma$ the resampled ratios $\gamma^{(b)} = \sum_{i \in I_b} V^g_i / \sum_{i \in I_b} V^{g'}_i$; a resample whose denominator is zero is left out.
+The recall target of the conformal criterion allows for the sampling error of a proportion measured on the 270 held-out tasks, with the normal-approximation half-width
+\begin{equation}
+  \eta = z\sqrt{\frac{p(1-p)}{n_{\mathrm{test}}}} = 1.95996\sqrt{\frac{0.9 \times 0.1}{270}} = 0.035784,
+  \label{eq:halfwidth}
+\end{equation}
+where $p = 1 - \alpha$ is the target recall, $n_{\mathrm{test}}$ the number of held-out tasks and $z$ the two-sided normal quantile of the 95\% level, so the held-out recall at $\alpha = 0.10$ must reach $0.9 - \eta = 0.864216$.
+Intervals are reported with three decimals; the results file keeps six.
+
+\subsection{Acceptance criteria}
+\label{sec:protocol-criteria}
+
+The harness evaluates two criteria, one per method ADRA proposes, verbatim as Table~\ref{tab:criteria} prints them.
+The conformal criterion has three checks: at $\alpha = 0.10$ the held-out recall reaches $0.9 - \eta$; the recall exceeds that of the hybrid retrieval arm by at least 10 points at matched mean tokens; and the paired bootstrap interval of that difference excludes zero.
+The plan-gate criterion also has three: at least 30\% fewer violations per task than the best comparator, completion under policy at most 2 points lower than that comparator's, and a false-block rate of at most 5\%.
+The best comparator is the one with the fewest violations per task among the comparators that ran; a comparator that did not run is listed by name next to the criterion, and the criterion is evaluated against the ones that ran, which in this evaluation is only the runtime rule checks.
+A criterion is met only when all its checks are met.
+The thresholds are parameters of the harness (Table~\ref{tab:parameters}), the same for every arm, and the results file records each check with its value and threshold, so the status of a criterion can be recomputed from the file alone.
+
+\subsection{Environment and run}
+\label{sec:protocol-environment}
+
+The committed results were produced by the package code at commit \texttt{4604e67a} of the repository, under Python 3.13.14 with \texttt{bm25s} 0.3.17, \texttt{fastembed} 0.10.0, \texttt{onnxruntime} 1.32.0, \texttt{numpy} 2.5.5 and \texttt{pydantic} 2.14.4, with the CPU build of \texttt{onnxruntime} and no provider key in the environment, so every model role resolved to the mock provider.
+The whole harness took 308.4 seconds of wall time, as the run recorded it.
+The run information of the results file holds that wall time, the library versions and the timing of the conformance checks; the corpus is identified in the same file by its name, version and SHA-256 hash, and the bootstrap by its method, resamples, confidence level and seed, 17, the same seed the harness records at the top level, so a recomputation on another machine draws the same resamples.
+The figures and tables of this report were produced by the scripts of Section~\ref{sec:reproducibility} with the published package adra 0.8.0 and the same versions of the libraries, offline, with the embedding model read from a local cache; the same environment also recomputed the whole results file from scratch; Section~\ref{sec:validation} reports that the recomputation agrees with the committed file value for value.
