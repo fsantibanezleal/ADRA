@@ -6,6 +6,8 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+## [0.09.000] · 2026-12-21
+
 ### Added
 - **Notebooks** (issue 52): ten worked lessons in `notebooks/en/` and `notebooks/es/`, the
   same notebooks under the same paths, in three topics (`01-getting-started`,
