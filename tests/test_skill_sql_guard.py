@@ -39,6 +39,8 @@ REVIEW_STATEMENTS = [
     "WITH x AS (SELECT 1 AS a --c\\\n'\n) INSERT INTO t SELECT a FROM x --'",
     "SELECT TRANSFORM(a) USING r'cat' AS (b) FROM t",
     "SELECT * FROM remote_query('conn', database => 'db', query => 'DELETE FROM t RETURNING *')",
+    # second re-review: an Auto Loader checkpoint read by storage path
+    "SELECT * FROM cloud_files_state('/x')",
 ]
 
 

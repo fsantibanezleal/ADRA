@@ -450,6 +450,22 @@ def test_the_re_review_comment_inputs_never_reach_a_client(fake_databricks, monk
     assert emulator.run_sql("SELECT COUNT(*) AS n FROM payments_settlement")["rows"] == [[3]]
 
 
+def test_a_kql_lone_cr_never_reaches_azure_monitor(fake_azure_monitor) -> None:
+    """S1 of the second re-review through the Azure Monitor connector, open or closed."""
+    from adra.connectors.azure import AzureMonitorData
+
+    opened = AzureMonitorData("ws-1", credential=_Token(), allow_external=True)
+    closed = AzureMonitorData("ws-1", credential=_Token())
+    for kql in ("print a = 1 //c\r@'\n| union workspace('other').AppTraces //'",
+                "print a = 1 //c\r@'\n| evaluate python(typeof(*), 'x') //'",
+                "print a = 1 //c\r@'\n| union arg('').Resources //'"):
+        for connector in (opened, closed):
+            with pytest.raises(ReadOnlyViolation):
+                connector.run_sql(kql)
+    assert fake_azure_monitor["queries"] == []
+    assert opened.run_sql("AppTraces // c\r\n| take 1") == {"columns": ["n"], "rows": [[1]]}
+
+
 NOT_BOOLS = ["false", "False", "0", "no", "true", 0, 1, None, "", [], {}]
 
 

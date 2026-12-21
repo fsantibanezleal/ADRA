@@ -20,17 +20,23 @@ Stays `0.x` while connectors are partly untested-live.
   U+2028, U+2029, anywhere in a SQL or KQL text; every optimizer hint (`/*+ ... */`, which
   Spark lexes as code) and executable comment (`/*!`); a call of `http_request`, `secret`,
   `try_secret`, `list_secrets`, `reflect`, `try_reflect`, `java_method`, `read_files`,
-  `remote_query`, `load_extension` or any `ai_*` or `read_*` function
-  (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`); a call of a quoted or computed
+  `cloud_files_state`, `remote_query`, `load_extension` or any `ai_*` or `read_*` function
+  (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`; `vector_search`, a read of a
+  granted vector index, stays allowed); a call of a quoted or computed
   name (`` `http_request`(...) ``, `IDENTIFIER('x')(...)`), while a quoted alias or CTE name
   with a column list stays allowed; `USING` followed by a literal, a prefixed one such as the
   raw `r'...'` included (a script transform). KQL: one query, no control command, no
-  `evaluate` of a plugin that runs code or calls another service (`ai_*` plugins included) or
-  that sits behind a hint the guard cannot read, no `externaldata (...)` (a column named
+  `evaluate` of a plugin that runs code or calls another service (`ai_*` plugins included),
+  reads a storage container (`infer_storage_schema`, `infer_storage_schema_with_suggestions`)
+  or sits behind a hint the guard cannot read, no `externaldata (...)` (a column named
   `ExternalData` stays allowed), no cross-resource function (`adx()`, `cluster()`,
   `database()`, `workspace()`, `app()`, `resource()`, `external_table()`, Azure Resource
-  Graph `arg()`), no `~~~` outside a literal, and a `//` comment ends at a carriage return or
-  a line feed; the scan is linear. `DatabricksData`, `AzureMonitorData`, `EmulatorData` and
+  Graph `arg()`), no `~~~` outside a literal, and no lone carriage return (a CR not followed
+  by a LF) anywhere, so a `//` comment ends at a line feed for the guard and the engine
+  alike. Both checks are linear in the length of the text: SQL is lexed in place once per
+  reading, a skeleton several readings share is checked once and each distinct word is
+  classified once, and a 1 MiB statement that needs all 16 readings is checked in under 5
+  seconds in the tests. `DatabricksData`, `AzureMonitorData`, `EmulatorData` and
   `DatabricksCliData` apply it before anything else, whatever `allow_external` says.
 - **`allow_write`**, a keyword-only argument of every data connector, false by default; only a
   caller that passes it in code lifts the read guard. No ADRA code path, binding, tool, skill or

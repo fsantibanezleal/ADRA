@@ -47,7 +47,8 @@ ADRA never writes to the warehouse. Two layers enforce it (ADR-0008 / security d
    (`adra.connectors.readonly.check_sql`, issue 54), whatever `allow_external` says: one read
    statement (`SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES`, `TABLE`), no
    write or control keyword outside literals, no side-effecting call (`http_request`,
-   `secret`, `list_secrets`, `reflect`, `remote_query`, `ai_*`, `read_*` and the rest), no
+   `secret`, `list_secrets`, `reflect`, `read_files`, `cloud_files_state`, `remote_query`,
+   `ai_*`, `read_*` and the rest), no
    optimizer hint (`/*+`), no control character other than tab, LF and CR. A refused
    statement raises `ReadOnlyViolation` (a `PermissionError`) before any client is used.
    `allow_external=True` opens reads only; only a caller that passes `allow_write=True` in

@@ -68,10 +68,12 @@ the same Protocol so the full flow runs offline. Read-only by default; every wri
   of a `--` comment); no call of a side-effecting function (`SQL_REFUSED_FUNCTIONS`, `ai_*`,
   `read_*`) or of a quoted or computed name; no `USING` followed by a literal, prefixed or
   not; no optimizer hint (`/*+`) or executable comment (`/*!`). KQL: one query with no
-  control command, no `evaluate` of a plugin that runs code or calls another service (`ai_*`
-  plugins included) or behind a hint the guard cannot read, no `externaldata`, no
-  cross-resource function (`arg()` included) and no `~~~` outside a literal. Both dialects
-  refuse a control character other than tab, LF and CR, and U+0085, U+2028, U+2029, anywhere.
+  control command, no `evaluate` of a plugin that runs code, calls another service (`ai_*`
+  plugins included) or reads a storage container (`infer_storage_schema`), or behind a hint
+  the guard cannot read, no `externaldata`, no cross-resource function (`arg()` included), no
+  `~~~` outside a literal and no lone carriage return. Both dialects refuse a control
+  character other than tab, LF and CR, and U+0085, U+2028, U+2029, anywhere, and both checks
+  are linear in the length of the text.
   The experiment probes use the same check (`probe_tools.refusal`, SQL or KQL by the
   provider's dialect), so an Azure Monitor binding runs KQL probes.
 - **`allow_write`** is a separate, keyword-only constructor argument of every data connector,

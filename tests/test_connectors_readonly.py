@@ -10,6 +10,7 @@ non-breaking space and a statement of 1 MB under a time bound.
 
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
@@ -312,7 +313,8 @@ _ONE_MB = 1024 * 1024
 
 
 def _long_read() -> str:
-    # backslashes and dollar signs in literals make every lexing variant run
+    # backslashes and dollar signs inside literals; the shapes that force every lexing
+    # reading are timed by the 1 MiB test further down
     parts, size, i = [], 0, 0
     while size < _ONE_MB:
         part = f"'v{i}\\\\$' AS c{i}"
@@ -689,8 +691,9 @@ def test_a_control_character_anywhere_is_refused(ch: str) -> None:
 
 
 def test_tab_lf_and_cr_stay_allowed() -> None:
+    """SQL allows a lone CR (it is read both ways); KQL allows a CR only right before a LF."""
     assert check_sql("SELECT\ta\r\nFROM\tt\r") is None
-    assert check_kql("T\r\n| where a == 1\t| take 1\r") is None
+    assert check_kql("T\r\n| where a == 1\t| take 1\r\n") is None
 
 
 RE_REVIEW_KQL_REFUSED = [
@@ -718,7 +721,6 @@ RE_REVIEW_KQL_ALLOWED = [
     # names near the new rules
     ("a column named arg", "T | project arg, args"),
     ("CRLF line endings", "AppTraces // c\r\n| take 1\r\n"),
-    ("a comment ended by a carriage return", "AppTraces // c\r| take 1"),
     ("a readable hint chain", "T | evaluate hint.distribution = per_node autocluster()"),
 ]
 
@@ -761,6 +763,178 @@ def test_the_docs_describe_the_comment_and_control_rules() -> None:
     changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
     for needle in ("remote_query", "list_secrets", "arg()", "control character", "r'...'"):
         assert needle in changelog, needle
+
+
+# --- second re-review of 2026-12-21: KQL lone CR, storage reads, the 16-reading time -------
+
+FIX3_KQL_REFUSED = [
+    # S1: whether Kusto ends a // comment at a lone CR is unknown, so a lone CR is refused
+    ("a lone CR hides a cross-workspace union",
+     "print a = 1 //c\r@'\n| union workspace('other').AppTraces //'"),
+    ("a lone CR hides an evaluate python",
+     "print a = 1 //c\r@'\n| evaluate python(typeof(*), 'x') //'"),
+    ("a lone CR hides an arg union", "print a = 1 //c\r@'\n| union arg('').Resources //'"),
+    ("a comment ended by a lone CR", "AppTraces // c\r| take 1"),
+    ("a lone CR at the end", "AppTraces | take 1\r"),
+    ("a lone CR inside a literal", "print s = 'a\rb'"),
+    # S3: plugins that read a storage container
+    ("infer_storage_schema",
+     ("evaluate infer_storage_schema(dynamic({'DataFormat': 'csv'}), "
+      "dynamic(['https://example.invalid/c']))")),
+    ("infer_storage_schema_with_suggestions",
+     ("evaluate infer_storage_schema_with_suggestions(dynamic({'DataFormat': 'csv'}), "
+      "dynamic(['https://example.invalid/c']))")),
+]
+
+FIX3_SQL = [
+    # S2: an Auto Loader checkpoint read by storage path, like read_files
+    ("cloud_files_state", "SELECT * FROM cloud_files_state('/x')", False),
+    ("cloud_files_state in upper case", "SELECT * FROM CLOUD_FILES_STATE ('/x')", False),
+    ("a column named cloud_files_state", "SELECT cloud_files_state FROM t", True),
+    # V1: a vector index read inside the workspace stays allowed
+    ("vector_search", "SELECT * FROM vector_search(index => 'i', query_text => 'q')", True),
+]
+
+
+@pytest.mark.parametrize(("case", "kql"), FIX3_KQL_REFUSED, ids=[c for c, _ in FIX3_KQL_REFUSED])
+def test_the_second_re_review_kql_inputs_are_refused(case: str, kql: str) -> None:
+    reason = check_kql(kql)
+    assert isinstance(reason, str) and reason, case
+    assert kql.strip() not in reason
+
+
+def test_a_lone_cr_refusal_names_the_character_and_not_the_query() -> None:
+    reason = check_kql(f"print a = 1 //{MARKER}\r@'\n| take 1 //'")
+    assert reason is not None and "carriage return" in reason and MARKER not in reason
+
+
+@pytest.mark.parametrize(("case", "sql", "allowed"), FIX3_SQL, ids=[c for c, _, _ in FIX3_SQL])
+def test_the_second_re_review_sql_calls(case: str, sql: str, allowed: bool) -> None:
+    assert (check_sql(sql) is None) == allowed, case
+
+
+def test_the_storage_reads_are_documented_constants() -> None:
+    from adra.connectors.readonly import SQL_REFUSED_FUNCTIONS
+
+    assert "CLOUD_FILES_STATE" in SQL_REFUSED_FUNCTIONS
+    assert "VECTOR_SEARCH" not in SQL_REFUSED_FUNCTIONS
+    assert {"infer_storage_schema", "infer_storage_schema_with_suggestions"} <= KQL_REFUSED_PLUGINS
+
+
+# S4: 1 MiB statements of the shapes the second re-review timed, each with every lexing
+# reading forced on (a backslash before a quote, a dollar quote, a bracket, a -- comment
+# with a lone CR): before the fix the slowest, nested calls, took about 16 s.
+_SIXTEEN = " WHERE $$ x $$ = 'a\\\\' AND [k] = 1 -- c\r note\n"
+
+
+def _shape(name: str) -> str:
+    def fill(head: str, unit: str, sep: str, tail: str = "") -> str:
+        n = (_ONE_MB - len(head) - len(tail) - len(_SIXTEEN)) // len(unit + sep) + 2
+        return head + sep.join([unit] * n) + tail + _SIXTEEN
+
+    if name == "nested calls":
+        n = (_ONE_MB - len(_SIXTEEN)) // 3 + 1
+        return "SELECT " + "f(" * n + "1" + ")" * n + _SIXTEEN
+    return {
+        "one-letter words": lambda: fill("SELECT ", "a", ", "),
+        "one-letter non-ASCII words": lambda: fill("SELECT ", "\u00e9", ", "),
+        "digit-led words": lambda: fill("SELECT ", "1a", ", "),
+        "quoted aliases with a column list": lambda: fill(
+            "SELECT * FROM ", "VALUES (1) AS `v`(a)", ", "),
+        "join using repeated": lambda: fill("SELECT * FROM a", " JOIN b USING (id)", ""),
+        "CTE names with a column list": lambda: fill(
+            "WITH ", "`c`(a) AS (SELECT 1)", ", ", " SELECT 1"),
+        "literals, brackets and comments": lambda: fill(
+            "SELECT ", "'v\\\\$' AS c [k] -- note\r\n", ", "),
+    }[name]()
+
+
+_SHAPES = ["nested calls", "one-letter words", "one-letter non-ASCII words", "digit-led words",
+           "quoted aliases with a column list", "join using repeated",
+           "CTE names with a column list", "literals, brackets and comments"]
+
+
+@pytest.mark.parametrize("shape", _SHAPES)
+def test_a_one_mebibyte_statement_with_every_reading_is_checked_within_the_time_bound(
+        shape: str, monkeypatch) -> None:
+    """The bound is on the CPU time of this process (``time.process_time``), the work the
+    guard does, so a machine busy with other processes does not fail the test."""
+    from adra.connectors import readonly
+
+    sql = _shape(shape)
+    assert len(sql) >= _ONE_MB
+    readings: list = []
+    lex = readonly._sql_skeleton
+    monkeypatch.setattr(readonly, "_sql_skeleton",
+                        lambda text, *flags: readings.append(flags) or lex(text, *flags))
+    started = time.process_time()
+    reason = check_sql(sql)
+    elapsed = time.process_time() - started
+    assert reason is None, reason
+    assert len(set(readings)) == 16, "every lexing reading must run"
+    assert elapsed < 5.0, f"check_sql took {elapsed:.2f}s on {len(sql)} characters ({shape})"
+    assert check_sql(sql + "; DELETE FROM t") is not None
+
+
+# The fast count of named column lists must only ever find markers the exact count finds,
+# so that it can stand in for it when it finds every quoted name followed by "(".
+NAMED_SKELETONS = [
+    "SELECT * FROM t AS \x00(a)", "SELECT * FROM t AS\x00(a)", "SELECT * FROM t AS  \x00(a)",
+    "SELECT * FROM t AS\n\x00 (a)", "SELECT * FROM t as \x00(a)", "SELECT * FROM t a\u017f \x00(a)",
+    "SELECT * FROM t HAS \x00(a)", "SELECT * FROM t _AS \x00(a)", "SELECT * FROM t xas\x00(a)",
+    "SELECT \x00(a) AS \x00(b)", "SELECT \x00 (1)", "SELECT f(\x00(1))",
+    "WITH \x00(a) AS (SELECT 1) SELECT 1", "WITH\x00(a) AS (SELECT 1) SELECT 1",
+    "WITH  \x00(a) AS (SELECT 1) SELECT 1", "WITH RECURSIVE \x00(a) AS (VALUES 1) SELECT 1",
+    "WITH c AS (SELECT 1), \x00(a) AS (TABLE t) SELECT 1",
+    "WITH c AS (SELECT 1),\x00(a) AS (SELECT 1) SELECT 1",
+    "WITH \x00(a) SELECT 1", "WITH \x00(a) AS (a) SELECT 1", "SELECT 1, \x00(a)",
+    "SELECT xWITH \x00(a) AS (SELECT 1)", "SELECT 1 FROM t, \x00(a) AS (SELECT 1)",
+    "WITH \x00(\x00, b) AS (SELECT 1), \x00(c) AS ((SELECT 1)) SELECT \x00(1)",
+]
+
+
+@pytest.mark.parametrize("skeleton", NAMED_SKELETONS)
+def test_the_fast_named_column_list_count_finds_only_markers_the_exact_count_finds(
+        skeleton: str) -> None:
+    from adra.connectors import readonly
+
+    def markers(pattern: re.Pattern[str]) -> set[int]:
+        """The position of the marker (the first in the match) of every match."""
+        return {m.start() + m.group().index(readonly._LITERAL)
+                for m in pattern.finditer(skeleton)}
+
+    fast = markers(readonly._NAMED_COLUMN_LIST_FAST)
+    exact = markers(readonly._NAMED_COLUMN_LIST)
+    assert fast <= exact
+    assert len(fast) == len(readonly._NAMED_COLUMN_LIST_FAST.findall(skeleton))
+    assert len(exact) == len(readonly._NAMED_COLUMN_LIST.findall(skeleton))
+
+
+def test_the_fast_named_column_list_count_covers_the_common_spellings() -> None:
+    from adra.connectors import readonly
+
+    for skeleton in ("SELECT * FROM t AS \x00(a)", "SELECT * FROM t as\x00(a)",
+                     "WITH \x00(a) AS (SELECT 1) SELECT 1",
+                     "WITH RECURSIVE \x00(a) AS (VALUES 1) SELECT 1",
+                     "WITH c AS (SELECT 1), \x00(a) AS (TABLE t) SELECT 1"):
+        assert len(readonly._NAMED_COLUMN_LIST_FAST.findall(skeleton)) == 1, skeleton
+
+
+def test_the_docs_describe_the_second_re_review_rules() -> None:
+    from _helpers import REPO_ROOT
+
+    def read(rel: str) -> str:
+        return (REPO_ROOT / rel).read_text(encoding="utf-8")
+
+    module = read("adra/connectors/readonly.py")
+    posture = read("docs/security/01_read-only-default.md")
+    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    assert "a ``//`` comment ends at a carriage return" not in module
+    for text in (posture, changelog):
+        assert "a `//` comment ends at a carriage return" not in text
+        for needle in ("cloud_files_state", "infer_storage_schema", "lone carriage return"):
+            assert needle in text, needle
+    assert "vector_search" in posture
 
 
 def test_dialect_of_a_provider() -> None:
