@@ -1,0 +1,91 @@
+{
+  "methods": {
+    "M-1": [
+      "02-rule-selection/02-scope-decision-table.ipynb",
+      "02-rule-selection/03-hybrid-retrieval-compared.ipynb"
+    ],
+    "M-2": [
+      "02-rule-selection/03-hybrid-retrieval-compared.ipynb"
+    ],
+    "M-3": [
+      "02-rule-selection/04-conformal-selection.ipynb"
+    ],
+    "M-4": [
+      "03-plan-gate/02-predicates-and-conformance.ipynb",
+      "03-plan-gate/04-plan-gate-measured.ipynb"
+    ],
+    "M-5": [
+      "03-plan-gate/03-runtime-rules-and-verifiers-compared.ipynb"
+    ],
+    "M-6": [
+      "03-plan-gate/03-runtime-rules-and-verifiers-compared.ipynb",
+      "03-plan-gate/04-plan-gate-measured.ipynb"
+    ],
+    "M-7": [
+      "03-plan-gate/03-runtime-rules-and-verifiers-compared.ipynb"
+    ]
+  },
+  "contracts": {
+    "adra-run": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "adra-rules-pack": [
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "adra-context": [
+      "02-rule-selection/01-rules-in-scope.ipynb",
+      "02-rule-selection/02-scope-decision-table.ipynb",
+      "02-rule-selection/04-conformal-selection.ipynb"
+    ],
+    "adra-plan-gate": [
+      "03-plan-gate/01-plans-and-orders.ipynb",
+      "03-plan-gate/02-predicates-and-conformance.ipynb",
+      "03-plan-gate/03-runtime-rules-and-verifiers-compared.ipynb",
+      "03-plan-gate/04-plan-gate-measured.ipynb"
+    ]
+  },
+  "stages": {
+    "intake": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "plan": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "ground": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "generate": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "critic": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "revise": [
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ],
+    "finalize": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb"
+    ]
+  },
+  "packages": {
+    "adra": [
+      "01-getting-started/01-first-review-run.ipynb",
+      "01-getting-started/02-review-loop-and-run-record.ipynb",
+      "02-rule-selection/01-rules-in-scope.ipynb",
+      "02-rule-selection/02-scope-decision-table.ipynb",
+      "02-rule-selection/03-hybrid-retrieval-compared.ipynb",
+      "02-rule-selection/04-conformal-selection.ipynb",
+      "03-plan-gate/01-plans-and-orders.ipynb",
+      "03-plan-gate/02-predicates-and-conformance.ipynb",
+      "03-plan-gate/03-runtime-rules-and-verifiers-compared.ipynb",
+      "03-plan-gate/04-plan-gate-measured.ipynb"
+    ]
+  }
+}

@@ -6,6 +6,42 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+### Added
+- **Notebooks** (issue 52): ten worked lessons in `notebooks/en/` and `notebooks/es/`, the
+  same notebooks under the same paths, in three topics (`01-getting-started`,
+  `02-rule-selection`, `03-plan-gate`) from level 1 to level 4. Each runs ADRA's methods
+  through `adra[context]==0.8.0` on the public data (the emulator, the packaged rule corpus,
+  the plan-gate scenarios) and commits executed, seeded outputs. `notebooks/README.md` and the
+  two language indexes list every topic's levels; `notebooks/coverage.json` maps every method,
+  every contract under `docs/contracts/`, every stage of a review run and the `adra` package
+  to the notebooks that teach them; `notebooks/requirements.txt` pins every package exactly.
+  `03-plan-gate/03-runtime-rules-and-verifiers-compared` sets the runtime rules in the
+  AgentSpec style, the PolicyGuard-style verifier and the post-draft critic side by side on the
+  360 scenarios (the two model-backed arms by their prompts and decision rules, never measured
+  on the offline mock), and the plan gate's measurement is `03-plan-gate/04-plan-gate-measured`.
+- **Notebook gates** from the CAOS product template: `scripts/check_notebooks.py`,
+  `scripts/run_notebooks.py`, `scripts/notebook_bar.json`, `scripts/check_internal_names.py`,
+  `scripts/check_notebook_depth.py` (equations, sources, limits and coverage of methods,
+  contracts, stages and packages) and `scripts/check_readme_areas.py`.
+- **CI** (`.github/workflows/ci.yml`, cheap checks on committed files): the workflows parse,
+  the notebook, depth, internal-name, areas and content gates, and the three schema export
+  checks after `pip install .`; no test suite, no notebook execution, no model call, no secret.
+- **Contract catalog** (`docs/contracts/catalog.md`): one row per published contract
+  (`adra-run`, `adra-rules-pack`, `adra-context`, `adra-plan-gate`) with its version, schema,
+  examples, producer, consumers, tests and missing-data behavior.
+- **README by areas**: a `## Areas` section in `README.md` and one README each in `frontend/`
+  (dormant), `app/` (the run API), `data-pipeline/` (the review run's stages and the context
+  evaluation harness), `data/` (the public synthetic data and the committed results) and
+  `deploy/` (the release to PyPI through Trusted Publishing).
+- **Notebook environment** in the setup scripts: `scripts/setup.ps1 -Notebooks
+  [-NotebooksVenv PATH] [-Python EXE]` and `scripts/setup.sh --notebooks [--notebooks-venv
+  PATH] [--python EXE]` build a separate virtual environment from
+  `notebooks/requirements.txt`, linked as `.venv-notebooks` (ignored by git).
+- **`product.json`** (the product metadata the notebook gates read: license Apache-2.0, the
+  method package and its entry points) and **`docs/design/SDD.md`** (the methods, their
+  research basis and their acceptance criteria, with the plan gate's three comparators as rows
+  of the method ladder).
+
 ## [0.08.000] · 2026-12-20
 
 ### Added

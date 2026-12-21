@@ -1,0 +1,16 @@
+# Contract catalog
+
+One row per contract ADRA publishes. Each schema file is generated from the pydantic models that the producer
+and the consumers validate against, and is the single source of its contract. A change to a contract bumps its
+version by semantic versioning (a new optional field or event type is minor; a removed, renamed or narrowed field
+is major) and regenerates its schema and examples in the same pull request.
+
+Checks: `python scripts/export_run_schema.py --check`, `python scripts/export_pack_schema.py --check` and
+`python scripts/export_context_schema.py --check` exit 1 when a schema or an example is stale.
+
+| id | version | schema file | examples | producer | consumers | producer test | consumer test | missing-data behavior |
+|---|---|---|---|---|---|---|---|---|
+| adra-run | 1.2.0 | docs/contracts/adra-run.schema.json | docs/contracts/examples/*.json | adra/events.py, written by adra/run.py | adra.run.RunStore; CAOS_Capataz (run API consumer) | tests/test_events_contract.py | tests/test_run_api.py | a record without a terminal event is a run still executing in this process or an interrupted run (`failed`, `interrupted: true`); a sink that raises or is still behind at the seal is noted in the record (`record.note`) and counted in the summary; a model call with no key runs on the `mock` provider and says so in `run.started` |
+| adra-rules-pack | 1.0.0 | docs/contracts/adra-rules-pack.schema.json | docs/contracts/examples/packs/ | rules pack authors (YAML folders) | adra/rules_pack.py (loader) | tests/test_rules_pack.py | tests/test_rules_pack.py | a missing pack path, a non-directory, a file that is not plain YAML data or looks like it holds a secret raises `PackError` and the pack is not loaded; an unknown field is refused (`extra="forbid"`) |
+| adra-context | 1.1.0 | docs/contracts/adra-context.schema.json | docs/contracts/examples/context/ | adra/context/models.py (selection, scope table, conformal selection, preflight) | `adra context select` and `adra context evaluate` (adra/context/cli.py); the evaluation harness (adra/context/evaluate.py) | tests/context/test_context_contract.py, tests/context/test_context_contracts_v110.py | tests/context/test_context_contract.py | when the mandatory rules do not fit the budget the selection is `fail_closed`: it holds all of them and nothing else, and the command exits 2; a conformal selection that does not fit is split, compressed or escalated, never truncated |
+| adra-plan-gate | 1.0.0 | docs/contracts/adra-plan-gate.schema.json | docs/contracts/examples/plan_gate/ | adra/context/plan_gate/models.py (plan, gate decision, approved plan, conformance decision) | `adra context gate` and `adra context check-call` (adra/context/cli.py), for instance from a pre-tool-use hook; the evaluation harness (adra/context/plan_gate/arms.py) | tests/context/test_plan_gate.py | tests/context/test_plan_gate_conformance.py | a step field left empty is unknown: it counts as matching every rule trigger and never earns an exemption, a prerequisite or a follow-up (ADR-0015); a rule with no verifier verdict is listed as not checked, never as passed (ADR-0016); a call no approved step covers is denied and forces a re-plan |

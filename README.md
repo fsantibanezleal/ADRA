@@ -14,6 +14,25 @@
 
 ---
 
+## Areas
+
+The repository by area. Each row names its folder, says whether the area is active or dormant, and points to where
+the area is documented. `scripts/check_readme_areas.py` fails a README without this section, an area without its
+row and a link to a folder that does not exist.
+
+| Area | Folder | Status | What it holds |
+|---|---|---|---|
+| Web | [`frontend/`](frontend/) | dormant: the engine ships no web interface | ADRA is an engine with a command line and a Python API; the ADRA Console named under Two-repo layout is a separate private app that consumes it. See [frontend/README.md](frontend/README.md). |
+| API | [`app/`](app/) | active | The run API: `adra/run.py` starts, follows, cancels and re-opens a run (`start_run`, `start_run_sync`, `run_skill`, `RunStore`) and emits the `adra-run` events of `adra/events.py`; from a terminal, `python -m adra run code_review --emulator-pr 101 --events --runs-dir runs`. See [app/README.md](app/README.md) and [docs/run-api.md](docs/run-api.md). |
+| Core pipelines | [`data-pipeline/`](data-pipeline/) | active | The review run's stages (intake, plan, ground, generate, critic, revise, finalize) in `adra/run.py`, the skills under `adra/skills/` and the critic in `adra/critic.py`; the context evaluation harness (`python -m adra context evaluate`, `adra/context/evaluate.py`) and the corpus builder `scripts/build_context_corpus.py`. See [data-pipeline/README.md](data-pipeline/README.md). |
+| Packages | (PyPI) [adra](https://pypi.org/project/adra/), [source](https://github.com/fsantibanezleal/ADRA) | active: ADRA publishes the `adra` package | The engine as one package built from `adra/` and `cli/` by `pyproject.toml`: `pip install adra`, with the `context` extra (`adra[context]`) for rule selection and the plan gate. |
+| Notebooks | [`notebooks/`](notebooks/) | active | Worked lessons in English and Spanish (`notebooks/en/`, `notebooks/es/`) on a first review run, rule selection and the plan gate, executed against the published package. Run: `scripts/setup.sh --notebooks`, then `python scripts/run_notebooks.py`; held by `scripts/check_notebooks.py` and `scripts/check_notebook_depth.py`. See [notebooks/README.md](notebooks/README.md). |
+| Data | [`data/`](data/) | active | The public data, all synthetic and written for ADRA under its Apache-2.0 licence (no third-party dataset): the context corpus and the plan-gate scenarios in `adra/data/context_corpus/`, the emulator's pull requests and seeded warehouse in `adra/connectors/emulator.py`, the offline model's canned answers in `adra/llm.py`, and the committed results in `docs/results/context/`. See [data/README.md](data/README.md). |
+| Contracts | [`docs/contracts/`](docs/contracts/) | active | The contract catalog ([catalog.md](docs/contracts/catalog.md)): `adra-run`, `adra-rules-pack`, `adra-context` and `adra-plan-gate`, each a JSON Schema generated from its pydantic models with its examples, held by `scripts/export_*_schema.py --check` and the contract tests. |
+| Documentation | [`docs/`](docs/) | active | The design ([docs/design/SDD.md](docs/design/SDD.md)), the architecture, the method pages (`docs/methodologies/`), the guides (`docs/guides/`), the data contracts, the ADRs (`docs/adr/`), the security model and the committed results. |
+| Tests and gates | [`tests/`](tests/), [`scripts/`](scripts/) | active | The offline test suite (`python -m pytest`) and the checks CI runs from `.github/workflows/ci.yml`: the notebook, depth, internal-name, areas and content gates and the schema export checks, each also run locally. |
+| Deploy | [`deploy/`](deploy/) | active: released to PyPI, no hosted service | How a version ships: `VERSION` and the changelog, a GitHub Release, and the upload to PyPI by Trusted Publishing (`.github/workflows/publish-pypi.yml`); no credential is stored anywhere. See [deploy/README.md](deploy/README.md). |
+
 ## What's different
 
 The AI-code-review market splits in two, and both miss the same spot:
@@ -337,6 +356,25 @@ can run anywhere with your own tokens; the console is the connected instance.
 - **New tool:** a function returning a `ToolResult`; call it from a skill's `ground`.
 - **New provider:** config only; set `ADRA_PROVIDER` / `ADRA_MODEL` / `ADRA_MODEL_<ROLE>`
   (pydantic-ai resolves the `provider:model`); no new code.
+
+## Notebooks
+
+[`notebooks/`](notebooks/README.md) holds ten worked lessons, the same notebooks in English
+(`notebooks/en/`) and Spanish (`notebooks/es/`). Each asks one question and answers it by
+running ADRA's methods through the published package (`adra[context]==0.8.0`) on ADRA's public
+data, with executed and seeded outputs:
+
+| Topic | Levels | What it teaches |
+|---|---|---|
+| `01-getting-started` | 1, 2 | an offline review run, the review loop stage by stage, the run record and its proof |
+| `02-rule-selection` | 1 to 4 | rules in scope, the scope decision table, hybrid retrieval compared, conformal selection with the budget preflight |
+| `03-plan-gate` | 1 to 4 | plans and orders, predicates and execution conformance, runtime rules, a model verifier and the post-draft critic compared, the gate measured against its acceptance criterion |
+
+```bash
+scripts/setup.sh --notebooks        # or scripts/setup.ps1 -Notebooks: a separate venv, linked as .venv-notebooks
+python scripts/run_notebooks.py     # every notebook, top to bottom, in a fresh kernel
+python scripts/check_notebooks.py   # the static notebook gates
+```
 
 ## Quality gates
 

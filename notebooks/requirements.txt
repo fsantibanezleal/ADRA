@@ -1,0 +1,15 @@
+# The notebook environment (.venv-notebooks, built by scripts/setup.sh --notebooks or scripts/setup.ps1 -Notebooks).
+# Exact pins only (scripts/check_notebooks.py holds each notebook's `caos.packages` to these lines). The notebooks run
+# ADRA's methods through its published package on PyPI (https://pypi.org/project/adra/0.8.0/), never through this
+# checkout; the `context` extra brings the BM25 and dense-embedding engines the rule-selection methods call.
+adra[context]==0.8.0
+# the engines of the context extra, pinned at the versions the published results were measured with
+bm25s==0.3.17
+fastembed==0.10.0
+numpy==2.5.5
+# the figures
+matplotlib==3.11.2
+# the runtime that executes the notebooks (scripts/run_notebooks.py)
+nbclient==0.11.0
+nbformat==5.11.1
+ipykernel==7.4.0

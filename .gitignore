@@ -12,6 +12,8 @@ dist/
 # Virtualenv
 .venv/
 venv/
+# the notebook environment (scripts/setup.ps1 -Notebooks): a folder or a link to one outside the repository
+.venv-notebooks
 
 # Secrets / local config: NEVER commit a real .env (secrets live in your own secret store)
 .env
