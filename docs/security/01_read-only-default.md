@@ -60,28 +60,39 @@ with the setting true or false.
   identifier (`` `update` ``, `"delete"`) is data and stays allowed. Matching ignores case and
   folds compatibility characters (a full-width keyword is still the keyword).
 - **No side-effecting call.** A call (a name followed by `(`, blanks and comments allowed
-  between them) of `http_request`, `secret`, `try_secret`, `reflect`, `try_reflect`,
-  `java_method`, `read_files` or `load_extension` (SQLite), or of any `ai_*` or `read_*`
-  function (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`), is refused in any case
-  and in a qualified name (`system.builtin.http_request(...)`). So is a call of a quoted or
-  computed name (`` `http_request`(...) ``, `"load_extension"(...)`, `[name](...)`,
-  `IDENTIFIER('x')(...)`) and a `USING` followed by a literal (the script transform
-  `TRANSFORM (...) USING 'cmd'`). A column with one of these names (no `(` after it) stays
-  allowed.
+  between them) of `http_request`, `secret`, `try_secret`, `list_secrets`, `reflect`,
+  `try_reflect`, `java_method`, `read_files`, `remote_query` (a query run on another
+  database) or `load_extension` (SQLite), or of any `ai_*` or `read_*` function
+  (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`), is refused in any case and in a
+  qualified name (`system.builtin.http_request(...)`). So is a call of a quoted or computed
+  name (`` `http_request`(...) ``, `"load_extension"(...)`, `[name](...)`,
+  `IDENTIFIER('x')(...)`) and a `USING` followed by a literal, written plain or with a prefix
+  such as the raw `r'...'` or `R"..."` (the script transform `TRANSFORM (...) USING 'cmd'`).
+  A column with one of these names (no `(` after it) stays allowed, and so does a quoted
+  alias or CTE name with a column list (`` AS `my v`(a, b) ``, `` WITH `cte one`(a) AS (...) ``).
+  The lists are deny-lists: a function they do not name and that reaches another service
+  passes the guard, which is one more reason the read-only grant stays the boundary.
+- **No control character.** A control character other than tab, LF and CR (U+0000 to
+  U+0008, U+000B, U+000C, U+000E to U+001F, U+007F) or the line separators U+0085, U+2028
+  and U+2029 is refused anywhere in the statement, literals and comments included: the
+  engines disagree on whether those end a comment.
 - **Literals.** Single and double quotes delimit literals with doubled-quote escapes; backticks
   delimit quoted identifiers. The engines lex some text differently (backslash escapes in
   Spark, dollar quoting, `[name]` identifiers in SQLite), so the statement is read in each of
   those ways and allowed only when every reading allows it (`'a\'` with a statement after
   it, or `[a'b]` around a write, is refused).
-- **Comments and hints.** A line comment ends at any line break (a carriage return included);
-  a nested, unterminated or executable (`/*!`) block comment is refused, and so is every
-  optimizer hint (`/*+ ... */`), which Spark lexes as code rather than as a comment.
+- **Comments and hints.** A `--` comment ends at a carriage return or a line feed, and a
+  backslash right before a line feed continues it onto the next line (Spark's lexer). SQLite
+  ends a `--` comment only at a line feed, so a statement with a lone carriage return or a
+  backslash-newline is also read that way. A nested, unterminated or executable (`/*!`)
+  block comment is refused, and so is every optimizer hint (`/*+ ... */`), which Spark lexes
+  as code rather than as a comment.
 - **Consequence.** A column whose name is a refused keyword must be quoted
   (`` `load` ``), the string function `replace()` is refused as the keyword `REPLACE`
   (`regexp_replace` and `translate` are read alternatives), and a query that needs a hint
   runs without it.
-- **Limits.** The guard models the lexers of Databricks SQL and SQLite; it is not a parser,
-  and the read-only grant stays the boundary.
+- **Limits.** The guard models the lexers of Databricks SQL (Spark) and SQLite, including
+  where each ends a comment; it is not a parser, and the read-only grant stays the boundary.
 
 ### The KQL read guard (`adra.connectors.readonly.check_kql`)
 
@@ -93,14 +104,20 @@ with the setting true or false.
 - No `evaluate` of a plugin that runs code or calls another service (`KQL_REFUSED_PLUGINS`:
   `python`, `r`, `sql_request`, `http_request`, `http_request_post` and the other request
   plugins; `KQL_REFUSED_PLUGIN_PREFIXES`: every `ai_*` plugin such as `ai_embeddings` or
-  `ai_chat_completion`), hints such as `hint.distribution = ...` included.
+  `ai_chat_completion`), hints such as `hint.distribution = ...` included. A hint whose value
+  the guard cannot read (a bracketed name, a signed number) hides which plugin runs, so the
+  `evaluate` is refused.
 - No outbound or cross-resource read: the `externaldata` operator (`KQL_REFUSED_OPERATORS`,
-  `external_data` too) and a call of `adx()`, `cluster()`, `database()`, `workspace()`,
-  `app()`, `resource()` or `external_table()` (`KQL_REFUSED_FUNCTIONS`) are refused: a binding
-  is approved for one resource only. A column with one of these names stays allowed.
+  `external_data` too, a name followed by `(` or `[`) and a call of `adx()`, `cluster()`,
+  `database()`, `workspace()`, `app()`, `resource()`, `external_table()` or `arg()` (Azure
+  Resource Graph) (`KQL_REFUSED_FUNCTIONS`) are refused: a binding is approved for one
+  resource only. A column with one of these names (`ExternalData`, `database`) stays allowed.
+- No control character other than tab, LF and CR, and no U+0085, U+2028 or U+2029, anywhere
+  in the query (the same rule as SQL).
 - Literals: `'...'` and `"..."` with backslash escapes, verbatim `@'...'` and `@"..."`, and
-  multi-line literals between triple backticks; `//` starts a comment. A `~~~` outside a
-  literal is refused, whether or not the engine reads it as a delimiter.
+  multi-line literals between triple backticks; a `//` comment ends at a carriage return or
+  a line feed. A `~~~` outside a literal is refused, whether or not the engine reads it as a
+  delimiter.
 - The scan is linear in the length of the query, hint chains included.
 
 ### `allow_write`

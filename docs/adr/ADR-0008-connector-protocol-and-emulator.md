@@ -64,13 +64,16 @@ the same Protocol so the full flow runs offline. Read-only by default; every wri
   whose first keyword is `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES` or
   `TABLE`, with no write or control keyword (`SQL_REFUSED_KEYWORDS`, `INTO` included) as a
   token outside string literals and quoted identifiers, read under each lexing the engines use
-  (backslash escapes, dollar quoting, SQLite `[name]` identifiers); no call of a
-  side-effecting function (`SQL_REFUSED_FUNCTIONS`, `ai_*`, `read_*`) or of a quoted or
-  computed name; no optimizer hint (`/*+`) or executable comment (`/*!`). KQL: one query with
-  no control command, no `evaluate` of a plugin that runs code or calls another service
-  (`ai_*` plugins included), no `externaldata`, no cross-resource function and no `~~~`
-  outside a literal. The experiment probes use the same check (`probe_tools.refusal`, SQL or
-  KQL by the provider's dialect), so an Azure Monitor binding runs KQL probes.
+  (backslash escapes, dollar quoting, SQLite `[name]` identifiers, Spark's and SQLite's ends
+  of a `--` comment); no call of a side-effecting function (`SQL_REFUSED_FUNCTIONS`, `ai_*`,
+  `read_*`) or of a quoted or computed name; no `USING` followed by a literal, prefixed or
+  not; no optimizer hint (`/*+`) or executable comment (`/*!`). KQL: one query with no
+  control command, no `evaluate` of a plugin that runs code or calls another service (`ai_*`
+  plugins included) or behind a hint the guard cannot read, no `externaldata`, no
+  cross-resource function (`arg()` included) and no `~~~` outside a literal. Both dialects
+  refuse a control character other than tab, LF and CR, and U+0085, U+2028, U+2029, anywhere.
+  The experiment probes use the same check (`probe_tools.refusal`, SQL or KQL by the
+  provider's dialect), so an Azure Monitor binding runs KQL probes.
 - **`allow_write`** is a separate, keyword-only constructor argument of every data connector,
   false by default. Only a caller that passes `allow_write=True` in code lifts the read guard;
   no ADRA code path passes it, and a binding, a tool, the experiment skill and the environment

@@ -8,6 +8,10 @@ caller passes ``allow_write=True`` in code. Every data connector calls it before
 else, whatever its ``allow_external`` says, and the experiment probes call the same checks
 (:func:`adra.tools.probe_tools.refusal`).
 
+Both dialects first refuse a text that holds a control character other than tab, LF and
+CR (U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F, U+007F) or the line separators
+U+0085, U+2028 and U+2029, anywhere: engines disagree on whether those end a comment.
+
 SQL (Databricks SQL and the emulator's SQLite), allowed: exactly one statement once ``--``
 and ``/* */`` comments outside string literals and one trailing ``;`` are set aside. Its
 first keyword (after any opening parentheses) is one of :data:`SQL_READ_KEYWORDS`, and no
@@ -15,26 +19,30 @@ keyword of :data:`SQL_REFUSED_KEYWORDS` appears as a token outside string litera
 quoted identifiers, so ``WITH ... INSERT`` and ``SELECT ... INTO`` are refused. No function
 of :data:`SQL_REFUSED_FUNCTIONS`, or whose name starts with one of
 :data:`SQL_REFUSED_FUNCTION_PREFIXES`, is called (an outbound request, a model call, a
-secret, JVM reflection, a file or stream source, a SQLite extension); no quoted or computed
-name is called (a literal, a quoted identifier or a ``)`` followed by ``(``); and no
-``USING`` is followed by a literal (a script transform). Single and double quotes delimit
-literals (doubled-quote escapes), backticks delimit quoted identifiers. The engines lex some
-text differently (backslash escapes in Spark, dollar quoting, ``[name]`` identifiers in
-SQLite), so the statement is read in each of those ways and allowed only when every reading
-allows it. What no reading models is refused: an optimizer hint (``/*+``, which Spark lexes
-as code), an executable comment (``/*!``), a nested or unterminated block comment, an
-unterminated literal. A line comment ends at any line break.
+secret, JVM reflection, a file or stream source, a remote query, a SQLite extension); no
+quoted or computed name is called (a literal, a quoted identifier or a ``)`` followed by
+``(``), except a quoted alias after ``AS`` or a quoted CTE name with its column list; and no
+``USING`` is followed by a literal, with or without a prefix such as the raw ``r'...'``
+(a script transform). Single and double quotes delimit literals (doubled-quote escapes),
+backticks delimit quoted identifiers. A ``--`` comment ends at a carriage return or a line
+feed, and a backslash right before a line feed continues it (Spark's lexer). The engines lex
+some text differently (backslash escapes in Spark, dollar quoting, ``[name]`` identifiers
+and a ``--`` comment that only a line feed ends in SQLite), so the statement is read in each
+of those ways and allowed only when every reading allows it. What no reading models is
+refused: an optimizer hint (``/*+``, which Spark lexes as code), an executable comment
+(``/*!``), a nested or unterminated block comment, an unterminated literal.
 
 KQL (Azure Monitor Log Analytics), allowed: one query (at most one trailing ``;``) that
 does not start with a control command (a first token starting with ``.``), holds no
 control command after a pipe or a blank, holds none of :data:`KQL_REFUSED_COMMANDS` as a
 ``.name`` token anywhere outside string literals, evaluates no plugin of
 :data:`KQL_REFUSED_PLUGINS` or starting with :data:`KQL_REFUSED_PLUGIN_PREFIXES` (code
-execution, an outbound request, a model call), uses no operator of
-:data:`KQL_REFUSED_OPERATORS` (``externaldata``) and calls no cross-resource function of
-:data:`KQL_REFUSED_FUNCTIONS` (a binding is approved for one resource only). KQL string
-literals: ``'...'`` and ``"..."`` with backslash escapes, verbatim ``@'...'`` and ``@"..."``
-with doubled-quote escapes, and multi-line ``````...``````; ``//`` starts a comment; a
+execution, an outbound request, a model call) and no plugin behind a hint the guard cannot
+read, uses no operator of :data:`KQL_REFUSED_OPERATORS` (``externaldata``, a name followed
+by ``(`` or ``[``) and calls no cross-resource function of :data:`KQL_REFUSED_FUNCTIONS` (a
+binding is approved for one resource only). KQL string literals: ``'...'`` and ``"..."``
+with backslash escapes, verbatim ``@'...'`` and ``@"..."`` with doubled-quote escapes, and
+multi-line ``````...``````; a ``//`` comment ends at a carriage return or a line feed; a
 ``~~~`` outside a literal is refused.
 
 The guard models the lexers it names; it is not a parser. It is a second line of defence:
@@ -43,6 +51,7 @@ back every connector with a read-only grant.
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 from typing import Any
@@ -92,11 +101,12 @@ KQL_REFUSED_COMMANDS: frozenset[str] = frozenset(
     {"set", "append", "drop", "create", "alter", "ingest"})
 
 #: SQL functions refused when called (a name followed by ``(``) outside literals: an
-#: outbound request, a secret, JVM reflection, a file source, a SQLite extension. A column
-#: of the same name (no ``(`` after it) stays allowed.
+#: outbound request, a secret or the list of secrets, JVM reflection, a file source, a query
+#: run on another database (``remote_query``), a SQLite extension. A column of the same name
+#: (no ``(`` after it) stays allowed.
 SQL_REFUSED_FUNCTIONS: frozenset[str] = frozenset({
-    "HTTP_REQUEST", "SECRET", "TRY_SECRET", "REFLECT", "TRY_REFLECT", "JAVA_METHOD",
-    "READ_FILES", "LOAD_EXTENSION",
+    "HTTP_REQUEST", "SECRET", "TRY_SECRET", "LIST_SECRETS", "REFLECT", "TRY_REFLECT",
+    "JAVA_METHOD", "READ_FILES", "REMOTE_QUERY", "LOAD_EXTENSION",
 })
 
 #: Name prefixes of refused SQL functions: ``ai_*`` (a model or service call) and ``read_*``
@@ -113,27 +123,42 @@ KQL_REFUSED_PLUGINS: frozenset[str] = frozenset({
 #: Name prefixes of refused KQL plugins: ``ai_*`` (a model call, such as ``ai_embeddings``).
 KQL_REFUSED_PLUGIN_PREFIXES: tuple[str, ...] = ("ai_",)
 
-#: KQL operators refused anywhere outside literals: an outbound read of external data.
+#: KQL operators refused outside literals when followed by ``(`` or ``[`` (the operator's
+#: syntax): an outbound read of external data. A column of the same name stays allowed.
 KQL_REFUSED_OPERATORS: frozenset[str] = frozenset({"externaldata", "external_data"})
 
 #: KQL functions refused when called: they reach another cluster, database, workspace,
-#: application, resource or external table (a binding is approved for one resource only).
+#: application, resource, external table or Azure Resource Graph (``arg``); a binding is
+#: approved for one resource only.
 KQL_REFUSED_FUNCTIONS: frozenset[str] = frozenset({
-    "adx", "cluster", "database", "workspace", "app", "resource", "external_table",
+    "adx", "cluster", "database", "workspace", "app", "resource", "external_table", "arg",
 })
 
 _READ_LIST = "SELECT, WITH, SHOW, DESCRIBE, DESC, EXPLAIN, VALUES or TABLE"
-# Any line break ends a line comment (a comment that ends later in one engine than in the
-# guard would hide a statement from the guard).
-_LINE_BREAKS = "\n\r\x0b\x0c\x85\u2028\u2029"
 _LITERAL = "\x00"  # stands for a string literal or a quoted identifier in the skeleton
+# Refused anywhere in either dialect: control characters other than tab, LF and CR, and the
+# line separators engines may or may not read as the end of a comment.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\u2028\u2029]")
+_CONTROL_REASON = ("a control character or line separator other than tab, LF and CR "
+                   "(U+0000 to U+001F, U+007F, U+0085, U+2028, U+2029)")
 _WORD = re.compile(r"\w+")
 _LEADING_DIGITS = re.compile(r"^\d+")
 _FIRST = re.compile(r"[\s(]*(\w+)?")
-# a word followed by "(" (a call) or by a literal (``USING '...'``)
-_WORD_THEN = re.compile(r"(?<!\w)(\w++)\s*+([(" + _LITERAL + r"])")
-# a call of a quoted or computed name: a literal, a quoted identifier or ")" then "("
-_QUOTED_CALL = re.compile(r"[" + _LITERAL + r")]\s*+\(")
+# a word followed by "(": a call
+_CALL = re.compile(r"(?<!\w)(\w++)\s*+\(")
+# what follows a USING that starts a script transform: a literal, maybe with a prefix
+# written against it (Spark's raw r'...', a hex X'...')
+_USING_LITERAL = re.compile(r"\s*+\w*+" + _LITERAL)
+# a call of a quoted or computed name: a literal, a quoted identifier or ")" then "(", with
+# the word or comma before it (an alias after AS, a CTE name after WITH or a comma)
+_QUOTED_CALL = re.compile(r"(?:((?<!\w)\w++|,)\s*+)?([" + _LITERAL + r")])\s*+\(")
+# a CTE's column list and body: "(a, b) AS (SELECT ...", not a multi-alias "AS (a, b)"
+_CTE_TAIL = re.compile(
+    r"\(\s*+(?:\w++|" + _LITERAL + r")(?:\s*+,\s*+(?:\w++|" + _LITERAL + r"))*+\s*+\)"
+    r"\s*+AS\s*+\(\s*+(?:\(|(?:SELECT|WITH|VALUES|TABLE|FROM)(?!\w)(?!\s*+[),]))",
+    re.IGNORECASE)
+# when a -- comment ends at a different place in SQLite (a line feed only) than in Spark
+_SQLITE_COMMENT_DIFFERS = re.compile(r"\r(?!\n)|\\\n")
 
 
 class ReadOnlyViolation(PermissionError):
@@ -170,10 +195,13 @@ def require_flag(name: str, value: object) -> bool:
 # --- SQL ---------------------------------------------------------------------------------
 
 
-def _sql_lexer(backslash: bool, dollar: bool, bracket: bool) -> re.Pattern[str]:
+def _sql_lexer(backslash: bool, dollar: bool, bracket: bool,
+               sqlite_comment: bool) -> re.Pattern[str]:
     """One token per match: a comment start, a literal or quoted identifier, a dollar-quote
     opener, a ``;``, a quote with no end, or a run of plain text. ``bracket`` reads
-    ``[name]`` as a quoted identifier (SQLite)."""
+    ``[name]`` as a quoted identifier (SQLite). A ``--`` comment ends at a CR or LF and a
+    backslash right before a LF continues it (Spark's ``SIMPLE_COMMENT``), or, with
+    ``sqlite_comment``, ends only at a LF (SQLite)."""
     no_backslash = "\\\\" if backslash else ""  # regex text that excludes a backslash
     escape = r"|\\." if backslash else ""        # a backslash escapes the next character
     quoted = [
@@ -185,8 +213,9 @@ def _sql_lexer(backslash: bool, dollar: bool, bracket: bool) -> re.Pattern[str]:
         quoted.append(r"\[[^\]]*+\]")  # SQLite: no escape, ends at the first ]
     quotes = "'\"`" + ("[" if bracket else "")
     special = re.escape(quotes + ";/-" + ("$" if dollar else ""))
+    line = r"--[^\n]*+" if sqlite_comment else r"--(?:\\\n|[^\r\n])*+"
     parts = [
-        rf"(?P<line>--[^{_LINE_BREAKS}]*+)",
+        rf"(?P<line>{line})",
         r"(?P<block>/\*)",
         rf"(?P<lit>{'|'.join(quoted)})",
     ]
@@ -200,15 +229,16 @@ def _sql_lexer(backslash: bool, dollar: bool, bracket: bool) -> re.Pattern[str]:
     return re.compile("|".join(parts), re.DOTALL)
 
 
-_SQL_LEXERS = {(b, d, k): _sql_lexer(b, d, k)
-               for b in (False, True) for d in (False, True) for k in (False, True)}
+_SQL_LEXERS = {(b, d, k, s): _sql_lexer(b, d, k, s)
+               for b in (False, True) for d in (False, True) for k in (False, True)
+               for s in (False, True)}
 
 
-def _sql_skeleton(text: str, backslash: bool, dollar: bool,
-                  bracket: bool) -> str | tuple[str]:
+def _sql_skeleton(text: str, backslash: bool, dollar: bool, bracket: bool,
+                  sqlite_comment: bool) -> str | tuple[str]:
     """The statement with comments as blanks and literals as one marker character, or a
     one-element tuple holding the refusal reason of a malformed statement."""
-    lexer = _SQL_LEXERS[(backslash, dollar, bracket)]
+    lexer = _SQL_LEXERS[(backslash, dollar, bracket, sqlite_comment)]
     out: list[str] = []
     pos, end = 0, len(text)
     while pos < end:
@@ -273,12 +303,11 @@ def _spellings(word: str) -> tuple[str, ...]:
 def _refused_call(skeleton: str) -> str | None:
     """Refusal for a call of a refused function, of a quoted or computed name, or a
     ``USING`` followed by a literal (a script transform), else ``None``."""
-    for m in _WORD_THEN.finditer(skeleton):
+    for m in _WORD.finditer(skeleton):
+        if "USING" in _spellings(m.group()) and _USING_LITERAL.match(skeleton, m.end()):
+            return "USING followed by a literal (a script transform)"
+    for m in _CALL.finditer(skeleton):
         for key in _spellings(m.group(1)):
-            if m.group(2) != "(":
-                if key == "USING":
-                    return "USING followed by a literal (a script transform)"
-                continue
             if key in SQL_REFUSED_FUNCTIONS:
                 return (f"a call of the function {key.lower()}, which reaches another "
                         "service, a secret, a file or the runtime")
@@ -286,13 +315,29 @@ def _refused_call(skeleton: str) -> str | None:
                 if key.startswith(prefix):
                     return (f"a call of a function named {prefix.lower()}*, which reaches "
                             "a model, another service or a file")
-    if _QUOTED_CALL.search(skeleton) is not None:
-        return "a call of a quoted or computed function name"
+    for m in _QUOTED_CALL.finditer(skeleton):
+        if not _named_column_list(skeleton, m):
+            return "a call of a quoted or computed function name"
     return None
 
 
-def _check_sql_once(text: str, backslash: bool, dollar: bool, bracket: bool) -> str | None:
-    skeleton = _sql_skeleton(text, backslash, dollar, bracket)
+def _named_column_list(skeleton: str, m: re.Match[str]) -> bool:
+    """Whether a quoted name followed by ``(`` is an alias or a CTE name with its column
+    list rather than a call: after ``AS``, or after ``WITH``, ``RECURSIVE`` or a comma when
+    a CTE body (``AS (SELECT ...``) follows the list."""
+    before = (m.group(1) or "").upper()
+    if m.group(2) != _LITERAL or not before:
+        return False
+    if before == "AS":
+        return True
+    if before in {"WITH", "RECURSIVE", ","}:
+        return _CTE_TAIL.match(skeleton, m.end() - 1) is not None
+    return False
+
+
+def _check_sql_once(text: str, backslash: bool, dollar: bool, bracket: bool,
+                    sqlite_comment: bool) -> str | None:
+    skeleton = _sql_skeleton(text, backslash, dollar, bracket, sqlite_comment)
     if isinstance(skeleton, tuple):
         return skeleton[0]
     if (why := _statements(skeleton)) is not None:
@@ -311,32 +356,32 @@ def check_sql(text: str) -> str | None:
     """``None`` when ``text`` is one read-only SQL statement, else the reason it is refused
     (see the module docstring). The reason never quotes ``text``."""
     text = text if isinstance(text, str) else str(text or "")
+    if _CONTROL.search(text) is not None:
+        return _CONTROL_REASON
     backslash = (False, True) if "\\" in text else (False,)
     dollar = (False, True) if "$" in text else (False,)
     bracket = (False, True) if "[" in text else (False,)
-    for b in backslash:
-        for d in dollar:
-            for k in bracket:
-                if (why := _check_sql_once(text, b, d, k)) is not None:
-                    return why
+    comment = ((False, True) if "--" in text and _SQLITE_COMMENT_DIFFERS.search(text)
+               else (False,))
+    for b, d, k, s in itertools.product(backslash, dollar, bracket, comment):
+        if (why := _check_sql_once(text, b, d, k, s)) is not None:
+            return why
     return None
 
 
 # --- KQL ---------------------------------------------------------------------------------
 
-_KQL_LEXER = re.compile("|".join([
-    rf"(?P<line>//[^{_LINE_BREAKS}]*+)",
-    r"(?P<multi>```)",
-    (
-        r"(?P<lit>@'(?:[^']|'')*+'"           # verbatim: no backslash escape, doubled quote
-        r'|@"(?:[^"]|"")*+"'
-        r"|'(?:[^'\\\n]|\\.)*+'"              # regular: backslash escapes, one line
-        r'|"(?:[^"\\\n]|\\.)*+")'
-    ),
-    r"(?P<semi>;)",
-    r"(?P<quote>@?['\"])",
-    r"(?P<plain>[^'\"`;/@]++|[`/@])",
-]), re.DOTALL)
+_KQL_LEXER = re.compile(
+    r"(?P<line>//[^\r\n]*+)"                  # a comment ends at a CR or a LF
+    r"|(?P<multi>```)"
+    r"|(?P<lit>@'(?:[^']|'')*+'"              # verbatim: no backslash escape, doubled quote
+    r'|@"(?:[^"]|"")*+"'
+    r"|'(?:[^'\\\n]|\\.)*+'"                  # regular: backslash escapes, one line
+    r'|"(?:[^"\\\n]|\\.)*+")'
+    r"|(?P<semi>;)"
+    r"|(?P<quote>@?['\"])"
+    r"|(?P<plain>[^'\"`;/@]++|[`/@])",
+    re.DOTALL)
 # a control command: a dot that starts a name, not a member access (``x.y``, ``f(x).y``,
 # ``a[0].y``) or a number (``.5``)
 _KQL_CONTROL = re.compile(r"(?<![\w)\]])\.\s*[A-Za-z]")
@@ -345,7 +390,8 @@ _KQL_NAMED = re.compile(r"\.\s*(" + "|".join(sorted(KQL_REFUSED_COMMANDS)) + r")
 _KQL_EVALUATE = re.compile(r"(?<![\w.])evaluate(?![\w])", re.IGNORECASE)
 _KQL_HINTS = re.compile(r"\s*+(?:hint\s*+\.\s*+\w++\s*+=\s*+(?:\w++|\x00)\s*+)*+",
                         re.IGNORECASE)
-_KQL_CALL = re.compile(r"(?<!\w)(\w++)\s*+\(")
+# an operator or function name followed by "(" or "["
+_KQL_APPLIED = re.compile(r"(?<!\w)(\w++)\s*+[(\[]")
 
 
 def _kql_skeleton(text: str) -> str | tuple[str]:
@@ -378,6 +424,8 @@ def check_kql(text: str) -> str | None:
     """``None`` when ``text`` is one read-only KQL query, else the reason it is refused
     (see the module docstring). The reason never quotes ``text``."""
     text = text if isinstance(text, str) else str(text or "")
+    if _CONTROL.search(text) is not None:
+        return _CONTROL_REASON
     skeleton = _kql_skeleton(text)
     if isinstance(skeleton, tuple):
         return skeleton[0]
@@ -391,21 +439,22 @@ def check_kql(text: str) -> str | None:
         return "a control command (a '.name' token after a pipe or a blank)"
     if "~~~" in skeleton:
         return "a ~~~ delimiter outside a string literal"
-    for word in _WORD.finditer(skeleton):
-        if word.group().lower() in KQL_REFUSED_OPERATORS:
-            return "the externaldata operator, which reads data from outside the workspace"
-    for m in _KQL_CALL.finditer(skeleton):
+    for m in _KQL_APPLIED.finditer(skeleton):
         name = m.group(1).lower()
-        if name in KQL_REFUSED_FUNCTIONS:
+        if name in KQL_REFUSED_OPERATORS:
+            return "the externaldata operator, which reads data from outside the workspace"
+        if name in KQL_REFUSED_FUNCTIONS and m.group().endswith("("):
             return (f"a call of the cross-resource function {name}(), which reaches beyond "
                     "the one approved resource")
     return _refused_plugin(skeleton)
 
 
 def _refused_plugin(skeleton: str) -> str | None:
-    """Refusal for an ``evaluate`` of a refused plugin, else ``None``. Matched in place,
-    so the scan is linear: an ``evaluate`` inside a hint chain is a hint value whose own
-    chain ends at the same plugin, so the search resumes after the chain."""
+    """Refusal for an ``evaluate`` of a refused plugin, or of a plugin behind a hint the
+    chain cannot read (a bracketed or signed value: the next word is then ``hint``), else
+    ``None``. Matched in place, so the scan is linear: an ``evaluate`` inside a hint chain
+    is a hint value whose own chain ends at the same plugin, so the search resumes after
+    the chain."""
     pos = 0
     while (m := _KQL_EVALUATE.search(skeleton, pos)) is not None:
         hints = _KQL_HINTS.match(skeleton, m.end())
@@ -413,6 +462,8 @@ def _refused_plugin(skeleton: str) -> str | None:
         if plugin is None:
             return "an evaluate whose plugin cannot be read"
         name = plugin.group().lower()
+        if name == "hint":  # a hint the chain could not read: its plugin is unknown
+            return "an evaluate hint whose value the guard cannot read"
         if name in KQL_REFUSED_PLUGINS:
             return f"evaluate of the plugin {name}, which runs code or calls another service"
         for prefix in KQL_REFUSED_PLUGIN_PREFIXES:

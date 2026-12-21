@@ -419,6 +419,37 @@ def test_the_review_hint_inputs_never_reach_a_client(fake_databricks, monkeypatc
     assert fake_databricks["statements"] == [] and started == []
 
 
+COMMENT_INSERT_VT = "WITH x AS (SELECT 1 AS a --c\x0b'\n) INSERT INTO t SELECT a FROM x --'"
+COMMENT_INSERT_BS = "WITH x AS (SELECT 1 AS a --c\\\n'\n) INSERT INTO t SELECT a FROM x --'"
+COMMENT_DELETE_CR = "WITH x AS (SELECT 1 AS a --c\r'\n) DELETE FROM t WHERE a = 1 --'"
+
+
+def test_the_re_review_comment_inputs_never_reach_a_client(fake_databricks, monkeypatch) -> None:
+    """R1 and R2 of the re-review through the SDK connector, the CLI connector, the
+    deprecated probe, the experiment probe runner and the emulator."""
+    from adra.connectors import get_data_provider
+    from adra.connectors.databricks import DatabricksData
+    from adra.tools import sql_tools
+    from adra.tools.probe_tools import ProbeSpec, run_probe
+
+    started: list = []
+    monkeypatch.setattr(sql_tools, "run_command", lambda argv, **kw: started.append(argv))
+    sdk = DatabricksData("w1", profile="dev", allow_external=True)
+    cli = sql_tools.DatabricksCliData("dev", "w1", allow_external=True)
+    emulator = get_data_provider({"provider": "emulator", "allow_external": False})
+    for statement in (COMMENT_INSERT_VT, COMMENT_INSERT_BS, COMMENT_DELETE_CR,
+                      "SELECT TRANSFORM(a) USING r'cat' AS (b) FROM t"):
+        for connector in (sdk, cli, emulator):
+            with pytest.raises(ReadOnlyViolation):
+                connector.run_sql(statement)
+        probe = sql_tools._sql_probe(statement, warehouse_id="w1", allow_external=True)
+        assert not probe.ran and probe.data["failure"]["kind"] == "refused"
+        result = run_probe(sdk, ProbeSpec(id="c01", sql=statement))
+        assert not result.ran and result.data["failure"]["kind"] == "refused"
+    assert fake_databricks["statements"] == [] and started == []
+    assert emulator.run_sql("SELECT COUNT(*) AS n FROM payments_settlement")["rows"] == [[3]]
+
+
 NOT_BOOLS = ["false", "False", "0", "no", "true", 0, 1, None, "", [], {}]
 
 

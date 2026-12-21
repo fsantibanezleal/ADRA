@@ -582,6 +582,187 @@ def test_the_docs_describe_the_guard_as_built() -> None:
         assert needle in changelog, needle
 
 
+# --- re-review of 2026-12-21: comment ends, control characters, raw literals, hints --------
+
+# The control characters and line separators refused anywhere in a statement or query.
+CONTROL_CHARACTERS = ([chr(c) for c in range(0x09)] + ["\x0b", "\x0c"]
+                      + [chr(c) for c in range(0x0e, 0x20)] + ["\x7f", "\x85", "\u2028",
+                                                               "\u2029"])
+_R1_BREAKS = ["\x0b", "\x0c", "\x85", "\u2028", "\u2029"]
+
+RE_REVIEW_SQL_REFUSED = [
+    # R1: a -- comment ends only at a CR or LF in Spark, and a backslash right before a LF
+    # continues it; the guard ended it earlier, so a quote hid the write
+    *[(f"comment ended by U+{ord(ch):04X} hides a CTE insert",
+       f"WITH x AS (SELECT 1 AS a --c{ch}'\n) INSERT INTO t SELECT a FROM x --'")
+      for ch in _R1_BREAKS],
+    ("a backslash-newline continues the comment over a CTE insert",
+     "WITH x AS (SELECT 1 AS a --c\\\n'\n) INSERT INTO t SELECT a FROM x --'"),
+    ("a backslash-newline continues the comment over a merge delete",
+     ("WITH s AS (SELECT 1 AS id --c\\\n'\n) MERGE INTO t USING s ON t.id = s.id "
+      "WHEN MATCHED THEN DELETE --'")),
+    ("a backslash-newline continues the comment over a second statement",
+     "SELECT 1 --c\\\n'\n; DELETE FROM t --'"),
+    ("explain of a comment-hidden insert",
+     "EXPLAIN WITH x AS (SELECT 1 AS a --c\\\n'\n) INSERT INTO t SELECT a FROM x --'"),
+    ("several backslashes before the newline still continue the comment",
+     "SELECT 1 --c\\\\\\\n'\n; DELETE FROM t --'"),
+    # SQLite ends a -- comment only at a LF: the same text read its way
+    ("a lone carriage return read the SQLite way",
+     "WITH x AS (SELECT 1 AS a --c\r'\n) DELETE FROM t WHERE a = 1 --'"),
+    ("a backslash-newline read the SQLite way", "WITH x AS (SELECT 1 AS a) --c\\\nDELETE FROM t"),
+    # R2: a script transform whose script is a raw or prefixed literal
+    ("USING a raw literal", "SELECT TRANSFORM(a) USING r'cat' AS (b) FROM t"),
+    ("USING an upper-case raw double-quoted literal",
+     'SELECT TRANSFORM(a) USING R"cat" AS (b) FROM t'),
+    ("USING a hex literal", "SELECT TRANSFORM(a) USING X'636174' AS (b) FROM t"),
+    ("USING a literal right after a row format word",
+     "SELECT TRANSFORM(a) ROW FORMAT DELIMITED USING'cat' AS (b) FROM t"),
+    ("USING a raw literal after a comment", "SELECT TRANSFORM(a) USING /* c */ r'cat' FROM t"),
+    # R4: calls that reach another database or list secrets
+    ("remote_query",
+     "SELECT * FROM remote_query('conn', database => 'db', query => 'DELETE FROM t RETURNING *')"),
+    ("list_secrets", "SELECT * FROM list_secrets()"),
+    ("remote_query in upper case", "SELECT * FROM REMOTE_QUERY ('conn', query => 'x')"),
+]
+
+RE_REVIEW_SQL_ALLOWED = [
+    # R5: a quoted alias or CTE name with a column list is not a call
+    ("a backticked alias with a column list", "SELECT * FROM VALUES (1, 2) AS `my v`(a, b)"),
+    ("a backticked CTE name with a column list",
+     "WITH `cte one`(a) AS (SELECT 1) SELECT * FROM `cte one`"),
+    ("a second backticked CTE name with a column list",
+     "WITH a AS (SELECT 1 AS x), `cte two`(b) AS (SELECT 2) SELECT * FROM a, `cte two`"),
+    ("a backticked alias and column list in lower case",
+     "select * from values (1) as `v one`(`a b`)"),
+    # line endings and comments that every engine reads the same way
+    ("CRLF line endings", "SELECT a -- note\r\nFROM t\r\n"),
+    ("a comment that a backslash-newline continues",
+     "SELECT 1 AS one -- c\\\n continued\nFROM t"),
+    ("tabs", "SELECT\ta\tFROM\tt"),
+    # names near the new rules
+    ("columns named like the new functions", "SELECT remote_query, list_secrets FROM t"),
+    ("a raw literal outside a transform", "SELECT r'C:\\temp' AS p"),
+    ("join using a column list", "SELECT * FROM a JOIN b USING (id)"),
+    ("join using two columns", "SELECT * FROM a LEFT JOIN b USING(id, day)"),
+    ("using inside a literal", "SELECT 'USING ''cat''' AS u"),
+]
+
+
+@pytest.mark.parametrize(("case", "sql"), RE_REVIEW_SQL_REFUSED,
+                         ids=[c for c, _ in RE_REVIEW_SQL_REFUSED])
+def test_the_re_review_sql_reproductions_are_refused(case: str, sql: str) -> None:
+    reason = check_sql(sql)
+    assert isinstance(reason, str) and reason, case
+    assert sql.strip() not in reason
+
+
+@pytest.mark.parametrize(("case", "sql"), RE_REVIEW_SQL_ALLOWED,
+                         ids=[c for c, _ in RE_REVIEW_SQL_ALLOWED])
+def test_ordinary_reads_near_the_re_review_rules_stay_allowed(case: str, sql: str) -> None:
+    assert check_sql(sql) is None, case
+
+
+def test_a_quoted_call_with_an_alias_stays_refused() -> None:
+    """R5 allows a quoted name after ``AS`` or in a CTE-name position, never a quoted call
+    elsewhere."""
+    for sql in ("SELECT `http_request`('u') AS r FROM t",
+                "SELECT a, `http_request`('u') AS (k, v) FROM t",
+                "WITH x AS (SELECT `reflect`('a', 'b') AS r) SELECT * FROM x",
+                "SELECT * FROM t WHERE `secret`('s', 'k') = 'x'"):
+        assert check_sql(sql) is not None, sql
+
+
+@pytest.mark.parametrize("ch", CONTROL_CHARACTERS, ids=[f"U+{ord(c):04X}"
+                                                        for c in CONTROL_CHARACTERS])
+def test_a_control_character_anywhere_is_refused(ch: str) -> None:
+    """R1 (b): any control character other than tab, LF and CR, or U+0085, U+2028, U+2029,
+    is refused anywhere in the text; the reason names the class, never the statement."""
+    for sql in (f"SELECT 1 AS a{ch}", f"SELECT '{MARKER}{ch}' AS s", f"SELECT 1 -- {MARKER}{ch}"):
+        reason = check_sql(sql)
+        assert reason is not None and "control character" in reason, repr(sql)
+        assert MARKER not in reason
+    for kql in (f"T | take 1{ch}", f"print s = '{MARKER}{ch}'", f"T // {MARKER}{ch}"):
+        reason = check_kql(kql)
+        assert reason is not None and "control character" in reason, repr(kql)
+        assert MARKER not in reason
+
+
+def test_tab_lf_and_cr_stay_allowed() -> None:
+    assert check_sql("SELECT\ta\r\nFROM\tt\r") is None
+    assert check_kql("T\r\n| where a == 1\t| take 1\r") is None
+
+
+RE_REVIEW_KQL_REFUSED = [
+    # R1: a // comment ends only at a CR or LF
+    *[(f"comment ended by U+{ord(ch):04X} hides an evaluate python",
+       f"print a = 1 //c{ch}@'\n| evaluate python(typeof(*), 'x') //'") for ch in _R1_BREAKS],
+    # R3: a hint value the guard cannot read never lets the plugin check skip
+    ("a bracketed hint value",
+     "T | evaluate hint.pass_filters_column = ['a b'] python(typeof(*), 'x')"),
+    ("a bracketed hint value after a readable one",
+     "T | evaluate hint.distribution = per_node hint.pass_filters_column = ['a'] r(typeof(*), 'x')"),
+    ("a negative hint value", "T | evaluate hint.foo = -1 python(typeof(*), 'x')"),
+    ("a bracketed hint value before a read plugin",
+     "T | evaluate hint.pass_filters_column = ['a'] autocluster()"),
+    # R4: Azure Resource Graph
+    ("arg", 'arg("").Resources | take 1'),
+    ("arg with a blank", "arg ('').Resources | take 1"),
+]
+
+RE_REVIEW_KQL_ALLOWED = [
+    # R5: a column named ExternalData is a column, not the operator
+    ("a column named ExternalData", "T | project ExternalData"),
+    ("a comparison on a column named ExternalData", "T | where ExternalData == 'x' | take 1"),
+    ("a lower-case column named externaldata", "T | project externaldata, b"),
+    # names near the new rules
+    ("a column named arg", "T | project arg, args"),
+    ("CRLF line endings", "AppTraces // c\r\n| take 1\r\n"),
+    ("a comment ended by a carriage return", "AppTraces // c\r| take 1"),
+    ("a readable hint chain", "T | evaluate hint.distribution = per_node autocluster()"),
+]
+
+
+@pytest.mark.parametrize(("case", "kql"), RE_REVIEW_KQL_REFUSED,
+                         ids=[c for c, _ in RE_REVIEW_KQL_REFUSED])
+def test_the_re_review_kql_reproductions_are_refused(case: str, kql: str) -> None:
+    reason = check_kql(kql)
+    assert isinstance(reason, str) and reason, case
+    assert kql.strip() not in reason
+
+
+@pytest.mark.parametrize(("case", "kql"), RE_REVIEW_KQL_ALLOWED,
+                         ids=[c for c, _ in RE_REVIEW_KQL_ALLOWED])
+def test_ordinary_kql_near_the_re_review_rules_stays_allowed(case: str, kql: str) -> None:
+    assert check_kql(kql) is None, case
+
+
+def test_the_re_review_names_are_documented_constants() -> None:
+    from adra.connectors.readonly import KQL_REFUSED_FUNCTIONS, SQL_REFUSED_FUNCTIONS
+
+    assert {"REMOTE_QUERY", "LIST_SECRETS"} <= SQL_REFUSED_FUNCTIONS
+    assert "arg" in KQL_REFUSED_FUNCTIONS
+
+
+def test_the_docs_describe_the_comment_and_control_rules() -> None:
+    from _helpers import REPO_ROOT
+
+    def read(rel: str) -> str:
+        return (REPO_ROOT / rel).read_text(encoding="utf-8")
+
+    module = read("adra/connectors/readonly.py")
+    posture = read("docs/security/01_read-only-default.md")
+    for text in (module, posture):
+        assert "A line comment ends at any line break" not in text
+        for needle in ("U+0085", "U+2028", "U+2029", "backslash"):
+            assert needle in text, needle
+    for needle in ("remote_query", "list_secrets", "arg()", "r'...'"):
+        assert needle in posture, needle
+    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    for needle in ("remote_query", "list_secrets", "arg()", "control character", "r'...'"):
+        assert needle in changelog, needle
+
+
 def test_dialect_of_a_provider() -> None:
     class Kql:
         name = "anything"

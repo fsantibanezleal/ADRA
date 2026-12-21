@@ -33,6 +33,12 @@ REVIEW_STATEMENTS = [
     "WITH x AS (SELECT 1 AS [a'b]) DELETE FROM t WHERE EXISTS (SELECT 1 AS [c'd])",
     "DROP TABLE t",
     "SELECT 1; DELETE FROM t",
+    # re-review: a -- comment Spark ends later than the old guard did, a raw-literal
+    # script transform, a remote query
+    "WITH x AS (SELECT 1 AS a --c\x0b'\n) INSERT INTO t SELECT a FROM x --'",
+    "WITH x AS (SELECT 1 AS a --c\\\n'\n) INSERT INTO t SELECT a FROM x --'",
+    "SELECT TRANSFORM(a) USING r'cat' AS (b) FROM t",
+    "SELECT * FROM remote_query('conn', database => 'db', query => 'DELETE FROM t RETURNING *')",
 ]
 
 

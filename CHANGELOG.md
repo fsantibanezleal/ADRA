@@ -14,16 +14,23 @@ Stays `0.x` while connectors are partly untested-live.
   `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES`, `TABLE`), no write or control keyword
   (`SQL_REFUSED_KEYWORDS`, `INTO` included) outside string literals and quoted identifiers,
   read under each lexing the engines use (backslash escapes, dollar quoting, SQLite `[name]`
-  identifiers). Also refused: every optimizer hint (`/*+ ... */`, which Spark lexes as code)
-  and executable comment (`/*!`); a call of `http_request`, `secret`, `try_secret`,
-  `reflect`, `try_reflect`, `java_method`, `read_files`, `load_extension` or any `ai_*` or
-  `read_*` function (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`); a call of a
-  quoted or computed name (`` `http_request`(...) ``, `IDENTIFIER('x')(...)`); `USING`
-  followed by a literal (a script transform). KQL: one query, no control command, no
-  `evaluate` of a plugin that runs code or calls another service (`ai_*` plugins included),
-  no `externaldata`, no cross-resource function (`adx()`, `cluster()`, `database()`,
-  `workspace()`, `app()`, `resource()`, `external_table()`) and no `~~~` outside a literal;
-  the scan is linear. `DatabricksData`, `AzureMonitorData`, `EmulatorData` and
+  identifiers, a `--` comment that only a line feed ends in SQLite). A `--` comment ends at a
+  carriage return or a line feed, and a backslash right before a line feed continues it, as
+  in Spark's lexer. Also refused: a control character other than tab, LF and CR, or U+0085,
+  U+2028, U+2029, anywhere in a SQL or KQL text; every optimizer hint (`/*+ ... */`, which
+  Spark lexes as code) and executable comment (`/*!`); a call of `http_request`, `secret`,
+  `try_secret`, `list_secrets`, `reflect`, `try_reflect`, `java_method`, `read_files`,
+  `remote_query`, `load_extension` or any `ai_*` or `read_*` function
+  (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`); a call of a quoted or computed
+  name (`` `http_request`(...) ``, `IDENTIFIER('x')(...)`), while a quoted alias or CTE name
+  with a column list stays allowed; `USING` followed by a literal, a prefixed one such as the
+  raw `r'...'` included (a script transform). KQL: one query, no control command, no
+  `evaluate` of a plugin that runs code or calls another service (`ai_*` plugins included) or
+  that sits behind a hint the guard cannot read, no `externaldata (...)` (a column named
+  `ExternalData` stays allowed), no cross-resource function (`adx()`, `cluster()`,
+  `database()`, `workspace()`, `app()`, `resource()`, `external_table()`, Azure Resource
+  Graph `arg()`), no `~~~` outside a literal, and a `//` comment ends at a carriage return or
+  a line feed; the scan is linear. `DatabricksData`, `AzureMonitorData`, `EmulatorData` and
   `DatabricksCliData` apply it before anything else, whatever `allow_external` says.
 - **`allow_write`**, a keyword-only argument of every data connector, false by default; only a
   caller that passes it in code lifts the read guard. No ADRA code path, binding, tool, skill or
