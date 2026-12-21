@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# ADR-0074: cheap checks on committed files. No test suite, no notebook execution, no model call and no secret: the test
+# suite (scripts/test.sh, scripts/test.ps1) and the execution of the notebooks are local gates.
+# Every step runs under `bash -eo pipefail`, so a failing command inside a pipe fails the step.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The workflows parse
+        run: |
+          pip install pyyaml==6.0.2
+          python -c "import sys, yaml, pathlib; [yaml.safe_load(p.read_text()) for p in pathlib.Path('.github/workflows').glob('*.yml')]; print('workflows: OK')"
+      - name: The notebooks, layout, English and Spanish mirror, levels, anatomy, metadata and cleanliness (static; the execution is a local gate, ADR-0074)
+        run: python scripts/check_notebooks.py
+      - name: Notebook depth, equations, sources, limits and complete coverage of methods, contracts, stages and packages (static)
+        run: python scripts/check_notebook_depth.py
+      - name: Internal method names stay out of the notebooks, the README and the app
+        run: python scripts/check_internal_names.py
+      - name: The README states the repository by areas
+        run: python scripts/check_readme_areas.py
+      - name: No em-dash or emoji in the tracked text surfaces (ADR-0067)
+        run: python scripts/check_content.py
+      - name: Install the package (the contract checks import it)
+        run: pip install .
+      - name: The contract schemas and examples are current (adra-run, adra-rules-pack, adra-context, adra-plan-gate)
+        run: |
+          python scripts/export_run_schema.py --check
+          python scripts/export_pack_schema.py --check
+          python scripts/export_context_schema.py --check
