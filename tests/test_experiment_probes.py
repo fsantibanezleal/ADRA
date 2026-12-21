@@ -175,3 +175,146 @@ def test_sql_tools_is_a_data_provider_with_a_deprecated_probe_wrapper() -> None:
     with pytest.warns(DeprecationWarning):
         res = sql_tools.sql_probe("SELECT 1", fixture={"rows": [["1"]]})
     assert res.ran and res.data["rows"] == [["1"]]
+    with pytest.warns(DeprecationWarning):
+        refused = sql_tools.sql_probe("DROP TABLE t", fixture={"rows": [["1"]]})
+    assert not refused.ran and "rows" not in refused.data
+
+
+# --- issue 54: the probe refusal is the connectors' read guard, SQL and KQL -------------
+
+
+def test_the_probe_refusal_is_the_connector_read_guard() -> None:
+    from adra.connectors.readonly import check_kql, check_sql
+    from adra.tools.probe_tools import refusal
+
+    for sql in ("SELECT 1", "DROP TABLE t", "WITH x AS (SELECT 1) INSERT INTO t SELECT 1",
+                "SELECT 'DROP TABLE t' AS s", "/* c */ DELETE FROM t", "SELECT updated_at FROM t"):
+        assert refusal(sql) == check_sql(sql)
+        assert refusal(sql, "sql") == check_sql(sql)
+    for kql in ("AppTraces | take 1", ".drop table T", "T | evaluate python(typeof(*), 'x')",
+                'AppTraces | where Message has ".drop"'):
+        assert refusal(kql, "kql") == check_kql(kql)
+    with pytest.raises(ValueError):
+        refusal("SELECT 1", "cypher")
+
+
+@pytest.mark.parametrize("sql", [
+    "", "   ", "SELECT 1; DELETE FROM t", "DROP TABLE payments_settlement",
+    "UPDATE t SET a = 1", "INSERT INTO t VALUES (1)", "MERGE INTO t USING s ON 1 = 1",
+    "CREATE TABLE t (a INT)", "ALTER TABLE t ADD COLUMN b INT", "TRUNCATE TABLE t",
+    "GRANT SELECT ON t TO u", "REVOKE SELECT ON t FROM u", "SELECT replace(a, 'x', 'y') FROM t",
+    "PRAGMA writable_schema = 1", "SELECT * FROM t WHERE attach = 1", "EXEC sp_who",
+    "SELECT 1 EXECUTE", "COPY INTO t FROM 'x'", "CALL p()", "SELECT * FROM t DETACH",
+    "CREATE OR REPLACE VIEW v AS SELECT 1", "not sql at all",
+])
+def test_the_former_probe_refusals_still_hold(sql: str) -> None:
+    from adra.tools.probe_tools import refusal
+
+    assert refusal(sql) is not None
+
+
+class _KqlRecorder:
+    """A KQL data provider (an Azure Monitor stand-in) that records what it is sent."""
+
+    def __init__(self, name: str = "azure", dialect: str | None = "kql") -> None:
+        self.name = name
+        if dialect is not None:
+            self.dialect = dialect
+        self.calls: list[str] = []
+
+    def run_sql(self, kql):
+        self.calls.append(kql)
+        return {"columns": ["n"], "rows": [[3]]}
+
+
+@pytest.mark.parametrize("declared", ["kql", None], ids=["declared dialect", "by name"])
+def test_an_azure_binding_runs_a_read_kql_probe(declared) -> None:
+    from adra.tools.probe_tools import ProbeSpec, run_probe
+
+    azure = _KqlRecorder(dialect=declared)
+    read = "AppTraces | where SeverityLevel >= 3 | summarize n = count()"
+    ok = run_probe(azure, ProbeSpec(id="k01", sql=read))
+    assert ok.ran and ok.data["rows"] == [[3]] and ok.data["row_count"] == 1
+    for bad in (".drop table AppTraces", "// c\n.set-or-append T <| print 1",
+                "AppTraces | take 1; .drop table T", "AppTraces | evaluate r(typeof(*), 'x')"):
+        res = run_probe(azure, ProbeSpec(id="k02", sql=bad))
+        assert not res.ran and res.data["failure"]["kind"] == "refused", bad
+    assert azure.calls == [read]
+
+
+def test_a_sql_provider_still_refuses_a_kql_pipe_chain() -> None:
+    from adra.connectors.emulator import EmulatorData
+    from adra.tools.probe_tools import ProbeSpec, run_probe
+
+    res = run_probe(EmulatorData(), ProbeSpec(id="k01", sql="payments_settlement | take 1"))
+    assert not res.ran and res.data["failure"]["kind"] == "refused"
+
+
+@pytest.fixture
+def fake_azure_monitor(monkeypatch):
+    """A stand-in ``azure-monitor-query`` that records the KQL it is sent."""
+    import sys
+    import types
+
+    sent: list[str] = []
+
+    class LogsQueryStatus:
+        SUCCESS = "Success"
+        FAILURE = "Failure"
+
+    class LogsQueryClient:
+        def __init__(self, credential):
+            self.credential = credential
+
+        def query_workspace(self, workspace_id, query, timespan):
+            sent.append(query)
+            return types.SimpleNamespace(status=LogsQueryStatus.SUCCESS, tables=[
+                types.SimpleNamespace(columns=["n"], rows=[[42]])])
+
+    azure = types.ModuleType("azure")
+    monitor = types.ModuleType("azure.monitor")
+    query = types.ModuleType("azure.monitor.query")
+    query.LogsQueryClient, query.LogsQueryStatus = LogsQueryClient, LogsQueryStatus
+    azure.monitor, monitor.query = monitor, query
+    for name, module in (("azure", azure), ("azure.monitor", monitor),
+                         ("azure.monitor.query", query)):
+        monkeypatch.setitem(sys.modules, name, module)
+    return sent
+
+
+def test_an_experiment_on_an_azure_monitor_connector_runs_its_kql_probes(
+        fake_azure_monitor, tmp_path) -> None:
+    import types
+
+    from adra.connectors.azure import AzureMonitorData
+    from adra.run import run_skill
+
+    class Token:
+        def get_token(self, *scopes, **kwargs):
+            return types.SimpleNamespace(token="t", expires_on=0)
+
+    azure = AzureMonitorData("ws-1", credential=Token(), allow_external=True)
+    result = run_skill("experiment", _intake(probes=[
+        {"id": "k01", "sql": "AppTraces | where SeverityLevel >= 3 | count"},
+        {"id": "k02", "sql": ".drop table AppTraces"}]),
+        settings=make_settings(tmp_path, data_provider=azure))
+    tools = {ev.payload.name: ev.payload for ev in events_of(result, "tool.result")}
+    assert tools["probe_k01"].ran and tools["probe_k01"].data["row_count"] == 1
+    page_set = events_of(result, "run.decided")[0].payload.page_set
+    assert [a.content for a in page_set.assets] == ["n\n42\n"]  # the KQL rows, as CSV
+    assert not tools["probe_k02"].ran
+    assert tools["probe_k02"].data["failure"]["kind"] == "refused"
+    assert fake_azure_monitor == ["AppTraces | where SeverityLevel >= 3 | count"]
+
+
+def test_a_closed_connector_is_a_refusal_not_a_missing_grant(tmp_path) -> None:
+    """``allow_external`` false is a local refusal: no access preflight, no
+    ``unverifiable_no_access`` finding."""
+    from adra.tools import sql_tools
+    from adra.tools.probe_tools import ProbeSpec, run_probe
+
+    res = run_probe(sql_tools.DatabricksCliData("example", "w1"),
+                    ProbeSpec(id="p01", sql="SELECT 1"))
+    assert not res.ran and res.data["failure"]["kind"] == "refused"
+    assert "allow_external" in res.reason
+    assert not res.findings and "preflight" not in res.data

@@ -5,14 +5,21 @@ experiment skill. It runs SQL through the **SQL Statement Execution API** on a S
 warehouse via the official ``databricks-sdk`` (ADR-0008 / dossier §2: one unified auth for
 the control plane + SQL; we skip ``databricks-sql-connector``).
 
-Read-only is the default posture: the engine never issues writes here, and the
-recommendation is to back it with a SELECT-only service principal at the grant/RBAC level
-(deterministic, not enforced in agent logic; dossier §4). As a defence-in-depth in-loop
-guard we also reject obviously-mutating statements before they leave the process.
+Read-only, in this order (issue 54, ADR-0008 amendment 2026-12-21):
 
-Degrades cleanly: if the SDK is missing, or credentials/warehouse are absent, a clear
-:class:`RuntimeError` is raised at construction / probe time rather than failing opaque.
-Requires the ``databricks`` extra: ``pip install adra[databricks]``.
+1. The read guard (:func:`adra.connectors.readonly.check_sql`) refuses every statement that
+   is not one read statement, whatever ``allow_external`` says. Only a caller that passes
+   ``allow_write=True`` in code lifts it; no ADRA code path does.
+2. ``allow_external`` false (the default) means no query leaves the machine: the connector
+   imports no SDK, reads no environment variable, resolves no credential and builds no
+   client; ``run_sql`` raises :class:`~adra.connectors.readonly.ExternalCallsDisabled` and
+   ``health()`` is ``unavailable``, both naming the setting.
+3. ``allow_external`` true sends read statements. Back the connector with a SELECT-only
+   service principal at the grant level (dossier §4): the guard is the second line.
+
+Degrades cleanly: with ``allow_external`` true, a missing SDK, credential or warehouse id is
+a clear :class:`RuntimeError` at construction rather than an opaque failure. Requires the
+``databricks`` extra: ``pip install adra[databricks]``.
 
 Auth: a Databricks CLI profile (``profile=`` or a :class:`DatabricksProfileSource`), a
 credential source with a token and host, or an explicit host + token. Only when none of
@@ -27,20 +34,31 @@ import os
 from typing import Any
 
 from adra.connectors.credentials import CredentialSource
-from adra.health import Health, timed
+from adra.connectors.readonly import ExternalCallsDisabled, guard, require_flag
+from adra.health import Health, timed, unavailable
 
-# Statements that mutate state, rejected in-loop as a second line of defence behind a
-# SELECT-only grant. The connector is for read-only experiment probes only.
-_FORBIDDEN_PREFIXES = (
-    "insert", "update", "delete", "merge", "drop", "truncate", "alter",
-    "create", "replace", "grant", "revoke", "copy", "call", "use",
-)
+# The dialect the read guard applies: fixed for the class, never read from an instance.
+_DIALECT = "sql"
 
 
 class DatabricksData:
-    """A Databricks SQL warehouse as a read-only ``DataProvider``."""
+    """A Databricks SQL warehouse as a read-only ``DataProvider``.
+
+    ``allow_external`` and ``allow_write`` must be bools (``ValueError`` otherwise, so a
+    binding's string ``"false"`` never opens the connector); ``allow_write`` and
+    ``dialect`` are read-only."""
 
     name = "databricks"
+
+    @property
+    def dialect(self) -> str:
+        """The query dialect the read guard applies (``sql``); read-only."""
+        return _DIALECT
+
+    @property
+    def allow_write(self) -> bool:
+        """The caller's ``allow_write`` argument, set once at construction; read-only."""
+        return self._allow_write
 
     def __init__(
         self,
@@ -54,17 +72,26 @@ class DatabricksData:
         allow_external: bool = False,
         profile: str | None = None,
         credentials: CredentialSource | None = None,
+        allow_write: bool = False,
     ) -> None:
-        try:
-            from databricks.sdk import WorkspaceClient
-        except ImportError as exc:  # pragma: no cover - only when extra missing
-            raise RuntimeError(
-                "the Databricks connector requires `pip install adra[databricks]` (databricks-sdk)."
-            ) from exc
-        self.allow_external = allow_external
+        self.allow_external = require_flag("allow_external", allow_external)
+        self._allow_write = require_flag("allow_write", allow_write)
         self.catalog = catalog
         self.schema = schema
         self.wait_timeout = wait_timeout
+        self.profile = profile
+        self.warehouse_id = warehouse_id
+        self._client: Any = None
+        if not self.allow_external:
+            # Nothing leaves the machine: no SDK import, no environment or credential
+            # lookup, no client. run_sql and health() refuse with the setting's name.
+            return
+        try:
+            from databricks.sdk import WorkspaceClient
+        except ImportError as exc:  # only when the extra is missing
+            raise RuntimeError(
+                "the Databricks connector requires `pip install adra[databricks]` (databricks-sdk)."
+            ) from exc
         explicit = bool(profile or token or credentials is not None)
         self.warehouse_id = warehouse_id or (
             None if explicit else os.environ.get("DATABRICKS_WAREHOUSE_ID"))
@@ -104,8 +131,11 @@ class DatabricksData:
             ) from exc
 
     def health(self) -> Health:
-        """Ask the workspace who the caller is (``current_user.me``); read-only."""
+        """Ask the workspace who the caller is (``current_user.me``); read-only. With
+        ``allow_external`` false nothing is asked: ``unavailable`` naming the setting."""
         target = f"databricks:{self.profile or 'workspace'}"
+        if not self.allow_external:
+            return unavailable(target, str(ExternalCallsDisabled(self.name)))
 
         def probe() -> tuple[str, str]:
             try:
@@ -116,17 +146,18 @@ class DatabricksData:
         return timed(target, probe)
 
     def _guard(self, sql: str) -> None:
-        head = sql.lstrip().lower()
-        if any(head.startswith(p) for p in _FORBIDDEN_PREFIXES) and not self.allow_external:
-            raise PermissionError(
-                "write/DDL blocked: the Databricks connector is read-only (SELECT probes). "
-                "Back it with a SELECT-only grant; set allow_external=True only for a "
-                "deliberate, human-confirmed exception."
-            )
+        """The read guard (SQL): raises ``ReadOnlyViolation`` unless ``allow_write`` was
+        passed in code. It holds whatever ``allow_external`` says, in the class's fixed
+        dialect."""
+        guard(sql, _DIALECT, allow_write=self._allow_write)
 
     def run_sql(self, sql: str) -> dict:
-        """Execute a read-only SQL probe and return ``{"columns": [...], "rows": [[...]]}``."""
+        """Execute a read-only SQL probe and return ``{"columns": [...], "rows": [[...]]}``.
+
+        The read guard runs first, then ``allow_external``; only then is the client used."""
         self._guard(sql)
+        if not self.allow_external or self._client is None:
+            raise ExternalCallsDisabled(self.name)
         try:
             from databricks.sdk.service.sql import StatementState
         except ImportError as exc:  # pragma: no cover

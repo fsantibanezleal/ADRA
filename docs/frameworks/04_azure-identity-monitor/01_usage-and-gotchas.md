@@ -8,9 +8,23 @@ Landing: [04_azure-identity-monitor.md](./04_azure-identity-monitor.md).
 ## Construction & auth
 
 ```python
-AzureMonitorData(workspace_id=None, *, credential=None, timespan_hours=24)
+AzureMonitorData(workspace_id=None, *, credential=None, timespan_hours=24,
+                 credentials=None, allow_external=False, allow_write=False)
 ```
 
+- `allow_external` and `allow_write` must be bools (`ValueError` otherwise). With
+  `allow_external=False` (the default) construction stops there: no `azure.identity` import,
+  no environment read, no credential; `run_sql` raises `ExternalCallsDisabled` and `health()`
+  is `unavailable`. Everything below applies to `allow_external=True`.
+- Every query first passes the KQL read guard (`adra.connectors.readonly.check_kql`, issue
+  54), whatever `allow_external` says: one query, no control command (`.drop`, `.set`, ...),
+  no `evaluate` of a code-running, request, storage-reading (`infer_storage_schema`) or
+  `ai_*` plugin (nor behind a hint the guard cannot read), no `externaldata` and no
+  cross-resource function (`workspace()`, `app()`, `cluster()`, `database()`, `adx()`,
+  `arg()`, ...), no control character other than tab, LF and CR anywhere, and no lone
+  carriage return (a CR not followed by a LF; a CRLF line end stays allowed).
+  A refused query raises `ReadOnlyViolation` before any credential is asked; only a caller
+  that passes `allow_write=True` in code lifts the guard.
 - `from azure.identity import DefaultAzureCredential` is inside `__init__`; missing →
   `RuntimeError("... pip install adra[azure] (azure-identity, azure-monitor-query).")`.
 - **Workspace id required**: `workspace_id=` or `AZURE_LOG_ANALYTICS_WORKSPACE_ID`; absent →

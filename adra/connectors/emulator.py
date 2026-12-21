@@ -36,7 +36,12 @@ from adra.connectors.base import (
     WorkItemLink,
     now_utc,
 )
+from adra.connectors.readonly import guard, require_flag
 from adra.health import Health
+
+# The dialect EmulatorData's read guard applies: fixed for the class, never read from an
+# instance.
+_DATA_DIALECT = "sql"
 
 # Synthetic PRs across industries. The fixtures (git_state / ci) reproduce real failure
 # modes the deterministic floor catches even offline; the diffs are industry-flavored.
@@ -332,11 +337,28 @@ class EmulatorRepo:
 class EmulatorData:
     """A real, seeded SQLite warehouse implementing ``DataProvider``: read-only (the
     connection refuses writes after seeding), ``run_sql`` raises on a failed statement, and
-    ``describe()`` returns the schema the probe planner reads."""
+    ``describe()`` returns the schema the probe planner reads.
+
+    It never leaves the machine, so it takes no ``allow_external`` (a binding's value is
+    ignored), and it applies the same SQL read guard as every data connector
+    (:func:`adra.connectors.readonly.check_sql`); ``allow_write=True`` in code lifts the
+    guard, while the seeded warehouse itself stays query-only. ``allow_write`` must be a
+    bool (``ValueError`` otherwise); it and ``dialect`` are read-only."""
 
     name = "emulator"
 
-    def __init__(self) -> None:
+    @property
+    def dialect(self) -> str:
+        """The query dialect the read guard applies (``sql``); read-only."""
+        return _DATA_DIALECT
+
+    @property
+    def allow_write(self) -> bool:
+        """The caller's ``allow_write`` argument, set once at construction; read-only."""
+        return self._allow_write
+
+    def __init__(self, *, allow_write: bool = False) -> None:
+        self._allow_write = require_flag("allow_write", allow_write)
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(":memory:", check_same_thread=False)
         for stmt in SEED_SQL:
@@ -349,6 +371,7 @@ class EmulatorData:
                       latency_ms=0.0)
 
     def run_sql(self, sql: str) -> dict:
+        guard(sql, _DATA_DIALECT, allow_write=self._allow_write)
         with self._lock:
             cur = self._conn.execute(sql)
             rows = [list(r) for r in cur.fetchall()]
