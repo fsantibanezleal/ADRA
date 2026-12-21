@@ -24,6 +24,16 @@ def _require_write(self):
 The emulator's writes are no-op stubs (returning `emulator://…`), so the offline path never touches
 a real platform.
 
+## Data connectors have no write gate to open (issue 54)
+
+The gate above belongs to the repository connectors. A data connector (`DATA_CONNECTORS` and
+`DatabricksCliData`) has no write path that `allow_external` opens: its `allow_external` only
+decides whether read queries leave the machine, and its read guard refuses every write or
+control statement whatever that setting says. The only way past the guard is the keyword-only
+`allow_write=True` argument passed by a caller in code; no ADRA code path, binding, tool, skill
+or environment variable sets it. See
+[01_read-only-default.md](./01_read-only-default.md#data-connectors-one-meaning-of-allow_external-and-the-read-guard-issue-54).
+
 ## The CLI's double gate
 
 `adra github-review owner/repo PR# --post` writes a PR comment **only** when `--external` is also

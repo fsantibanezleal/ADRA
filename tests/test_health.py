@@ -114,7 +114,11 @@ def fake_sdk(monkeypatch):
 def test_databricks_health(fake_sdk) -> None:
     from adra.connectors.databricks import DatabricksData
 
-    db = DatabricksData("w1", profile="dev")
+    closed = DatabricksData("w1", profile="dev")  # allow_external false: nothing is asked
+    h = closed.health()
+    _assert_typed(h, "unavailable")
+    assert "allow_external" in h.reason
+    db = DatabricksData("w1", profile="dev", allow_external=True)
     h = db.health()
     _assert_typed(h, "ok")
     assert "dev@example.com" in h.reason
@@ -131,10 +135,14 @@ def test_connector_health_maps_construction_errors_to_unavailable(tmp_path) -> N
     try:
         import databricks.sdk  # noqa: F401
     except ImportError:
-        h = connector_health({"provider": "databricks", "warehouse_id": "w1"},
-                             make_settings(tmp_path))
+        h = connector_health({"provider": "databricks", "warehouse_id": "w1",
+                              "allow_external": True}, make_settings(tmp_path))
         _assert_typed(h, "unavailable")
         assert "adra[databricks]" in h.reason
+    h = connector_health({"provider": "databricks", "warehouse_id": "w1"},
+                         make_settings(tmp_path))
+    _assert_typed(h, "unavailable")
+    assert "allow_external" in h.reason
     h = connector_health({"provider": "azure_devops", "organization": "o", "project": "p",
                           "repo": "r"}, make_settings(tmp_path))
     _assert_typed(h, "unavailable")
@@ -154,18 +162,25 @@ def test_azure_monitor_health_with_a_given_credential() -> None:
                 raise self.fail
             return types.SimpleNamespace(token="t", expires_on=0)
 
-    _assert_typed(AzureMonitorData("ws-1", credential=Cred()).health(), "ok")
-    h = AzureMonitorData("ws-1", credential=Cred(RuntimeError("no identity"))).health()
+    _assert_typed(AzureMonitorData("ws-1", credential=Cred(), allow_external=True).health(),
+                  "ok")
+    h = AzureMonitorData("ws-1", credential=Cred(RuntimeError("no identity")),
+                         allow_external=True).health()
     _assert_typed(h, "unavailable")
     assert "no identity" in h.reason
+    # allow_external false: the credential is never asked for a token
+    h = AzureMonitorData("ws-1", credential=Cred(RuntimeError("never asked"))).health()
+    _assert_typed(h, "unavailable")
+    assert "allow_external" in h.reason and "never asked" not in h.reason
 
 
 def test_azure_monitor_takes_a_credential_source() -> None:
     from adra.connectors.azure import AzureMonitorData
 
-    ok = AzureMonitorData("ws-1", credentials=StaticCredentialSource("bearer", kind="bearer"))
+    ok = AzureMonitorData("ws-1", credentials=StaticCredentialSource("bearer", kind="bearer"),
+                          allow_external=True)
     _assert_typed(ok.health(), "ok")
-    h = AzureMonitorData("ws-1", credentials=NoCredentialSource()).health()
+    h = AzureMonitorData("ws-1", credentials=NoCredentialSource(), allow_external=True).health()
     _assert_typed(h, "unavailable")
     assert "no credential" in h.reason
 

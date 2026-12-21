@@ -152,32 +152,41 @@ def test_databricks_factory_unknown_provider_errors():
 def test_databricks_missing_warehouse_id_is_clear_error():
     pytest.importorskip("databricks.sdk")
     with pytest.raises(RuntimeError, match="warehouse id"):
-        get_data_provider({"provider": "databricks"})
+        get_data_provider({"provider": "databricks", "allow_external": True})
 
 
 def test_databricks_degrades_without_sdk():
-    """Without the SDK installed, construction raises a clear 'pip install' error."""
+    """Without the SDK installed, an opened connector raises a clear 'pip install' error at
+    construction; a closed one (allow_external false) needs no SDK at all."""
     try:
         import databricks.sdk  # noqa: F401
     except ImportError:
         with pytest.raises(RuntimeError, match=r"pip install adra\[databricks\]"):
-            get_data_provider({"provider": "databricks", "warehouse_id": "w1"})
+            get_data_provider({"provider": "databricks", "warehouse_id": "w1",
+                               "allow_external": True})
+        closed = get_data_provider({"provider": "databricks", "warehouse_id": "w1"})
+        with pytest.raises(PermissionError, match="allow_external"):
+            closed.run_sql("SELECT 1")
     else:
         pytest.skip("databricks-sdk installed; degrade path covered by the import-guard")
 
 
 def test_databricks_read_only_guard_rejects_writes():
-    """The in-loop SELECT-only guard rejects mutating SQL without touching the network."""
-    pytest.importorskip("databricks.sdk")
+    """The read guard rejects mutating SQL without touching the network, and setting
+    allow_external true never lifts it (issue 54)."""
     from adra.connectors.databricks import DatabricksData
-    db = DatabricksData.__new__(DatabricksData)  # bypass auth/network for the guard unit
-    db.allow_external = False
-    for bad in ("DELETE FROM t", "drop table t", "  INSERT INTO t VALUES(1)", "MERGE INTO t"):
+    db = DatabricksData("w1")  # allow_external false: no SDK, no client, no credential
+    bad_statements = ("DELETE FROM t", "drop table t", "  INSERT INTO t VALUES(1)",
+                      "MERGE INTO t", "WITH x AS (SELECT 1) INSERT INTO t SELECT 1",
+                      "/* c */ OPTIMIZE t", "SELECT 1; DROP TABLE t")
+    for bad in bad_statements:
         with pytest.raises(PermissionError):
-            db._guard(bad)
+            db.run_sql(bad)
     db._guard("SELECT count(*) FROM t")  # read-only passes
     db.allow_external = True
-    db._guard("DELETE FROM t")           # explicit, human-gated exception
+    for bad in bad_statements:
+        with pytest.raises(PermissionError):
+            db._guard(bad)               # allow_external opens reads, never writes
 
 
 def test_databricks_to_table_maps_response():
@@ -214,16 +223,21 @@ def test_azure_factory_unknown_provider_errors():
 def test_azure_missing_workspace_id_is_clear_error():
     pytest.importorskip("azure.identity")
     with pytest.raises(RuntimeError, match="workspace id"):
-        get_data_provider({"provider": "azure"})
+        get_data_provider({"provider": "azure", "allow_external": True})
 
 
 def test_azure_degrades_without_sdk():
-    """Without azure-identity, construction raises a clear 'pip install' error."""
+    """Without azure-identity, an opened connector raises a clear 'pip install' error at
+    construction; a closed one needs no SDK at all."""
     try:
         import azure.identity  # noqa: F401
     except ImportError:
         with pytest.raises(RuntimeError, match=r"pip install adra\[azure\]"):
-            get_data_provider({"provider": "azure", "workspace_id": "ws-1"})
+            get_data_provider({"provider": "azure", "workspace_id": "ws-1",
+                               "allow_external": True})
+        closed = get_data_provider({"provider": "azure", "workspace_id": "ws-1"})
+        with pytest.raises(PermissionError, match="allow_external"):
+            closed.run_sql("AppTraces | take 1")
     else:
         pytest.skip("azure-identity installed; degrade path covered by the import-guard")
 

@@ -22,6 +22,16 @@ Landing: [security.md](./security.md).
   and never reads `os.environ`, so two concurrent runs never see each other's keys, and keys
   never appear in a `repr`, an event or the record (`run.started` records `public_dict()` only).
 
+## The secret patterns, public (issue 54)
+
+A rules pack or a playbook that holds a credential-shaped value is refused
+(`adra/rules_pack.py`). The patterns are public as `adra.rules_pack.secret_patterns()`: an
+immutable tuple of `(label, compiled pattern)` pairs (private key, provider API key,
+source-control token, chat token, cloud access key, workspace token, credential assignment),
+so an application that embeds ADRA refuses a secret in its own configuration, a data binding
+for example, with the same patterns. The private name `_SECRETS` is a deprecated alias of the
+same tuple, removed in 0.10.0.
+
 ## English-only + AI-authorship-leak scan
 
 Anything ADRA would write to disk (a PR body, a doc, a commit-message-shaped artifact) is scanned
@@ -47,9 +57,12 @@ app repo commits a real `.env`.)
 
 ## Defence-in-depth on data writes
 
-- The Databricks connector is read-only (SELECT probes); DDL/DML is rejected in-loop and should be
-  backed by a SELECT-only grant at the RBAC level
-  (see [../frameworks/03_databricks-sdk/01_usage-and-safety.md](../frameworks/03_databricks-sdk/01_usage-and-safety.md)).
+- Every data connector is read-only: the read guard rejects DDL, DML and control statements
+  in-loop, whatever `allow_external` says, and the connector should be backed by a SELECT-only
+  grant at the RBAC level
+  (see [01_read-only-default.md](./01_read-only-default.md) and
+  [../frameworks/03_databricks-sdk/01_usage-and-safety.md](../frameworks/03_databricks-sdk/01_usage-and-safety.md)).
+  With `allow_external` false a data connector looks up no credential at all.
 - Secrets are never written to the run record or logged (provenance logs only provider+model;
   connectors set the auth header without logging the token). A dual-LLM split, the agent that
   reads untrusted content holding no write capability, is planned for the connector phase, not yet
