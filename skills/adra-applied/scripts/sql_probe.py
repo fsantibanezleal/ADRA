@@ -2,8 +2,14 @@
 
 Uses the Databricks SQL Statement Execution API through the databricks CLI. This
 is the only sanctioned way to run an experiment probe: the shared serverless SQL
-warehouse, never a fresh interactive cluster. Read-oriented; gathering rows is
+warehouse, never a fresh interactive cluster. Read-only; gathering rows is
 evidence, so it carries no findings unless the statement itself failed.
+
+Every statement first passes ADRA's SQL read guard (``_readonly.check_sql``, a byte-equal
+copy of ``adra/connectors/readonly.py``): one read statement, no write or control keyword,
+no side-effecting function call, no optimizer hint. A refused statement is never sent or
+replayed, in any mode: ``ran`` is false, the reason starts with ``refused:`` and never
+quotes the statement, and the exit code is 2.
 
 Usage:
     python sql_probe.py --profile <dev|prod> --warehouse-id <id> \
@@ -22,6 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as c  # noqa: E402
+import _readonly
 
 
 def parse_response(text: str) -> dict:
@@ -64,6 +71,12 @@ def main() -> int:
     ap.add_argument("--allow-external", action="store_true")
     ap.add_argument("--fixture")
     args = ap.parse_args()
+
+    why = _readonly.check_sql(args.statement)
+    if why is not None:  # before any fixture, dry-run or command
+        return c.emit(c.result("sql_probe", False, reason=f"refused: {why}",
+                               data={"profile": args.profile,
+                                     "failure": {"kind": "refused", "message": why}}))
 
     fx = c.load_fixture(args.fixture)
     if fx is not None:

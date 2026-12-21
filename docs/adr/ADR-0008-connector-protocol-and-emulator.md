@@ -45,3 +45,47 @@ the same Protocol so the full flow runs offline. Read-only by default; every wri
 - The emulator implements every write in memory (it records each call), a later revision of a
   pull request (`push_revision`, the binding `revision`), thread status changes, and a
   read-only warehouse with run-log and daily-cost tables, so the whole lifecycle runs offline.
+
+## Amendment 2026-12-21 (issue 54): one meaning of `allow_external` for data connectors, the read guard and `allow_write`
+- **Data connectors** are the entries of `adra.connectors.DATA_CONNECTORS` (`databricks`,
+  `azure`, `emulator`) and `adra.tools.sql_tools.DatabricksCliData`. The repository connectors
+  (`REPO_CONNECTORS`: `github`, `azure_devops`, `emulator`) keep `allow_external` as their
+  write gate, unchanged.
+- **`allow_external` has one meaning on every data connector.** False (the default) means the
+  connector sends no query: it imports no client library, reads no environment variable,
+  resolves no credential, builds no client and starts no process; `run_sql` raises
+  `ExternalCallsDisabled` and `health()` is `unavailable`, both naming the setting. True means
+  read queries may be sent. It never opens writes. The emulator does not leave the machine and
+  ignores it.
+- **The read guard holds on every data connector, whatever `allow_external` says**, and runs
+  before it and before any client: `adra.connectors.readonly.check_sql(text)` and
+  `check_kql(text)` return `None` for one allowed read statement or the reason for a refusal
+  (never quoting the statement), and `guard()` raises `ReadOnlyViolation`. SQL: one statement
+  whose first keyword is `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES` or
+  `TABLE`, with no write or control keyword (`SQL_REFUSED_KEYWORDS`, `INTO` included) as a
+  token outside string literals and quoted identifiers, read under each lexing the engines use
+  (backslash escapes, dollar quoting, SQLite `[name]` identifiers, Spark's and SQLite's ends
+  of a `--` comment); no call of a side-effecting function (`SQL_REFUSED_FUNCTIONS`, `ai_*`,
+  `read_*`) or of a quoted or computed name; no `USING` followed by a literal, prefixed or
+  not; no optimizer hint (`/*+`) or executable comment (`/*!`). KQL: one query with no
+  control command, no `evaluate` of a plugin that runs code, calls another service (`ai_*`
+  plugins included) or reads a storage container (`infer_storage_schema`), or behind a hint
+  the guard cannot read, no `externaldata`, no cross-resource function (`arg()` included), no
+  `~~~` outside a literal and no lone carriage return. Both dialects refuse a control
+  character other than tab, LF and CR, and U+0085, U+2028, U+2029, anywhere, and both checks
+  are linear in the length of the text.
+  The experiment probes use the same check (`probe_tools.refusal`, SQL or KQL by the
+  provider's dialect), so an Azure Monitor binding runs KQL probes.
+- **`allow_write`** is a separate, keyword-only constructor argument of every data connector,
+  false by default. Only a caller that passes `allow_write=True` in code lifts the read guard;
+  no ADRA code path passes it, and a binding, a tool, the experiment skill and the environment
+  never set it. It is a read-only property set once at construction, and the guard applies the
+  connector class's fixed dialect. `allow_external` and `allow_write` must be bools
+  (`ValueError` otherwise, so a binding's `"false"` never opens a connector).
+- The `adra-applied` skill scripts that send SQL (`sql_probe.py`, `preflight.py`) apply the
+  same guard through a vendored, byte-equal copy (`scripts/_readonly.py`), checked by a test.
+- The connector registries and the secret patterns are public: `DATA_CONNECTORS`,
+  `REPO_CONNECTORS` and `adra.rules_pack.secret_patterns()`. The private names `_DATA`,
+  `_REPO` and `_SECRETS` stay as aliases until 0.10.0.
+- The guard is a second line of defence: a data connector is still backed by a read-only grant
+  at the platform.

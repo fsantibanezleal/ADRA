@@ -14,6 +14,13 @@ Fixture shape: {"steps": [{"n": 1, "name": "...", "ok": true, "detail": "..."}]}
 
 Blocking: none by itself; a failed step is reported as MAJOR so the caller stops
 guessing and fixes the real cause.
+
+Names never reach a statement as raw text: ``--catalog`` and ``--schema`` must be
+identifiers (letters, digits and underscores) and are rendered in backticks; ``--group``
+must be a plain principal name (letters, digits, spaces, ``_``, ``-``, ``.``, ``@``; no
+quote or backslash) and is rendered as a string literal. Anything else is refused before
+any command runs (exit code 2), and every statement built here passes ADRA's SQL read guard
+(``_readonly``, a byte-equal copy of ``adra/connectors/readonly.py``) before it is sent.
 """
 
 from __future__ import annotations
@@ -21,14 +28,37 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as c  # noqa: E402
+import _readonly
+
+_IDENTIFIER = re.compile(r"[A-Za-z0-9_]+")
+_PRINCIPAL = re.compile(r"[A-Za-z0-9_.@-][A-Za-z0-9_.@ -]*")
+_NAMES = (
+    ("--catalog", "catalog", _IDENTIFIER, "an identifier (letters, digits and underscores)"),
+    ("--schema", "schema", _IDENTIFIER, "an identifier (letters, digits and underscores)"),
+    ("--group", "group", _PRINCIPAL,
+     "a plain principal name (letters, digits, spaces, '_', '-', '.', '@')"),
+)
+
+
+def invalid_name(a) -> str | None:
+    """The refusal for the first name argument that is not of its allowed form, else None.
+    The reason names the flag, never the value."""
+    for flag, attr, pattern, form in _NAMES:
+        value = getattr(a, attr, None)
+        if value is not None and not pattern.fullmatch(value):
+            return f"{flag} must be {form}"
+    return None
 
 
 def _stmt(profile: str, warehouse_id: str, sql: str) -> list:
-    """Run a statement, return its rows (flattened) or []."""
+    """Run a statement, return its rows (flattened) or []. The statement passes the read
+    guard first: a refused one raises ``PermissionError`` and is never sent."""
+    _readonly.guard(sql, "sql")
     payload = {"warehouse_id": warehouse_id, "statement": sql,
                "wait_timeout": "30s", "format": "JSON_ARRAY"}
     run = c.run_cmd(["databricks", "api", "post", "/api/2.0/sql/statements",
@@ -79,11 +109,12 @@ def run_live(a) -> list:
             cats = _flat(_stmt(a.profile, a.warehouse_id, "SHOW CATALOGS"))
             step(4, "catalog exists", a.catalog in cats, f"catalogs seen: {len(cats)}")
             if a.schema:
-                schs = _flat(_stmt(a.profile, a.warehouse_id, f"SHOW SCHEMAS IN {a.catalog}"))
+                # names are validated by invalid_name() before run_live is called
+                schs = _flat(_stmt(a.profile, a.warehouse_id, f"SHOW SCHEMAS IN `{a.catalog}`"))
                 step(5, "schema exists", a.schema in schs, f"schemas seen: {len(schs)}")
                 if a.table:
                     tbls = _flat(_stmt(a.profile, a.warehouse_id,
-                                       f"SHOW TABLES IN {a.catalog}.{a.schema}"))
+                                       f"SHOW TABLES IN `{a.catalog}`.`{a.schema}`"))
                     step(6, "table exists", a.table in tbls, f"tables seen: {len(tbls)}")
         if a.group:
             member = _flat(_stmt(a.profile, a.warehouse_id,
@@ -129,6 +160,10 @@ def main() -> int:
         findings, data = build(fx.get("steps", []))
         data["source"] = "fixture"
         return c.emit(c.result("preflight", True, findings, data))
+
+    why = invalid_name(args)
+    if why is not None:  # before any command
+        return c.emit(c.result("preflight", False, reason=f"refused: {why}"))
 
     if not args.allow_external:
         return c.emit(c.result("preflight", False, reason=c.dry_run_note(False)))

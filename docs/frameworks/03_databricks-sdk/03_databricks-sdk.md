@@ -15,7 +15,7 @@ API**. ADR-0008 chose the SDK (one unified auth for the control plane + SQL) ove
 | ADRA module | `adra/connectors/databricks.py` (`DatabricksData`) |
 | Implements | the `DataProvider` Protocol (`run_sql(sql) -> {"columns", "rows"}`) |
 | Decision | ADR-0008 |
-| Posture | **read-only** (SELECT probes); DDL/DML rejected in-loop unless `allow_external` |
+| Posture | **read-only**: the read guard `check_sql` refuses every non-read statement whatever `allow_external` says; `allow_external=False` (default) sends nothing |
 
 ## Read in order
 
@@ -44,7 +44,8 @@ API**. ADR-0008 chose the SDK (one unified auth for the control plane + SQL) ove
 - **IS** a read-only experiment-probe surface, defended in depth (a SELECT-only grant *and* an
   in-process mutation guard).
 - **IS NOT** a write path. ADRA never issues warehouse writes; mutating statements are rejected
-  before they leave the process unless explicitly, deliberately allowed.
+  before they leave the process, unless a caller passes `allow_write=True` in code (no ADRA
+  code path does).
 
 ## See also
 

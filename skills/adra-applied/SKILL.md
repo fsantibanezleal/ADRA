@@ -123,8 +123,8 @@ accepts `--fixture <json>` to replay offline, and prints JSON.
 | `scripts/merge_base_health.py` | stale base, deletions, `.yml`→`.yml.t` renames | ADR-0002/0003 |
 | `scripts/run_ci.py` | exact CI command, run as an argv list with no shell (allowlist: git, databricks, python, python3, py, pytest, coverage; `--allow-program <name>` adds one; a bare program name resolves on `PATH` only, never in the working directory); test count, coverage, "no data collected" | ADR-0004 |
 | `scripts/bundle_validate.py` | `databricks bundle validate -t <env>` verdict | ADR-0003 |
-| `scripts/sql_probe.py` | a SQL statement on the shared warehouse; captured rows | ADR-0005 |
-| `scripts/preflight.py` | the 8-point catalog access checklist | ADR-0005 |
+| `scripts/sql_probe.py` | one read SQL statement on the shared warehouse; captured rows. ADRA's SQL read guard (`scripts/_readonly.py`, a byte-equal copy of `adra/connectors/readonly.py`) refuses any other statement before a command runs (exit 2, reason `refused: ...`) | ADR-0005 |
+| `scripts/preflight.py` | the 8-point catalog access checklist; `--catalog` and `--schema` must be identifiers and `--group` a plain principal name, and every statement it builds passes the same read guard | ADR-0005 |
 | `scripts/lang_scan.py` | English-only + authoring-tool-leak scan | conventions |
 | `scripts/resolve_target.py` | PR/issue/branch → repo + branches + diff + CI | n/a |
 | `scripts/provenance.py` | append-only run record | ADR-0006 |

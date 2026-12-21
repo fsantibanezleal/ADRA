@@ -20,7 +20,10 @@ Two deterministic sources, before any hypothesis is trusted:
 1. **The real code**, cited line by line (file:line), not paraphrased.
 2. **SQL / system tables**, run on the **shared SQL warehouse** via
    `scripts/sql_probe.py`, never a fresh interactive cluster. Pick the profile
-   that matches the catalog env (`prod` for `prod_*`, `dev` for `dev_*`).
+   that matches the catalog env (`prod` for `prod_*`, `dev` for `dev_*`). A probe
+   is one read statement: the script applies ADRA's SQL read guard and refuses
+   anything else (a write, a control statement, several statements, an optimizer
+   hint, a side-effecting call) before a command runs.
 
 ## State falsifiable, ranked hypotheses
 

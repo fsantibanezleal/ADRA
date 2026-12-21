@@ -1,12 +1,16 @@
 """Experiment probes through a DataProvider (improvement I-21).
 
-A probe is a :class:`ProbeSpec` (an id, one read-only SQL statement, its purpose). It runs
-only through ``DataProvider.run_sql``. A statement that is not read-only is refused before
-it reaches the provider. A probe that fails is recorded with its reason: ``ran=False``,
-``reason="<kind>: <message>"`` and ``data.failure = {kind, message}``, with no ``rows`` key,
-so a failure can never read as zero rows. A permission failure also carries the
-``unverifiable_no_access`` finding with the access preflight: "no access" is a conclusion
-only after the preflight is exhausted.
+A probe is a :class:`ProbeSpec` (an id, one read-only statement, its purpose). It runs only
+through ``DataProvider.run_sql``. A statement that is not read-only is refused before it
+reaches the provider, by the same read guard every data connector applies (issue 54,
+:mod:`adra.connectors.readonly`): SQL for a SQL provider (Databricks, the emulator, the CLI
+connector) and KQL for Azure Monitor (:func:`adra.connectors.readonly.dialect_of`). A probe
+that fails is recorded with its reason: ``ran=False``, ``reason="<kind>: <message>"`` and
+``data.failure = {kind, message}``, with no ``rows`` key, so a failure can never read as zero
+rows. A permission failure also carries the ``unverifiable_no_access`` finding with the
+access preflight: "no access" is a conclusion only after the preflight is exhausted. A
+local refusal (the read guard, or a connector built with ``allow_external=False``) is kind
+``refused``: it says nothing about grants, so it carries no preflight.
 
 :class:`ReplayData` is the DataProvider of probes that carry their own ``fixture`` (offline,
 reproducible experiments).
@@ -14,21 +18,17 @@ reproducible experiments).
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from adra.connectors.readonly import ExternalCallsDisabled, ReadOnlyViolation, check, dialect_of
 from adra.state import ToolResult
-
-_READ_ONLY = re.compile(r"^\s*(select|with|show|describe|desc|explain|values)\b", re.IGNORECASE)
-_WRITE_WORD = re.compile(r"\b(insert|update|delete|merge|drop|alter|create|truncate|grant|"
-                         r"revoke|replace|attach|detach|pragma|copy|call|exec|execute)\b",
-                         re.IGNORECASE)
 
 
 class ProbeSpec(BaseModel):
-    """One probe: an id, one read-only SQL statement, what it is for."""
+    """One probe: an id, one read-only statement (SQL, or KQL for Azure Monitor), what it
+    is for."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -39,26 +39,19 @@ class ProbeSpec(BaseModel):
     origin: str = "intake"
 
 
-def refusal(sql: str) -> str | None:
-    """Why ``sql`` is refused (not one read-only statement), or ``None``."""
-    body = (sql or "").strip().rstrip(";").strip()
-    if not body:
-        return "empty statement"
-    if ";" in body:
-        return "more than one statement"
-    if not _READ_ONLY.match(body):
-        return "not a read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN)"
-    if (m := _WRITE_WORD.search(_strip_literals(body))) is not None:
-        return f"write keyword {m.group(1).upper()!r} in a probe"
-    return None
-
-
-def _strip_literals(sql: str) -> str:
-    return re.sub(r"'(?:[^']|'')*'", "''", sql)
+def refusal(sql: str, dialect: str = "sql") -> str | None:
+    """Why ``sql`` is refused (not one read-only statement of ``dialect``, ``sql`` or
+    ``kql``), or ``None``: the connectors' read guard
+    (:func:`adra.connectors.readonly.check`)."""
+    return check(sql or "", dialect)
 
 
 def classify_failure(exc: BaseException) -> str:
-    """``permission``, ``timeout``, ``cli_error`` or ``error`` for a failed statement."""
+    """``refused``, ``permission``, ``timeout``, ``cli_error`` or ``error`` for a failed
+    statement. ``refused`` is a local refusal (the read guard, or ``allow_external`` false):
+    nothing was sent, so it says nothing about grants."""
+    if isinstance(exc, (ReadOnlyViolation, ExternalCallsDisabled)):
+        return "refused"
     text = f"{type(exc).__name__}: {exc}".lower()
     if any(w in text for w in ("permission", "privilege", "not authorized", "unauthorized",
                                "access denied", "forbidden", "insufficient")):
@@ -77,7 +70,7 @@ def run_probe(provider: Any, spec: ProbeSpec) -> ToolResult:
     name = str(getattr(provider, "name", type(provider).__name__))
     base = {"probe": spec.id, "sql": spec.sql, "purpose": spec.purpose, "provider": name,
             "origin": spec.origin}
-    why = refusal(spec.sql)
+    why = refusal(spec.sql, dialect_of(provider))
     if why is not None:
         return ToolResult(tool="data_probe", ran=False, reason=f"refused: {why}",
                           data={**base, "failure": {"kind": "refused", "message": why}})
@@ -105,6 +98,7 @@ class ReplayData:
     """A DataProvider that answers each probe from its own captured ``fixture``."""
 
     name = "replay"
+    dialect = "sql"
 
     def __init__(self, fixtures: dict[str, dict[str, Any]]) -> None:
         self._fixtures = dict(fixtures)

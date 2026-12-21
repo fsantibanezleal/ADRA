@@ -11,7 +11,7 @@ prompt `adra/prompts/experiment.md`.
 
 | Stage | Detail |
 |---|---|
-| **Input** (intake) | `slug`, `question`, optional `date`, `version` (default 1), `probes: [{id?, sql, purpose?, fixture?}]` |
+| **Input** (intake) | `slug`, `question`, optional `date`, `version` (default 1), `probes: [{id?, sql, purpose?, fixture?}]` (`sql` holds KQL for an Azure Monitor provider) |
 | **plan** | resolves the DataProvider (`Settings.data_provider`, CLI `--data`; `ReplayData` when every probe has a `fixture`; otherwise `DataProviderMissing` before grounding), then the model proposes probes from the question and the provider's schema (node `probe_plan`, ids `m01`...) |
 | **ground** (deterministic) | one `probe_tools.run_probe(provider, spec)` per probe (tool `data_probe`) as `probe_<id>` |
 | **generate** | after the probes; model returns `{title, hypotheses:[{id,hypothesis,probability,impact,probe}], design, synthesis}`; a failed probe reaches it marked `FAILED` with its reason |
@@ -22,12 +22,36 @@ prompt `adra/prompts/experiment.md`.
 Every probe runs only through `DataProvider.run_sql` (`adra/tools/probe_tools.py`):
 
 - a statement that is not one read-only statement is **refused** before it reaches the provider;
-- a failure is recorded with its kind (`permission`, `timeout`, `cli_error`, `error`) and reason,
-  `ran=False`, and no `rows` key: never zero rows;
+- a failure is recorded with its kind (`refused`, `permission`, `timeout`, `cli_error`, `error`)
+  and reason, `ran=False`, and no `rows` key: never zero rows;
 - a permission failure carries `unverifiable_no_access` with the 8-point access `PREFLIGHT`;
 - providers: the emulator's seeded warehouse (`EmulatorData`), `sql_tools.DatabricksCliData`
-  (the `databricks` CLI, only with `allow_external`), the Databricks SDK connector, or `ReplayData`
-  for captured fixtures. The former `sql_tools.sql_probe` is a deprecated wrapper.
+  (the `databricks` CLI), the Databricks SDK connector (`DatabricksData`), the Azure Monitor
+  connector (`AzureMonitorData`, KQL), or `ReplayData` for captured fixtures. The former
+  `sql_tools.sql_probe` is a deprecated wrapper.
+
+## The read guard and `allow_external` on a probe (2026-12-21, issue 54)
+
+- **One check for probes and connectors.** `probe_tools.refusal(statement, dialect)` is the data
+  connectors' read guard (`adra.connectors.readonly`): `check_sql` for a SQL provider
+  (Databricks, the CLI connector, the emulator, `ReplayData`) and `check_kql` for Azure Monitor.
+  The dialect is the provider's `dialect` attribute (`dialect_of`), so an Azure Monitor binding
+  runs KQL probes such as `AppTraces | where SeverityLevel >= 3 | count`, and a control command
+  (`.drop table T`), several statements or an `evaluate python(...)` is refused before it
+  reaches the provider.
+- **SQL rules.** One statement, first keyword `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`,
+  `EXPLAIN`, `VALUES` or `TABLE`, no write or control keyword (`INTO` included) outside string
+  literals and quoted identifiers. A keyword inside a literal or an identifier such as
+  `updated_at` is data. A column named like a refused keyword is quoted (`` `load` ``); the
+  function `replace()` is refused (use `regexp_replace` or `translate`). The full rules:
+  [../security/01_read-only-default.md](../security/01_read-only-default.md).
+- **A closed connector is a refusal, not a missing grant.** A connector built with
+  `allow_external=False` (the default) sends nothing and raises `ExternalCallsDisabled`; the
+  probe is recorded with kind `refused`, a reason that names the setting, and no access preflight
+  or `unverifiable_no_access` finding, because no grant was ever asked. Open the binding
+  (`allow_external: true`) to run read probes on a remote warehouse.
+- **No write.** The experiment skill never passes `allow_write`, and a binding cannot set it:
+  even an opened connector refuses a write statement.
 
 ## The rubric items it enforces
 

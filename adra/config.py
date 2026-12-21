@@ -158,7 +158,11 @@ class Settings:
     rules: RuleSet | None = field(default=None, repr=False, compare=False)
 
     # Safety: deterministic tools that mutate or call external services stay off
-    # unless explicitly enabled (default is dry-run / read-only).
+    # unless explicitly enabled (default is dry-run / read-only). This switch gates the
+    # tools that start a command (the CI command, bundle validate, the deprecated
+    # sql_probe). A data connector has its own allow_external (its constructor argument or
+    # its binding's field; false means no query leaves the machine), and no setting and no
+    # environment variable lifts a data connector's read guard (issue 54).
     allow_external_calls: bool = False
 
     # Provider keys per provider name (secret values; never serialized), plus the key and
