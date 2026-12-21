@@ -61,5 +61,10 @@
     "adra.context.plan_gate.arms.run_post_draft_critic",
     "adra.context.plan_gate.arms.render_trajectory",
     "adra.context.plan_gate.scenarios.load_scenarios"
+  ],
+  "manuscripts": [
+    {"kind": "technical-report", "concept_doi": "", "title": "ADRA technical report", "version": "0.09.000", "covers": ["BS-1", "BS-2"]},
+    {"kind": "manuscript", "concept_doi": "", "title": "Scope-gated conformal rule selection", "version": "1.0", "covers": ["BS-1"]},
+    {"kind": "manuscript", "concept_doi": "", "title": "Plan-first rule gate with order provenance", "version": "1.0", "covers": ["BS-2"]}
   ]
 }
