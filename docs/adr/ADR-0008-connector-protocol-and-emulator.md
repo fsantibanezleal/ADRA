@@ -63,15 +63,22 @@ the same Protocol so the full flow runs offline. Read-only by default; every wri
   (never quoting the statement), and `guard()` raises `ReadOnlyViolation`. SQL: one statement
   whose first keyword is `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES` or
   `TABLE`, with no write or control keyword (`SQL_REFUSED_KEYWORDS`, `INTO` included) as a
-  token outside string literals and quoted identifiers, read under every combination of
-  backslash escapes and dollar quoting. KQL: one query with no control command and no
-  `evaluate` of a plugin that runs code or calls another service. The experiment probes use
-  the same check (`probe_tools.refusal`, SQL or KQL by the provider's dialect), so an Azure
-  Monitor binding runs KQL probes.
+  token outside string literals and quoted identifiers, read under each lexing the engines use
+  (backslash escapes, dollar quoting, SQLite `[name]` identifiers); no call of a
+  side-effecting function (`SQL_REFUSED_FUNCTIONS`, `ai_*`, `read_*`) or of a quoted or
+  computed name; no optimizer hint (`/*+`) or executable comment (`/*!`). KQL: one query with
+  no control command, no `evaluate` of a plugin that runs code or calls another service
+  (`ai_*` plugins included), no `externaldata`, no cross-resource function and no `~~~`
+  outside a literal. The experiment probes use the same check (`probe_tools.refusal`, SQL or
+  KQL by the provider's dialect), so an Azure Monitor binding runs KQL probes.
 - **`allow_write`** is a separate, keyword-only constructor argument of every data connector,
   false by default. Only a caller that passes `allow_write=True` in code lifts the read guard;
   no ADRA code path passes it, and a binding, a tool, the experiment skill and the environment
-  never set it.
+  never set it. It is a read-only property set once at construction, and the guard applies the
+  connector class's fixed dialect. `allow_external` and `allow_write` must be bools
+  (`ValueError` otherwise, so a binding's `"false"` never opens a connector).
+- The `adra-applied` skill scripts that send SQL (`sql_probe.py`, `preflight.py`) apply the
+  same guard through a vendored, byte-equal copy (`scripts/_readonly.py`), checked by a test.
 - The connector registries and the secret patterns are public: `DATA_CONNECTORS`,
   `REPO_CONNECTORS` and `adra.rules_pack.secret_patterns()`. The private names `_DATA`,
   `_REPO` and `_SECRETS` stay as aliases until 0.10.0.

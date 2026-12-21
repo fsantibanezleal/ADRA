@@ -13,13 +13,28 @@ Stays `0.x` while connectors are partly untested-live.
   one statement after comments and one trailing `;`, a read first keyword (`SELECT`, `WITH`,
   `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES`, `TABLE`), no write or control keyword
   (`SQL_REFUSED_KEYWORDS`, `INTO` included) outside string literals and quoted identifiers,
-  read under every combination of backslash escapes and dollar quoting. KQL: one query, no
-  control command, no `evaluate` of a plugin that runs code or calls another service.
-  `DatabricksData`, `AzureMonitorData`, `EmulatorData` and `DatabricksCliData` apply it before
-  anything else, whatever `allow_external` says.
+  read under each lexing the engines use (backslash escapes, dollar quoting, SQLite `[name]`
+  identifiers). Also refused: every optimizer hint (`/*+ ... */`, which Spark lexes as code)
+  and executable comment (`/*!`); a call of `http_request`, `secret`, `try_secret`,
+  `reflect`, `try_reflect`, `java_method`, `read_files`, `load_extension` or any `ai_*` or
+  `read_*` function (`SQL_REFUSED_FUNCTIONS`, `SQL_REFUSED_FUNCTION_PREFIXES`); a call of a
+  quoted or computed name (`` `http_request`(...) ``, `IDENTIFIER('x')(...)`); `USING`
+  followed by a literal (a script transform). KQL: one query, no control command, no
+  `evaluate` of a plugin that runs code or calls another service (`ai_*` plugins included),
+  no `externaldata`, no cross-resource function (`adx()`, `cluster()`, `database()`,
+  `workspace()`, `app()`, `resource()`, `external_table()`) and no `~~~` outside a literal;
+  the scan is linear. `DatabricksData`, `AzureMonitorData`, `EmulatorData` and
+  `DatabricksCliData` apply it before anything else, whatever `allow_external` says.
 - **`allow_write`**, a keyword-only argument of every data connector, false by default; only a
   caller that passes it in code lifts the read guard. No ADRA code path, binding, tool, skill or
-  environment variable sets it.
+  environment variable sets it. It is a read-only property set once at construction, and the
+  guard applies the connector class's fixed dialect (`dialect` is read-only), so changing an
+  attribute later never lifts or switches the guard.
+- **The `adra-applied` skill scripts apply the read guard**: `sql_probe.py` refuses a
+  non-read statement before any command, fixture or dry-run, and `preflight.py` accepts
+  `--catalog` and `--schema` only as identifiers and `--group` only as a plain principal name
+  and guards every statement it builds. The guard is vendored as `scripts/_readonly.py`, a
+  byte-equal copy of `adra/connectors/readonly.py` kept equal by a test.
 - **Public names**: `adra.connectors.DATA_CONNECTORS` and `REPO_CONNECTORS` (read-only tuples)
   and `adra.rules_pack.secret_patterns()` (the `(label, compiled pattern)` pairs).
 - **KQL experiment probes**: `probe_tools.refusal(statement, dialect)` is the connectors' read
@@ -35,6 +50,9 @@ Stays `0.x` while connectors are partly untested-live.
   `AzureMonitorData` takes `allow_external` (default false) and the data registry passes the
   binding's value. Code that built `DatabricksData` or `AzureMonitorData` without
   `allow_external=True` and sent queries now gets the refusal: pass `allow_external=True`.
+  `allow_external` and `allow_write` must be bools: a data connector's constructor and
+  `get_data_provider` raise `ValueError` for anything else (a binding's string `"false"`
+  never opens a connector).
 - The Databricks first-word statement check (`_FORBIDDEN_PREFIXES`) is replaced by the read
   guard, which also refuses `WITH ... INSERT`, a verb after a comment, several statements, and
   `OPTIMIZE`, `VACUUM`, `SET`, `MERGE`, `GRANT`, `CALL`, `COPY`, `REFRESH`, `MSCK`, `CACHE` and

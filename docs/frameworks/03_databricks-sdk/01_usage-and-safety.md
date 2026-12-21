@@ -9,9 +9,14 @@ Landing: [03_databricks-sdk.md](./03_databricks-sdk.md).
 
 ```python
 DatabricksData(warehouse_id=None, *, host=None, token=None,
-               catalog=None, schema=None, wait_timeout="30s", allow_external=False)
+               catalog=None, schema=None, wait_timeout="30s", allow_external=False,
+               profile=None, credentials=None, allow_write=False)
 ```
 
+- `allow_external` and `allow_write` must be bools (`ValueError` otherwise). With
+  `allow_external=False` (the default) construction stops there: no SDK import, no
+  environment read, no credential, no client; `run_sql` raises `ExternalCallsDisabled` and
+  `health()` is `unavailable`. Everything below applies to `allow_external=True`.
 - `from databricks.sdk import WorkspaceClient` is inside `__init__`; missing →
   `RuntimeError("... pip install adra[databricks] (databricks-sdk).")`.
 - **Warehouse id is required**: `warehouse_id=` or `DATABRICKS_WAREHOUSE_ID`; absent →
@@ -38,10 +43,15 @@ ADRA never writes to the warehouse. Two layers enforce it (ADR-0008 / security d
 
 1. **Grant-level (recommended, deterministic):** back the connector with a **SELECT-only service
    principal**. This is the real boundary: RBAC, not agent logic.
-2. **In-loop guard (defence in depth):** `_guard` rejects statements whose first token is in
-   `_FORBIDDEN_PREFIXES` (`insert, update, delete, merge, drop, truncate, alter, create, replace,
-   grant, revoke, copy, call, use`) with a `PermissionError`, unless `allow_external=True` (a
-   deliberate, human-confirmed exception).
+2. **In-loop read guard (defence in depth):** `run_sql` first calls the SQL read guard
+   (`adra.connectors.readonly.check_sql`, issue 54), whatever `allow_external` says: one read
+   statement (`SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES`, `TABLE`), no
+   write or control keyword outside literals, no side-effecting call (`http_request`,
+   `secret`, `reflect`, `ai_*`, `read_*` and the rest), no optimizer hint (`/*+`). A refused
+   statement raises `ReadOnlyViolation` (a `PermissionError`) before any client is used.
+   `allow_external=True` opens reads only; only a caller that passes `allow_write=True` in
+   code lifts the guard, and no ADRA code path does. The full rules:
+   [../../security/01_read-only-default.md](../../security/01_read-only-default.md).
 
 ## Gotchas
 

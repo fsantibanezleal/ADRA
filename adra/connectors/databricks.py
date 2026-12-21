@@ -34,15 +34,31 @@ import os
 from typing import Any
 
 from adra.connectors.credentials import CredentialSource
-from adra.connectors.readonly import ExternalCallsDisabled, guard
+from adra.connectors.readonly import ExternalCallsDisabled, guard, require_flag
 from adra.health import Health, timed, unavailable
+
+# The dialect the read guard applies: fixed for the class, never read from an instance.
+_DIALECT = "sql"
 
 
 class DatabricksData:
-    """A Databricks SQL warehouse as a read-only ``DataProvider``."""
+    """A Databricks SQL warehouse as a read-only ``DataProvider``.
+
+    ``allow_external`` and ``allow_write`` must be bools (``ValueError`` otherwise, so a
+    binding's string ``"false"`` never opens the connector); ``allow_write`` and
+    ``dialect`` are read-only."""
 
     name = "databricks"
-    dialect = "sql"
+
+    @property
+    def dialect(self) -> str:
+        """The query dialect the read guard applies (``sql``); read-only."""
+        return _DIALECT
+
+    @property
+    def allow_write(self) -> bool:
+        """The caller's ``allow_write`` argument, set once at construction; read-only."""
+        return self._allow_write
 
     def __init__(
         self,
@@ -58,8 +74,8 @@ class DatabricksData:
         credentials: CredentialSource | None = None,
         allow_write: bool = False,
     ) -> None:
-        self.allow_external = bool(allow_external)
-        self.allow_write = bool(allow_write)
+        self.allow_external = require_flag("allow_external", allow_external)
+        self._allow_write = require_flag("allow_write", allow_write)
         self.catalog = catalog
         self.schema = schema
         self.wait_timeout = wait_timeout
@@ -131,8 +147,9 @@ class DatabricksData:
 
     def _guard(self, sql: str) -> None:
         """The read guard (SQL): raises ``ReadOnlyViolation`` unless ``allow_write`` was
-        passed in code. It holds whatever ``allow_external`` says."""
-        guard(sql, self.dialect, allow_write=self.allow_write)
+        passed in code. It holds whatever ``allow_external`` says, in the class's fixed
+        dialect."""
+        guard(sql, _DIALECT, allow_write=self._allow_write)
 
     def run_sql(self, sql: str) -> dict:
         """Execute a read-only SQL probe and return ``{"columns": [...], "rows": [[...]]}``.

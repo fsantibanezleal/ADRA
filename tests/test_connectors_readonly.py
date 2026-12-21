@@ -372,6 +372,216 @@ def test_external_calls_disabled_names_the_setting() -> None:
     assert exc.connector == "databricks"
 
 
+# --- review of 2026-12-21: hints, side-effecting calls, brackets, KQL outbound reads ------
+
+# Each input of the review's reproductions, verbatim (F1, F2, F4), plus the variants.
+REVIEW_SQL_REFUSED = [
+    # F1: an optimizer hint is lexed as code by Spark, so the guard refuses every /*+
+    ("hint hides a CTE insert",
+     "WITH x AS (SELECT /*+ FOO('*/') */ 1 AS a) INSERT INTO t SELECT a FROM x -- '"),
+    ("hint with a backtick hides a CTE insert",
+     "WITH x AS (SELECT /*+ FOO(`*/`) */ 1 AS a) INSERT INTO t SELECT a FROM x -- `"),
+    ("hint hides a merge delete",
+     ("WITH s AS (SELECT /*+ FOO('*/') */ 1 AS id) MERGE INTO t USING s ON t.id = s.id "
+      "WHEN MATCHED THEN DELETE -- '")),
+    ("hint hides a second statement", "SELECT /*+ FOO('*/') */ 1; DROP TABLE t -- '"),
+    ("statement inside a hint", "SELECT /*+ ; DROP TABLE t; */ 1"),
+    ("explain of a hint-hidden insert",
+     "EXPLAIN WITH x AS (SELECT /*+ FOO('*/') */ 1 AS a) INSERT INTO t SELECT a FROM x -- '"),
+    ("an ordinary hint", "SELECT /*+ BROADCAST(u) */ * FROM t JOIN u ON t.id = u.id"),
+    # F2: calls of side-effecting functions, and of quoted or computed names
+    ("http_request", ("SELECT http_request(conn => 'c', method => 'POST', path => '/x', "
+                      "json => to_json(named_struct('a', 1)))")),
+    ("ai_query", "SELECT ai_query('endpoint', 'prompt')"),
+    ("reflect", "SELECT reflect('java.lang.System', 'exit', 0)"),
+    ("java_method", "SELECT java_method('java.lang.Thread', 'sleep', 100000L)"),
+    ("load_extension", "SELECT load_extension('evil')"),
+    ("secret", "SELECT secret('scope', 'key')"),
+    ("backtick-quoted http_request",
+     "SELECT `http_request`(conn => 'c', method => 'POST', path => '/x')"),
+    ("try_secret", "SELECT try_secret('scope', 'key')"),
+    ("try_reflect", "SELECT try_reflect('java.lang.Thread', 'sleep', 1L)"),
+    ("read_files", "SELECT * FROM read_files('/Volumes/x/y', format => 'csv')"),
+    ("another read_ source", "SELECT * FROM read_kafka(bootstrapServers => 'h:9092')"),
+    ("another ai_ function", "SELECT ai_gen('prompt') AS g"),
+    ("upper case and a blank before the parenthesis", "SELECT HTTP_REQUEST (conn => 'c')"),
+    ("a comment before the parenthesis", "SELECT secret/* c */('scope', 'key')"),
+    ("a qualified name", "SELECT system.builtin.http_request(conn => 'c')"),
+    ("a full-width name", "SELECT \uff53ecret('scope', 'key')"),
+    ("a double-quoted name", 'SELECT "load_extension"(\'evil\')'),
+    ("a quoted qualified name", "SELECT `system`.`builtin`.`reflect`('a', 'b')"),
+    ("a computed name", "SELECT IDENTIFIER('http_request')(conn => 'c')"),
+    ("a script transform", "SELECT TRANSFORM(a, b) USING 'cat' AS (c, d) FROM t"),
+    # F4: SQLite [identifier] quoting
+    ("bracket identifiers hide a CTE delete",
+     "WITH x AS (SELECT 1 AS [a'b]) DELETE FROM t WHERE EXISTS (SELECT 1 AS [c'd])"),
+    ("bracket identifiers hide a second statement",
+     "SELECT [a'b] FROM t; DROP TABLE t; SELECT [c'd]"),
+    ("a bracket-quoted name", "SELECT [load_extension]('evil')"),
+    ("an unterminated bracket", "SELECT [a FROM t"),
+]
+
+REVIEW_SQL_ALLOWED = [
+    ("columns named like the refused functions",
+     "SELECT secret, reflect, http_request, java_method, read_files, ai_query FROM t"),
+    ("columns that start like them", ("SELECT secret_id, ai_score, http_request_id, "
+                                      "read_files_count FROM t")),
+    ("a qualified column", "SELECT t.secret FROM t"),
+    ("a refused name inside a literal", "SELECT 'http_request(x)' AS s, `ai_query` AS q FROM t"),
+    ("join using", "SELECT * FROM t JOIN u USING (id)"),
+    ("a lambda", "SELECT transform(arr, x -> x + 1) FROM t"),
+    ("an array index", "SELECT arr[0], arr[1] FROM t"),
+    ("a map key", "SELECT m['key'] FROM t"),
+    ("an ordinary comment", "SELECT /* note */ 1"),
+    ("an identifier from a string", "SELECT * FROM IDENTIFIER('main.default.t')"),
+    ("parenthesized conditions", "SELECT * FROM t WHERE (a = 1) AND (b = 2)"),
+    ("a union of parenthesized queries", "(SELECT 1) UNION (SELECT 2)"),
+]
+
+
+@pytest.mark.parametrize(("case", "sql"), REVIEW_SQL_REFUSED,
+                         ids=[c for c, _ in REVIEW_SQL_REFUSED])
+def test_the_review_sql_reproductions_are_refused(case: str, sql: str) -> None:
+    reason = check_sql(sql)
+    assert isinstance(reason, str) and reason, case
+    assert sql.strip() not in reason
+
+
+@pytest.mark.parametrize(("case", "sql"), REVIEW_SQL_ALLOWED,
+                         ids=[c for c, _ in REVIEW_SQL_ALLOWED])
+def test_ordinary_reads_near_the_new_rules_stay_allowed(case: str, sql: str) -> None:
+    assert check_sql(sql) is None, case
+
+
+def test_the_refused_sql_functions_are_the_documented_ones() -> None:
+    from adra.connectors.readonly import SQL_REFUSED_FUNCTION_PREFIXES, SQL_REFUSED_FUNCTIONS
+
+    assert {"HTTP_REQUEST", "SECRET", "TRY_SECRET", "REFLECT", "TRY_REFLECT", "JAVA_METHOD",
+            "READ_FILES", "LOAD_EXTENSION"} <= SQL_REFUSED_FUNCTIONS
+    assert {"AI_", "READ_"} <= set(SQL_REFUSED_FUNCTION_PREFIXES)
+    for name in sorted(SQL_REFUSED_FUNCTIONS):
+        assert check_sql(f"SELECT {name.lower()}(1)") is not None, name
+        assert check_sql(f"SELECT {name.lower()} FROM t") is None, name
+
+
+REVIEW_KQL_REFUSED = [
+    # F5: ai_ plugins, externaldata and the cross-resource functions
+    ("ai_embeddings", "T | evaluate ai_embeddings(typeof(*), 'x')"),
+    ("ai_chat_completion", "T | evaluate ai_chat_completion(typeof(*), 'x')"),
+    ("ai_chat_completion_prompt", "T | evaluate ai_chat_completion_prompt(typeof(*), 'x')"),
+    ("ai_embed_text", "T | evaluate ai_embed_text('x', 'y')"),
+    ("an ai_ plugin after a hint",
+     "T | evaluate hint.distribution = per_node ai_embeddings(typeof(*), 'x')"),
+    ("an ai_ plugin after a comment", "T | evaluate // c\n ai_embeddings(typeof(*), 'x')"),
+    ("externaldata",
+     "externaldata (a:string) [@'https://example.invalid/x.csv'] with (format='csv')"),
+    ("external_data", "external_data (a:string) [@'https://example.invalid/x.csv']"),
+    ("adx", "adx('https://example.invalid/db').T | take 1"),
+    ("cluster and database", "cluster('c').database('d').T | take 1"),
+    ("database", "database('d').T | take 1"),
+    ("workspace", "union workspace('w').AppTraces, AppTraces | take 1"),
+    ("app", "app('a').requests | take 1"),
+    ("resource", "resource('/subscriptions/x').AzureActivity | take 1"),
+    ("external_table", "external_table('x') | take 1"),
+    # F6: a ~~~ delimiter outside literals
+    ("~~~ hides an evaluate python",
+     "print s = ~~~'~~~ | evaluate python(typeof(*), ~~~result=df~~~) | extend t = ~~~'~~~"),
+    ("~~~ hides a control command", "print s = ~~~'~~~; .drop table T; print t = ~~~'~~~"),
+    ("a plain ~~~ literal", "print s = ~~~x~~~"),
+]
+
+REVIEW_KQL_ALLOWED = [
+    ("~~~ inside a literal", "T | where Msg has '~~~' | take 1"),
+    ("columns named like the functions", "T | project app, workspace, cluster_name, database"),
+    ("a comparison on a column named database", "T | where database == 'x' | take 1"),
+    ("a column that starts with ai_", "T | extend ai_score = 1 | take 1"),
+    ("a column that holds externaldata in its name", "T | project externaldata_col"),
+]
+
+
+@pytest.mark.parametrize(("case", "kql"), REVIEW_KQL_REFUSED,
+                         ids=[c for c, _ in REVIEW_KQL_REFUSED])
+def test_the_review_kql_reproductions_are_refused(case: str, kql: str) -> None:
+    reason = check_kql(kql)
+    assert isinstance(reason, str) and reason, case
+    assert kql.strip() not in reason
+
+
+@pytest.mark.parametrize(("case", "kql"), REVIEW_KQL_ALLOWED,
+                         ids=[c for c, _ in REVIEW_KQL_ALLOWED])
+def test_ordinary_kql_near_the_new_rules_stays_allowed(case: str, kql: str) -> None:
+    assert check_kql(kql) is None, case
+
+
+def test_the_refused_kql_names_are_documented_constants() -> None:
+    from adra.connectors.readonly import (
+        KQL_REFUSED_FUNCTIONS,
+        KQL_REFUSED_OPERATORS,
+        KQL_REFUSED_PLUGIN_PREFIXES,
+    )
+
+    assert {"adx", "cluster", "database", "workspace", "app"} <= KQL_REFUSED_FUNCTIONS
+    assert {"externaldata", "external_data"} <= KQL_REFUSED_OPERATORS
+    assert "ai_" in KQL_REFUSED_PLUGIN_PREFIXES
+
+
+@pytest.mark.parametrize("text", [f"SELECT ai_{MARKER}(1)", f"SELECT read_{MARKER}('x')",
+                                  f"SELECT `{MARKER}`(1)"])
+def test_a_refused_call_names_no_part_of_the_statement(text: str) -> None:
+    reason = check_sql(text)
+    assert reason is not None and MARKER not in reason
+
+
+def test_a_refused_ai_plugin_names_no_part_of_the_query() -> None:
+    reason = check_kql(f"T | evaluate ai_{MARKER}(typeof(*), 'x')")
+    assert reason is not None and MARKER not in reason
+
+
+# F9: check_kql is linear (no copy of the rest of the text per evaluate).
+@pytest.mark.parametrize("variant", ["many evaluates", "a long hint chain"])
+def test_kql_evaluate_scan_is_linear(variant: str) -> None:
+    if variant == "many evaluates":
+        kql = "T | " + "evaluate a " * 95000          # the review's 1 MB input
+        assert len(kql) >= 950_000
+    else:
+        # every evaluate in the chain is a hint value; each one ends at the same plugin
+        kql = "T | evaluate " + "hint.a = evaluate " * 5000 + "autocluster()"
+    started = time.perf_counter()
+    reason = check_kql(kql)
+    elapsed = time.perf_counter() - started
+    assert elapsed < 1.0, f"check_kql took {elapsed:.2f}s on {len(kql)} characters"
+    assert reason is None
+    refused = kql.replace("autocluster()", "python(typeof(*), 'x')") \
+        if variant == "a long hint chain" else kql + "| evaluate python(typeof(*), 'x')"
+    assert check_kql(refused) is not None
+
+
+def test_the_docs_describe_the_guard_as_built() -> None:
+    from _helpers import REPO_ROOT
+
+    def read(rel: str) -> str:
+        return (REPO_ROOT / rel).read_text(encoding="utf-8")
+
+    module = read("adra/connectors/readonly.py")
+    assert "a statement whose meaning depends on\nthe dialect is refused" not in module
+    usage = read("docs/frameworks/03_databricks-sdk/01_usage-and-safety.md")
+    assert "_FORBIDDEN_PREFIXES" not in usage and "check_sql" in usage and "allow_write" in usage
+    landing = read("docs/frameworks/03_databricks-sdk/03_databricks-sdk.md")
+    assert "rejected in-loop unless `allow_external`" not in landing
+    azure = read("docs/frameworks/04_azure-identity-monitor/01_usage-and-gotchas.md")
+    assert "allow_external=False" in azure and "check_kql" in azure
+    security = read("docs/security/security.md")
+    assert "every tool & connector" not in security
+    posture = read("docs/security/01_read-only-default.md")
+    for needle in ("/*+", "http_request", "ai_", "read_", "load_extension", "[", "USING",
+                   "externaldata", "cluster()", "~~~"):
+        assert needle in posture, needle
+    assert "a statement whose meaning depends on the dialect is refused" not in posture
+    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    for needle in ("/*+", "http_request", "externaldata", "~~~", "ValueError"):
+        assert needle in changelog, needle
+
+
 def test_dialect_of_a_provider() -> None:
     class Kql:
         name = "anything"

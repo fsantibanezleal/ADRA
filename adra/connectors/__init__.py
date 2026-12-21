@@ -105,17 +105,21 @@ def get_repo_provider(binding: dict, credentials: CredentialSource | None = None
 def get_data_provider(binding: dict, credentials: CredentialSource | None = None) -> DataProvider:
     """Wire a data provider from a client binding (read-only probes).
 
-    The binding's ``allow_external`` (default false) is the connector's; the emulator never
-    leaves the machine and ignores it. ``allow_write`` is never read from a binding: every
-    connector built here applies the read guard."""
+    The binding's ``allow_external`` (default false) is the connector's and must be a bool
+    (``ValueError`` otherwise, so a string ``"false"`` never opens a connector); the emulator
+    never leaves the machine and ignores it. ``allow_write`` is never read from a binding:
+    every connector built here applies the read guard."""
+    from adra.connectors.readonly import require_flag
+
     provider = connector_name(binding)
+    allow_external = require_flag("allow_external", binding.get("allow_external", False))
     if provider == "databricks":
         from adra.connectors.databricks import DatabricksData
         return DatabricksData(
             binding.get("warehouse_id"),
             host=binding.get("host"), token=binding.get("token"),
             catalog=binding.get("catalog"), schema=binding.get("schema"),
-            allow_external=binding.get("allow_external", False),
+            allow_external=allow_external,
             profile=binding.get("profile"), credentials=credentials,
         )
     if provider == "azure":
@@ -124,7 +128,7 @@ def get_data_provider(binding: dict, credentials: CredentialSource | None = None
             binding.get("workspace_id"),
             timespan_hours=binding.get("timespan_hours", 24),
             credentials=credentials,
-            allow_external=binding.get("allow_external", False),
+            allow_external=allow_external,
         )
     if provider == "emulator":
         from adra.connectors.emulator import EmulatorData

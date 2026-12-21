@@ -35,10 +35,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from adra.connectors.credentials import CredentialSource
-from adra.connectors.readonly import ExternalCallsDisabled, guard
+from adra.connectors.readonly import ExternalCallsDisabled, guard, require_flag
 from adra.health import Health, timed, unavailable
 
 _LOG_ANALYTICS_SCOPE = "https://api.loganalytics.io/.default"
+# The dialect the read guard applies: fixed for the class, never read from an instance.
+_DIALECT = "kql"
 
 
 @dataclass(frozen=True)
@@ -71,10 +73,22 @@ class SourceTokenCredential:
 
 
 class AzureMonitorData:
-    """Azure Log Analytics (KQL) as a read-only ``DataProvider``."""
+    """Azure Log Analytics (KQL) as a read-only ``DataProvider``.
+
+    ``allow_external`` and ``allow_write`` must be bools (``ValueError`` otherwise);
+    ``allow_write`` and ``dialect`` are read-only."""
 
     name = "azure"
-    dialect = "kql"
+
+    @property
+    def dialect(self) -> str:
+        """The query dialect the read guard applies (``kql``); read-only."""
+        return _DIALECT
+
+    @property
+    def allow_write(self) -> bool:
+        """The caller's ``allow_write`` argument, set once at construction; read-only."""
+        return self._allow_write
 
     def __init__(
         self,
@@ -86,8 +100,8 @@ class AzureMonitorData:
         allow_external: bool = False,
         allow_write: bool = False,
     ) -> None:
-        self.allow_external = bool(allow_external)
-        self.allow_write = bool(allow_write)
+        self.allow_external = require_flag("allow_external", allow_external)
+        self._allow_write = require_flag("allow_write", allow_write)
         self.timespan = timedelta(hours=timespan_hours)
         self._client = None
         self._credential = None
@@ -146,8 +160,9 @@ class AzureMonitorData:
 
     def _guard(self, kql: str) -> None:
         """The read guard (KQL): raises ``ReadOnlyViolation`` unless ``allow_write`` was
-        passed in code. It holds whatever ``allow_external`` says."""
-        guard(kql, self.dialect, allow_write=self.allow_write)
+        passed in code. It holds whatever ``allow_external`` says, in the class's fixed
+        dialect."""
+        guard(kql, _DIALECT, allow_write=self._allow_write)
 
     def run_sql(self, kql: str) -> dict:
         """Run a **KQL** probe against the workspace; returns ``{"columns", "rows"}``.

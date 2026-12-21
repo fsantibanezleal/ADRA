@@ -35,11 +35,16 @@ python scripts/run_ci.py --repo <path> --command "make test" --allow-program mak
 # DAB validation (read-only validate; --allow-external to reach a live workspace)
 python scripts/bundle_validate.py --repo <path> --target <env> --allow-external
 
-# SQL probe on the shared warehouse (needs --allow-external + a warehouse id)
+# SQL probe on the shared warehouse (needs --allow-external + a warehouse id); one read
+# statement only: ADRA's read guard refuses writes, control statements, several
+# statements, optimizer hints (/*+) and side-effecting calls (http_request, secret,
+# reflect, ai_*, read_*) before any command runs
 python scripts/sql_probe.py --profile <dev|prod> --warehouse-id <id> \
   --statement "SELECT count(*) FROM <catalog>.<schema>.<table>" --allow-external
 
-# 8-point catalog access preflight (run before ever concluding "no access")
+# 8-point catalog access preflight (run before ever concluding "no access");
+# --catalog and --schema are identifiers (letters, digits, _), --group a plain
+# principal name (letters, digits, spaces, _ - . @); anything else is refused
 python scripts/preflight.py --profile <dev|prod> --warehouse-id <id> \
   --catalog <c> --schema <s> --table <t> --group <granting-group> --allow-external
 

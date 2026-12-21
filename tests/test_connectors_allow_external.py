@@ -389,6 +389,118 @@ def test_the_cli_connector_refuses_a_write_before_any_process(monkeypatch) -> No
     assert len(started) == 1
 
 
+# --- review of 2026-12-21: entry points, flags and fixed dialects ------------------------
+
+HINT_INSERT = "WITH x AS (SELECT /*+ FOO('*/') */ 1 AS a) INSERT INTO t SELECT a FROM x -- '"
+HINT_MERGE = ("WITH s AS (SELECT /*+ FOO('*/') */ 1 AS id) MERGE INTO t USING s ON t.id = s.id "
+              "WHEN MATCHED THEN DELETE -- '")
+
+
+def test_the_review_hint_inputs_never_reach_a_client(fake_databricks, monkeypatch) -> None:
+    """F1 through every entry point the review used: the SDK connector, the CLI connector,
+    the deprecated probe and the experiment probe runner."""
+    from adra.connectors.databricks import DatabricksData
+    from adra.tools import sql_tools
+    from adra.tools.probe_tools import ProbeSpec, run_probe
+
+    started: list = []
+    monkeypatch.setattr(sql_tools, "run_command", lambda argv, **kw: started.append(argv))
+    sdk = DatabricksData("w1", profile="dev", allow_external=True)
+    cli = sql_tools.DatabricksCliData("dev", "w1", allow_external=True)
+    for statement in (HINT_INSERT, HINT_MERGE, "SELECT http_request(conn => 'c')"):
+        with pytest.raises(ReadOnlyViolation):
+            sdk.run_sql(statement)
+        with pytest.raises(ReadOnlyViolation):
+            cli.run_sql(statement)
+        probe = sql_tools._sql_probe(statement, warehouse_id="w1", allow_external=True)
+        assert not probe.ran and probe.data["failure"]["kind"] == "refused"
+        result = run_probe(sdk, ProbeSpec(id="h01", sql=statement))
+        assert not result.ran and result.data["failure"]["kind"] == "refused"
+    assert fake_databricks["statements"] == [] and started == []
+
+
+NOT_BOOLS = ["false", "False", "0", "no", "true", 0, 1, None, "", [], {}]
+
+
+@pytest.mark.parametrize("value", NOT_BOOLS, ids=[repr(v) for v in NOT_BOOLS])
+def test_a_non_bool_allow_external_or_allow_write_is_a_value_error(value) -> None:
+    """F7: only a bool opens a connector; a binding string "false" never enables sending."""
+    from adra.connectors import get_data_provider
+    from adra.connectors.azure import AzureMonitorData
+    from adra.connectors.databricks import DatabricksData
+    from adra.connectors.emulator import EmulatorData
+    from adra.tools.sql_tools import DatabricksCliData
+
+    builds = [
+        lambda **kw: DatabricksData("w1", profile="dev", **kw),
+        lambda **kw: AzureMonitorData("ws-1", credential=_Token(), **kw),
+        lambda **kw: DatabricksCliData("dev", "w1", **kw),
+    ]
+    for build in builds:
+        with pytest.raises(ValueError, match="allow_external"):
+            build(allow_external=value)
+        with pytest.raises(ValueError, match="allow_write"):
+            build(allow_write=value)
+    with pytest.raises(ValueError, match="allow_write"):
+        EmulatorData(allow_write=value)
+    for binding in ({"provider": "databricks", "warehouse_id": "w1", "profile": "dev"},
+                    {"provider": "azure", "workspace_id": "ws-1"},
+                    {"provider": "emulator"}):
+        with pytest.raises(ValueError, match="allow_external"):
+            get_data_provider({**binding, "allow_external": value})
+
+
+def test_a_binding_string_false_sends_nothing(fake_databricks) -> None:
+    from adra.connectors import get_data_provider
+
+    with pytest.raises(ValueError):
+        get_data_provider({"provider": "databricks", "warehouse_id": "w1", "profile": "dev",
+                           "allow_external": "false"})
+    assert fake_databricks["clients"] == [] and fake_databricks["statements"] == []
+
+
+def test_the_guard_dialect_is_fixed_per_class(fake_databricks, fake_azure_monitor,
+                                              monkeypatch) -> None:
+    """F8: the guard never reads a mutable instance attribute: ``dialect`` and
+    ``allow_write`` are read-only, and even a value forced into the instance dictionary or
+    a subclass attribute does not change the guard."""
+    from adra.connectors.azure import AzureMonitorData
+    from adra.connectors.databricks import DatabricksData
+    from adra.connectors.emulator import EmulatorData
+    from adra.tools import sql_tools
+
+    monkeypatch.setattr(sql_tools, "run_command", _trip("command run"))
+    sdk = DatabricksData("w1", profile="dev", allow_external=True)
+    azure = AzureMonitorData("ws-1", credential=_Token(), allow_external=True)
+    cases = [(sdk, "kql", "DELETE FROM t"),
+             (EmulatorData(), "kql", "DELETE FROM payments_settlement"),
+             (sql_tools.DatabricksCliData("dev", "w1", allow_external=True), "kql",
+              "DELETE FROM t"),
+             (azure, "sql", "table('T') | evaluate python(typeof(*), 'x')")]
+    for connector, other, write in cases:
+        name = type(connector).__name__
+        with pytest.raises(AttributeError):
+            connector.dialect = other
+        with pytest.raises(AttributeError):
+            connector.allow_write = True
+        connector.__dict__["dialect"] = other          # forced past the property
+        connector.__dict__["allow_write"] = True
+        assert connector.allow_write is False, name
+        with pytest.raises(ReadOnlyViolation):
+            connector.run_sql(write)
+    assert fake_databricks["statements"] == [] and fake_azure_monitor["queries"] == []
+
+    class Relabelled(DatabricksData):
+        dialect = "kql"
+
+    relabelled = Relabelled("w1", profile="dev", allow_external=True)
+    with pytest.raises(ReadOnlyViolation):
+        relabelled.run_sql("DROP TABLE t")
+    assert fake_databricks["statements"] == []
+    assert DatabricksData("w1", profile="dev", allow_external=True,
+                          allow_write=True).allow_write is True
+
+
 # --- D3: allow_write ---------------------------------------------------------------------
 
 
@@ -455,37 +567,56 @@ def test_no_environment_variable_sets_allow_write() -> None:
     assert data_provider_of(settings).allow_write is False
 
 
+_WRITE_NAMES = ("allow_write", "_allow_write")
+
+
+def _is_flag_check(node: ast.AST) -> bool:
+    """``require_flag("allow_write", <forwarded>)``: the validation of the caller's value."""
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "require_flag" and len(node.args) == 2
+            and isinstance(node.args[0], ast.Constant) and node.args[0].value == "allow_write"
+            and _forwarded(node.args[1]))
+
+
 def _forwarded(node: ast.AST) -> bool:
-    """``allow_write`` forwarded from a parameter or an attribute of the same name."""
+    """``allow_write`` forwarded from a parameter or an attribute of the same name, as is
+    or through ``bool(...)`` or the ``require_flag`` validation."""
     if isinstance(node, ast.Name) and node.id == "allow_write":
         return True
-    if isinstance(node, ast.Attribute) and node.attr == "allow_write":
+    if isinstance(node, ast.Attribute) and node.attr in _WRITE_NAMES:
+        return True
+    if _is_flag_check(node):
         return True
     return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
             and node.func.id == "bool" and len(node.args) == 1 and _forwarded(node.args[0]))
 
 
 def test_no_adra_code_path_sets_allow_write() -> None:
-    """Every ``allow_write`` in the package forwards the caller's own argument; nothing
-    passes True, reads it from a binding or reads an environment variable for it."""
+    """Every ``allow_write`` in the package and the skill scripts forwards the caller's own
+    argument; nothing passes True, reads it from a binding or reads an environment variable
+    for it. The stored value (``_allow_write``) is assigned only from that argument."""
     offenders: list[str] = []
-    for path in sorted(PACKAGE.rglob("*.py")):
+    scripts = REPO / "skills" / "adra-applied" / "scripts"
+    for path in sorted([*PACKAGE.rglob("*.py"), *scripts.glob("*.py")]):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(REPO).as_posix()
         if "ALLOW_WRITE" in text:
             offenders.append(f"{rel}: names an ALLOW_WRITE variable")
-        for node in ast.walk(ast.parse(text)):
+        tree = ast.parse(text)
+        checked = {id(n.args[0]) for n in ast.walk(tree) if _is_flag_check(n)}
+        for node in ast.walk(tree):
             if isinstance(node, ast.keyword) and node.arg == "allow_write" \
                     and not _forwarded(node.value):
                 offenders.append(f"{rel}:{node.value.lineno}: allow_write={ast.unparse(node.value)}")
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 for target in targets:
-                    named = (isinstance(target, ast.Attribute) and target.attr == "allow_write") \
-                        or (isinstance(target, ast.Name) and target.id == "allow_write")
+                    named = (isinstance(target, ast.Attribute) and target.attr in _WRITE_NAMES) \
+                        or (isinstance(target, ast.Name) and target.id in _WRITE_NAMES)
                     if named and node.value is not None and not _forwarded(node.value):
                         offenders.append(f"{rel}:{node.lineno}: assigns allow_write")
-            if isinstance(node, ast.Constant) and node.value == "allow_write":
+            if isinstance(node, ast.Constant) and node.value == "allow_write" \
+                    and id(node) not in checked:
                 offenders.append(f"{rel}:{node.lineno}: reads 'allow_write' by name")
     assert offenders == []
 

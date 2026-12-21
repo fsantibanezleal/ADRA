@@ -22,9 +22,13 @@ import json
 import warnings
 from typing import Any
 
-from adra.connectors.readonly import ExternalCallsDisabled, check_sql, guard
+from adra.connectors.readonly import ExternalCallsDisabled, check_sql, guard, require_flag
 from adra.state import ToolResult
 from adra.tools.commands import CommandError, run_command
+
+# The dialect DatabricksCliData's read guard applies: fixed for the class, never read from
+# an instance.
+_DIALECT = "sql"
 
 PREFLIGHT = [
     "profile matches the catalog env (prod for prod_*, dev for dev_*)",
@@ -39,17 +43,29 @@ PREFLIGHT = [
 
 
 class DatabricksCliData:
-    """A DataProvider over the ``databricks`` CLI and one SQL warehouse."""
+    """A DataProvider over the ``databricks`` CLI and one SQL warehouse.
+
+    ``allow_external`` and ``allow_write`` must be bools (``ValueError`` otherwise);
+    ``allow_write`` and ``dialect`` are read-only."""
 
     name = "databricks_cli"
-    dialect = "sql"
+
+    @property
+    def dialect(self) -> str:
+        """The query dialect the read guard applies (``sql``); read-only."""
+        return _DIALECT
+
+    @property
+    def allow_write(self) -> bool:
+        """The caller's ``allow_write`` argument, set once at construction; read-only."""
+        return self._allow_write
 
     def __init__(self, profile: str, warehouse_id: str, *, allow_external: bool = False,
                  timeout_s: float = 120.0, allow_write: bool = False) -> None:
         self.profile = profile
         self.warehouse_id = warehouse_id
-        self.allow_external = bool(allow_external)
-        self.allow_write = bool(allow_write)
+        self.allow_external = require_flag("allow_external", allow_external)
+        self._allow_write = require_flag("allow_write", allow_write)
         self.timeout_s = timeout_s
 
     def health(self) -> Any:
@@ -62,7 +78,7 @@ class DatabricksCliData:
 
     def run_sql(self, sql: str) -> dict:
         """Run one read statement; the read guard runs first, then ``allow_external``."""
-        guard(sql, self.dialect, allow_write=self.allow_write)
+        guard(sql, _DIALECT, allow_write=self._allow_write)
         if not self.allow_external:
             raise ExternalCallsDisabled(self.name)
         if not self.warehouse_id:

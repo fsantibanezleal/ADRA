@@ -67,10 +67,19 @@ The data connectors are the `DATA_CONNECTORS` entries and `sql_tools.DatabricksC
 3. **The query** goes to the platform (the SDK client, the CLI, or the emulator's SQLite).
 
 `allow_write` is never read from a binding, a tool, a skill or the environment: only a caller
-that passes `allow_write=True` in code lifts step 1, and no ADRA code path does. A binding's
-`allow_external` is the connector's (`get_data_provider({"provider": "databricks", ...,
-"allow_external": true})`); `Settings.allow_external_calls` gates the command-running tools,
-not the data connectors.
+that passes `allow_write=True` in code lifts step 1, and no ADRA code path does. It is a
+read-only property set once at construction, `dialect` is read-only, and the guard applies the
+class's fixed dialect. A binding's `allow_external` is the connector's
+(`get_data_provider({"provider": "databricks", ..., "allow_external": true})`) and must be a
+JSON boolean: a string such as `"false"`, a number or `null` raises `ValueError`, and so does a
+non-bool constructor argument. `Settings.allow_external_calls` gates the command-running
+tools, not the data connectors.
+
+The refused names are public constants of `adra.connectors.readonly`:
+`SQL_REFUSED_KEYWORDS`, `SQL_REFUSED_FUNCTIONS` and `SQL_REFUSED_FUNCTION_PREFIXES` (SQL),
+`KQL_REFUSED_COMMANDS`, `KQL_REFUSED_PLUGINS`, `KQL_REFUSED_PLUGIN_PREFIXES`,
+`KQL_REFUSED_OPERATORS` and `KQL_REFUSED_FUNCTIONS` (KQL); `require_flag(name, value)` is the
+bool check the connectors use.
 
 ```python
 from adra.connectors.readonly import check_kql, check_sql, dialect_of, guard
