@@ -61,6 +61,7 @@ __all__ = [
     "pack_schema",
     "read_pack_document",
     "read_playbook_dir",
+    "secret_patterns",
     "validate_playbook",
 ]
 
@@ -80,7 +81,7 @@ _LAYOUT = (
     re.compile(r"^prompts/[A-Za-z0-9_-]+\.md$"), re.compile(r"^standards/[^/]+\.md$"),
     re.compile(r"^playbooks/[^/]+\.ya?ml$"),
 )
-_SECRETS = (
+_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("provider API key", re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{24,}")),
     ("source-control token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}")),
@@ -91,6 +92,17 @@ _SECRETS = (
         r"(?i)\b(?:api[_-]?key|secret|password|access[_-]?token)\s*[:=]\s*['\"]?"
         r"[A-Za-z0-9_\-+/]{20,}")),
 )
+# Deprecated alias (issue 54), kept for one minor release and removed in 0.10.0: use
+# secret_patterns().
+_SECRETS = _SECRET_PATTERNS
+
+
+def secret_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
+    """The credential-shaped value patterns a rules pack or a playbook is refused for, as
+    ``(label, compiled pattern)`` pairs. An embedding application uses the same patterns to
+    refuse a secret in its own configuration (a data binding, for example). The result is
+    an immutable tuple of immutable pairs, so no caller can change what the engine checks."""
+    return _SECRET_PATTERNS
 TEMPLATE_FIELDS = ("skill", "decision", "summary", "intended_change", "findings", "filtered")
 TEMPLATE_FIELD_RE = re.compile(r"\{\{\s*([^}]*?)\s*\}\}")
 
@@ -348,7 +360,7 @@ def _first_error(exc: ValidationError) -> str:
 
 
 def _scan_secret(rel: str, text: str, root: Path) -> None:
-    for label, rx in _SECRETS:
+    for label, rx in secret_patterns():
         if rx.search(text):
             raise PackError(f"rules pack {root.name}: {rel}: looks like it holds a secret "
                             f"({label}); a pack never holds a secret", rel)

@@ -181,23 +181,31 @@ def fake_databricks_sdk(monkeypatch):
 def test_databricks_connector_takes_a_profile(fake_databricks_sdk, tmp_path) -> None:
     from adra.connectors.databricks import DatabricksData
 
-    DatabricksData("w1", profile="dev")
+    DatabricksData("w1", profile="dev", allow_external=True)
     assert fake_databricks_sdk[-1] == {"profile": "dev"}
     profiles = json.dumps({"profiles": [{"name": "ci", "host": "https://h.example.com",
                                          "valid": True}]})
     write_stub(tmp_path, "databricks", stdout=profiles)
-    DatabricksData("w1", credentials=DatabricksProfileSource("ci", policy=_policy(tmp_path)))
+    DatabricksData("w1", credentials=DatabricksProfileSource("ci", policy=_policy(tmp_path)),
+                   allow_external=True)
     assert fake_databricks_sdk[-1] == {"profile": "ci", "host": "https://h.example.com"}
     DatabricksData("w1", host="https://h.example.com",
-                   credentials=StaticCredentialSource("dapi-fake"))
+                   credentials=StaticCredentialSource("dapi-fake"), allow_external=True)
     assert fake_databricks_sdk[-1] == {"host": "https://h.example.com", "token": "dapi-fake"}
+    # allow_external false: no client, and the profile source is never resolved
+    built = len(fake_databricks_sdk)
+    DatabricksData("w1", credentials=DatabricksProfileSource("ci", policy=_policy(tmp_path)))
+    assert len(fake_databricks_sdk) == built
 
 
 def test_databricks_factory_passes_profile_and_credentials(fake_databricks_sdk) -> None:
     from adra.connectors import get_data_provider
 
-    get_data_provider({"provider": "databricks", "warehouse_id": "w1", "profile": "dev"})
+    get_data_provider({"provider": "databricks", "warehouse_id": "w1", "profile": "dev",
+                       "allow_external": True})
     assert fake_databricks_sdk[-1] == {"profile": "dev"}
+    get_data_provider({"provider": "databricks", "warehouse_id": "w1", "profile": "dev"})
+    assert len(fake_databricks_sdk) == 1  # a closed binding builds no client
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows batch-file argument rule")

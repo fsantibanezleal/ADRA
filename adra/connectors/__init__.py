@@ -4,7 +4,13 @@
                       credentials=GhCliTokenSource())
     get_repo_provider({"provider": "emulator"})
 
-Read-only by default; writes need ``allow_external=True`` (a gated, human-confirmed action).
+Read-only by default. A repository connector's writes need ``allow_external=True`` (a
+gated, human-confirmed action). A data connector (:data:`DATA_CONNECTORS`) gives
+``allow_external`` one meaning: false (the default) means no query leaves the machine (no
+client, credential or process is used, and the refusal names the setting); true means read
+queries may be sent. Every data connector also applies the read guard of
+:mod:`adra.connectors.readonly` before anything else, whatever ``allow_external`` says;
+only ``allow_write=True`` passed in code lifts it, and a binding never sets it.
 Every connector has a read-only ``health()``; :func:`connector_health` reports a binding's
 health, construction failures (missing SDK, missing id) included.
 """
@@ -28,6 +34,8 @@ if TYPE_CHECKING:
     from adra.config import Settings
 
 __all__ = [
+    "DATA_CONNECTORS",
+    "REPO_CONNECTORS",
     "DataProvider",
     "Issue",
     "PullRequest",
@@ -41,8 +49,14 @@ __all__ = [
     "pr_eval_intake",
 ]
 
-_REPO = ("github", "azure_devops", "emulator")
-_DATA = ("databricks", "azure", "emulator")
+#: The repository connectors :func:`get_repo_provider` builds, by provider name.
+REPO_CONNECTORS: tuple[str, ...] = ("github", "azure_devops", "emulator")
+#: The data connectors :func:`get_data_provider` builds, by provider name.
+DATA_CONNECTORS: tuple[str, ...] = ("databricks", "azure", "emulator")
+# Deprecated aliases (issue 54), kept for one minor release and removed in 0.10.0: use
+# REPO_CONNECTORS and DATA_CONNECTORS.
+_REPO = REPO_CONNECTORS
+_DATA = DATA_CONNECTORS
 _ALIASES = {"azuredevops": "azure_devops", "ado": "azure_devops"}
 
 
@@ -89,7 +103,11 @@ def get_repo_provider(binding: dict, credentials: CredentialSource | None = None
 
 
 def get_data_provider(binding: dict, credentials: CredentialSource | None = None) -> DataProvider:
-    """Wire a data provider from a client binding (read-only probes)."""
+    """Wire a data provider from a client binding (read-only probes).
+
+    The binding's ``allow_external`` (default false) is the connector's; the emulator never
+    leaves the machine and ignores it. ``allow_write`` is never read from a binding: every
+    connector built here applies the read guard."""
     provider = connector_name(binding)
     if provider == "databricks":
         from adra.connectors.databricks import DatabricksData
@@ -106,6 +124,7 @@ def get_data_provider(binding: dict, credentials: CredentialSource | None = None
             binding.get("workspace_id"),
             timespan_hours=binding.get("timespan_hours", 24),
             credentials=credentials,
+            allow_external=binding.get("allow_external", False),
         )
     if provider == "emulator":
         from adra.connectors.emulator import EmulatorData
@@ -119,8 +138,9 @@ def build_connector(binding: dict, settings: Settings | None = None):
     """Build the connector of ``binding``. With ``settings``, the credential source is the
     settings' own for that connector, or none (never the process environment)."""
     name = connector_name(binding)
-    if name not in (*_REPO, *_DATA):
-        raise ValueError(f"unknown connector {name!r}; known: {sorted({*_REPO, *_DATA})}")
+    if name not in (*REPO_CONNECTORS, *DATA_CONNECTORS):
+        raise ValueError(f"unknown connector {name!r}; known: "
+                         f"{sorted({*REPO_CONNECTORS, *DATA_CONNECTORS})}")
     credentials: CredentialSource | None = None
     if settings is not None:
         credentials = settings.credentials.get(name)
@@ -128,7 +148,7 @@ def build_connector(binding: dict, settings: Settings | None = None):
             # A token connector built for a run gets no credential rather than the process
             # environment; Azure without a source keeps the SDK's own credential chain.
             credentials = NoCredentialSource()
-    if name in _REPO and not (name == "emulator" and binding.get("kind") == "data"):
+    if name in REPO_CONNECTORS and not (name == "emulator" and binding.get("kind") == "data"):
         return get_repo_provider(binding, credentials)
     return get_data_provider(binding, credentials)
 
@@ -149,8 +169,9 @@ def connector_health(binding: dict, settings: Settings | None = None) -> Health:
     (missing SDK, missing id, bad binding) is ``unavailable`` with the reason; an
     unknown provider raises ``ValueError``."""
     name = connector_name(binding)
-    if name not in (*_REPO, *_DATA):
-        raise ValueError(f"unknown connector {name!r}; known: {sorted({*_REPO, *_DATA})}")
+    if name not in (*REPO_CONNECTORS, *DATA_CONNECTORS):
+        raise ValueError(f"unknown connector {name!r}; known: "
+                         f"{sorted({*REPO_CONNECTORS, *DATA_CONNECTORS})}")
     try:
         connector = build_connector(binding, settings)
     except (RuntimeError, KeyError, PermissionError, ImportError) as exc:

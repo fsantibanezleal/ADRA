@@ -16,6 +16,15 @@ credential) → clear error at construction; missing
 ``azure-monitor-query`` → clear error only when a KQL probe is actually run; missing /
 unusable credentials → a clear error from the credential chain at query time, never an
 opaque failure. Requires the ``azure`` extra: ``pip install adra[azure]``.
+
+Read-only, in this order (issue 54, ADR-0008 amendment 2026-12-21): the KQL read guard
+(:func:`adra.connectors.readonly.check_kql`) refuses control commands, several statements
+and code-running plugins whatever ``allow_external`` says, unless a caller passes
+``allow_write=True`` in code (no ADRA code path does); ``allow_external`` false (the
+default) means no query leaves the machine (no SDK import, no credential, no environment
+lookup, no client) and ``run_sql`` raises
+:class:`~adra.connectors.readonly.ExternalCallsDisabled`; ``allow_external`` true sends
+read queries.
 """
 
 from __future__ import annotations
@@ -26,7 +35,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from adra.connectors.credentials import CredentialSource
-from adra.health import Health, timed
+from adra.connectors.readonly import ExternalCallsDisabled, guard
+from adra.health import Health, timed, unavailable
 
 _LOG_ANALYTICS_SCOPE = "https://api.loganalytics.io/.default"
 
@@ -64,6 +74,7 @@ class AzureMonitorData:
     """Azure Log Analytics (KQL) as a read-only ``DataProvider``."""
 
     name = "azure"
+    dialect = "kql"
 
     def __init__(
         self,
@@ -72,13 +83,25 @@ class AzureMonitorData:
         credential=None,
         timespan_hours: int = 24,
         credentials: CredentialSource | None = None,
+        allow_external: bool = False,
+        allow_write: bool = False,
     ) -> None:
+        self.allow_external = bool(allow_external)
+        self.allow_write = bool(allow_write)
+        self.timespan = timedelta(hours=timespan_hours)
+        self._client = None
+        self._credential = None
+        if not self.allow_external:
+            # Nothing leaves the machine: no SDK import, no credential, no environment
+            # lookup, no client. run_sql and health() refuse with the setting's name.
+            self.workspace_id = workspace_id
+            return
         if credential is None and credentials is not None:
             credential = SourceTokenCredential(credentials)
         if credential is None:
             try:
                 from azure.identity import DefaultAzureCredential
-            except ImportError as exc:  # pragma: no cover - only when extra missing
+            except ImportError as exc:  # only when the extra is missing
                 raise RuntimeError(
                     "the Azure connector requires `pip install adra[azure]` "
                     "(azure-identity, azure-monitor-query)."
@@ -89,15 +112,18 @@ class AzureMonitorData:
                 "Azure needs a Log Analytics workspace id (pass workspace_id= or set "
                 "AZURE_LOG_ANALYTICS_WORKSPACE_ID)."
             )
-        self.timespan = timedelta(hours=timespan_hours)
         # Constructing the credential is cheap and does not hit the network; the actual
         # token is acquired lazily on the first query (so we degrade at query time if the
         # chain can't resolve a usable identity).
         self._credential = credential or DefaultAzureCredential()
-        self._client = None  # built lazily so a missing monitor-query extra is query-time
+        # the client is built lazily so a missing monitor-query extra is a query-time error
 
     def health(self) -> Health:
-        """Acquire a Log Analytics token from the credential; no query is run."""
+        """Acquire a Log Analytics token from the credential; no query is run. With
+        ``allow_external`` false nothing is asked: ``unavailable`` naming the setting."""
+        if not self.allow_external:
+            return unavailable(f"azure:{self.workspace_id}", str(ExternalCallsDisabled(self.name)))
+
         def probe() -> tuple[str, str]:
             try:
                 self._credential.get_token(_LOG_ANALYTICS_SCOPE)
@@ -118,11 +144,20 @@ class AzureMonitorData:
             self._client = LogsQueryClient(self._credential)
         return self._client
 
+    def _guard(self, kql: str) -> None:
+        """The read guard (KQL): raises ``ReadOnlyViolation`` unless ``allow_write`` was
+        passed in code. It holds whatever ``allow_external`` says."""
+        guard(kql, self.dialect, allow_write=self.allow_write)
+
     def run_sql(self, kql: str) -> dict:
         """Run a **KQL** probe against the workspace; returns ``{"columns", "rows"}``.
 
-        Named ``run_sql`` to satisfy the ``DataProvider`` Protocol; the dialect is KQL.
+        Named ``run_sql`` to satisfy the ``DataProvider`` Protocol; the dialect is KQL. The
+        read guard runs first, then ``allow_external``; only then is a client built.
         """
+        self._guard(kql)
+        if not self.allow_external or self._credential is None:
+            raise ExternalCallsDisabled(self.name)
         from azure.monitor.query import LogsQueryStatus
 
         client = self._logs_client()

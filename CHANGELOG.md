@@ -6,6 +6,49 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+### Added
+- **Read guard for every data connector** (issue 54, `adra/connectors/readonly.py`):
+  `check_sql(text)` and `check_kql(text)` return `None` for one read statement or the reason
+  for a refusal, which never quotes the statement; `guard()` raises `ReadOnlyViolation`. SQL:
+  one statement after comments and one trailing `;`, a read first keyword (`SELECT`, `WITH`,
+  `SHOW`, `DESCRIBE`, `DESC`, `EXPLAIN`, `VALUES`, `TABLE`), no write or control keyword
+  (`SQL_REFUSED_KEYWORDS`, `INTO` included) outside string literals and quoted identifiers,
+  read under every combination of backslash escapes and dollar quoting. KQL: one query, no
+  control command, no `evaluate` of a plugin that runs code or calls another service.
+  `DatabricksData`, `AzureMonitorData`, `EmulatorData` and `DatabricksCliData` apply it before
+  anything else, whatever `allow_external` says.
+- **`allow_write`**, a keyword-only argument of every data connector, false by default; only a
+  caller that passes it in code lifts the read guard. No ADRA code path, binding, tool, skill or
+  environment variable sets it.
+- **Public names**: `adra.connectors.DATA_CONNECTORS` and `REPO_CONNECTORS` (read-only tuples)
+  and `adra.rules_pack.secret_patterns()` (the `(label, compiled pattern)` pairs).
+- **KQL experiment probes**: `probe_tools.refusal(statement, dialect)` is the connectors' read
+  guard, SQL or KQL by the provider's `dialect` (`dialect_of`), so an Azure Monitor binding runs
+  read KQL probes.
+
+### Changed
+- **One meaning of `allow_external` on every data connector** (issue 54): false (the default)
+  means no query leaves the machine; the connector imports no client library, reads no
+  environment variable, resolves no credential, builds no client and starts no process;
+  `run_sql` raises `ExternalCallsDisabled` and `health()` is `unavailable`, both naming the
+  setting. True means read queries may be sent; it no longer lifts the Databricks write guard.
+  `AzureMonitorData` takes `allow_external` (default false) and the data registry passes the
+  binding's value. Code that built `DatabricksData` or `AzureMonitorData` without
+  `allow_external=True` and sent queries now gets the refusal: pass `allow_external=True`.
+- The Databricks first-word statement check (`_FORBIDDEN_PREFIXES`) is replaced by the read
+  guard, which also refuses `WITH ... INSERT`, a verb after a comment, several statements, and
+  `OPTIMIZE`, `VACUUM`, `SET`, `MERGE`, `GRANT`, `CALL`, `COPY`, `REFRESH`, `MSCK`, `CACHE` and
+  `USE`. Azure Monitor KQL had no guard and now has one.
+- A probe refused locally (the read guard, or a connector with `allow_external` false) is kind
+  `refused`, without the access preflight or `unverifiable_no_access`; the deprecated
+  `sql_tools.sql_probe` refuses a statement the read guard refuses in every mode.
+
+### Deprecated
+- The private names `_DATA` and `_REPO` (in `adra.connectors`) and `_SECRETS` (in
+  `adra.rules_pack`) are aliases of `DATA_CONNECTORS`, `REPO_CONNECTORS` and
+  `secret_patterns()`, kept for one minor release and removed in 0.10.0; import the public
+  names instead.
+
 ## [0.08.000] · 2026-12-20
 
 ### Added

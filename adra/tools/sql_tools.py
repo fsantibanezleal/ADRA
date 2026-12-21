@@ -3,11 +3,14 @@
 :class:`DatabricksCliData` is a DataProvider (improvement I-21): ``run_sql`` runs one
 statement on a SQL warehouse through the CLI as an argv list (the statement travels inside
 one JSON argument, never through a shell), returns ``{"columns", "rows"}`` and raises on any
-failure, so the probe runner records the reason instead of zero rows. It only runs when
-``allow_external`` is set.
+failure, so the probe runner records the reason instead of zero rows. Like every data
+connector (issue 54) it applies the SQL read guard first, whatever ``allow_external`` says
+(only ``allow_write=True`` passed in code lifts it), and with ``allow_external`` false it
+starts no process: the refusal names the setting.
 
 :func:`sql_probe` is the former probe tool, deprecated on 2026-12-17 in favor of
-:func:`adra.tools.probe_tools.run_probe` over a DataProvider; it is kept as a thin wrapper.
+:func:`adra.tools.probe_tools.run_probe` over a DataProvider; it is kept as a thin wrapper
+and refuses a statement the read guard refuses, in every mode.
 
 Encodes the access-troubleshooting contract: never conclude "no access" without
 checking profile / warehouse / grants first (the :data:`PREFLIGHT` checklist).
@@ -19,6 +22,7 @@ import json
 import warnings
 from typing import Any
 
+from adra.connectors.readonly import ExternalCallsDisabled, check_sql, guard
 from adra.state import ToolResult
 from adra.tools.commands import CommandError, run_command
 
@@ -38,26 +42,29 @@ class DatabricksCliData:
     """A DataProvider over the ``databricks`` CLI and one SQL warehouse."""
 
     name = "databricks_cli"
+    dialect = "sql"
 
     def __init__(self, profile: str, warehouse_id: str, *, allow_external: bool = False,
-                 timeout_s: float = 120.0) -> None:
+                 timeout_s: float = 120.0, allow_write: bool = False) -> None:
         self.profile = profile
         self.warehouse_id = warehouse_id
-        self.allow_external = allow_external
+        self.allow_external = bool(allow_external)
+        self.allow_write = bool(allow_write)
         self.timeout_s = timeout_s
 
     def health(self) -> Any:
         from adra.health import Health, unavailable
 
         if not self.allow_external:
-            return unavailable("databricks_cli", "external calls are disabled")
+            return unavailable("databricks_cli", str(ExternalCallsDisabled(self.name)))
         return Health(target="databricks_cli", status="ok",
                       reason=f"profile {self.profile}, warehouse {self.warehouse_id}")
 
     def run_sql(self, sql: str) -> dict:
+        """Run one read statement; the read guard runs first, then ``allow_external``."""
+        guard(sql, self.dialect, allow_write=self.allow_write)
         if not self.allow_external:
-            raise PermissionError("databricks_cli: external calls are disabled "
-                                  "(allow_external=False); no CLI was started")
+            raise ExternalCallsDisabled(self.name)
         if not self.warehouse_id:
             raise ValueError("databricks_cli: no warehouse_id")
         payload = json.dumps({"warehouse_id": self.warehouse_id, "statement": sql,
@@ -113,8 +120,15 @@ def _sql_probe(
 
     Returns:
         A :class:`~adra.state.ToolResult` with the returned rows in ``data["rows"]``.
-        Carries no findings (a probe gathers evidence; the skill/critic interpret it).
+        Carries no findings (a probe gathers evidence; the skill/critic interpret it). A
+        statement the SQL read guard refuses is never run or replayed: ``ran=False`` with
+        the reason (issue 54).
     """
+    why = check_sql(statement)
+    if why is not None:
+        return ToolResult(tool="sql_probe", ran=False, reason=f"refused: {why}",
+                          data={"statement": statement,
+                                "failure": {"kind": "refused", "message": why}})
     if fixture is not None:
         rows = list(fixture.get("rows", []))
         return ToolResult(tool="sql_probe",

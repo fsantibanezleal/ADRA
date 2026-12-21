@@ -8,7 +8,8 @@ content handled as an attack surface · BYOK secrets never persisted or logged.*
 ## Read in order
 
 1. [01_read-only-default.md](./01_read-only-default.md) · dry-run / read-only by default; the
-   `allow_external` gate; why the LLM cannot overturn a deterministic blocker.
+   `allow_external` gate; the data connectors' one meaning of `allow_external` and their SQL
+   and KQL read guard; why the LLM cannot overturn a deterministic blocker.
 2. [02_gated-writes.md](./02_gated-writes.md) · every write (PR create/comment, issue, push, live
    CI / SQL) requires `allow_external` **and** explicit human confirmation; the human gates.
 3. [03_untrusted-content.md](./03_untrusted-content.md) · the agent reads untrusted repo/PR/issue
@@ -24,7 +25,9 @@ content handled as an attack surface · BYOK secrets never persisted or logged.*
 |---|---|---|
 | Deterministic floor is ground truth (LLM can't overturn a blocker) | `critic.py`, `tools/*`, ADR-0001 | always on |
 | Read-only / dry-run | `config.Settings.allow_external_calls`, every tool & connector | `False` |
-| Writes gated | `_require_write()` (connectors), `allow_external` (tools) | blocked |
+| Writes gated | `_require_write()` (repository connectors), `allow_external` (tools) | blocked |
+| Data connectors read-only | read guard `check_sql` / `check_kql` (`adra/connectors/readonly.py`) before `allow_external`; `allow_write` only in code | always on |
+| Data connectors send nothing until opened | `allow_external` on each data connector (no client, credential or process while false) | `False` |
 | Human gates on PR create/push/merge + risk claims | `decide` skill, escalation, ADR-0005/0007 | human-owned |
 | English-only + AI-leak scan on disk-bound text | `lang_tools.scan_language`, rubric `language_leak` (BLOCKER) | always on |
 | Immutable provenance per run | `provenance.py`, ADR-0006 | always on |
