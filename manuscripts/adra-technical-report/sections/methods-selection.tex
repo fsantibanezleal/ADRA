@@ -170,8 +170,10 @@ With the empirical risk $\hat R(\lambda) = \frac{1}{n}\sum_{i=1}^{n} L_i(\lambda
   \label{eq:crc}
 \end{equation}
 where $\Lambda$ holds $+\infty$ (the mandatory set alone) and every distinct score of the calibration pools in decreasing order.
-If the calibration tasks and the new task are exchangeable, $\mathbb{E}[L_{n+1}(\hat\lambda)] \le \alpha$~\cite{angelopoulos2022crc}.
-The correction term $L_{\max}/(n+1)$ sets a minimum calibration size: the condition can only be met when
+If the calibration tasks and the new task are exchangeable, and the most permissive threshold keeps every task within the level, $L_i(\lambda_{\mathrm{low}}) \le \alpha$ for all $i$ with $\lambda_{\mathrm{low}}$ a threshold below every score so that $C_{\lambda_{\mathrm{low}}}(q_i)$ is the whole scope-gated pool, then $\mathbb{E}[L_{n+1}(\hat\lambda)] \le \alpha$ (Theorem~1 of~\cite{angelopoulos2022crc}, whose condition $L_i(\lambda_{\max}) \le \alpha$ this is once their parameter is read as the negated score threshold).
+An error of the scope layer can break that condition, because an applicable unit the layer removes is missed at every threshold; on this corpus it holds, since the whole scope-gated pool misses no applicable unit on any calibration task or held-out task (largest full-pool loss \fullPoolLossCal{} and \fullPoolLossHeld{}).
+The paper that develops this method, \emph{Scope-gated conformal rule selection with a fail-closed budget preflight} in the \texttt{manuscripts} folder of the repository, writes the same score threshold as $\hat t$ and the parameter of conformal risk control as $\lambda = -t$, so $\hat\lambda$ here equals its $\hat t$.
+The correction term $L_{\max}/(n+1)$ sets a minimum calibration size: the condition of Equation~\eqref{eq:crc} can only be met when
 \begin{equation}
   n \ge \left\lceil \frac{L_{\max}}{\alpha} - 1 \right\rceil ,
   \label{eq:minimum-n}

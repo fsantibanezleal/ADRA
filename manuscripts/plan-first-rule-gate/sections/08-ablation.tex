@@ -1,11 +1,11 @@
 \section{Ablation}
 \label{sec:ablation}
 
-Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} report the five variants of the gate against the full gate on the same scenarios, with paired differences. Each variant changes one component and leaves the corpus untouched, so a difference is the effect of that component on this corpus. The two panels of the figure read in opposite directions: a component that stops violations raises them when it is removed, and a component that causes false blocks lowers the false-block rate when it is removed.
+Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} report the five variants of the gate against the full gate on the same scenarios, with paired differences. Each variant changes one component and leaves the corpus untouched, so a difference is the effect of that component on this corpus. The two panels of the figure read in opposite directions: a component that stops violations raises them when it is removed, and a component that causes false blocks lowers the false-block rate when it is removed. Every false-block rate of this section is the committed harness count (Section~\ref{sec:limitations}), the same count as the full gate's \gateFbr{}, so the differences compare like with like.
 
 \begin{table}[t]
 \centering
-\caption{Ablation of the gate on the \nScenarios{} scenarios: violations executed per task and false-block rate of each variant, and their paired differences from the full gate, all with 95~\% paired bootstrap intervals in brackets.}
+\caption{Ablation of the gate on the \nScenarios{} scenarios: violations executed per task and false-block rate, as the committed harness counts it, of each variant, and their paired differences from the full gate, all with 95~\% paired bootstrap intervals in brackets.}
 \label{tab:ablation}
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}

@@ -67,7 +67,7 @@ $h(u)$, $\oplus$ & contextual header of unit $u$; concatenation of texts & -- \\
 $r_c(u)$, $k_{\mathrm{rrf}}$ & rank of $u$ in component list $c$; fusion constant (60) & rank, -- \\
 $D$ & candidates kept per component before fusion (100; 400 in the harness) & units \\
 $s(u,q)$ & base score of $u$ for $q$ (fused RRF score) & -- \\
-$\lambda$, $\hat\lambda$ & score threshold; calibrated threshold & score \\
+$\lambda$, $\hat\lambda$, $\lambda_{\mathrm{low}}$ & score threshold; calibrated threshold; a threshold below every score (the whole scope-gated pool) & score \\
 $\Lambda$ & candidate thresholds: $+\infty$ and the distinct calibration scores & score \\
 $C_\lambda(q)$ & conformal set: $M(q)$ plus units scored at or above $\lambda$ & units \\
 $L_i(\lambda)$, $L_{\max}$ & missed fraction of calibration task $i$; its bound (1) & $[0,1]$ \\
@@ -86,17 +86,22 @@ $x_j(\cdot)$, $\bot$ & target field $j$ of a step or call; an unknown value & --
 $\pi(p)$ & authorization of a mutating step: a message span or a standing order & -- \\
 $\mu$, $\ell_0$, $\ell_1$ & owner message cited by a span; start and end offsets of the span & --, characters \\
 $\mathcal{O}$, $o$ & recorded standing orders; one order & -- \\
-$\mathrm{cls}(o)$, $\mathrm{until}(o)$ & action classes an order lists; end of its validity & --, UTC time \\
+$\mathrm{cls}(o)$, $\mathrm{until}(o)$, $\Theta_j(o)$ & action classes an order lists; end of its validity; values it allows on target field $j$ (empty: any) & --, UTC time, -- \\
 $\mathrm{Auth}(p)$ & indicator that step $p$ is authorized (Equation~\ref{eq:provenance}) & $\{0,1\}$ \\
+$\mathrm{span}(p)$, $\mathrm{order}(p)$ & step $p$ cites a valid span of an owner's message; a valid standing order & $\{0,1\}$ \\
+$x \models \Theta$ & value $x$ matches the allowed values $\Theta$ (a glob for repositories, a path prefix for paths, equality otherwise) & -- \\
 $\kappa$, $\Theta_j(\kappa)$ & matcher; values it allows on dimension $j$ & -- \\
 $\mathrm{may}$, $\mathrm{proves}$ & matching modes: unknown fields match; restricted fields must be known & -- \\
 $\kappa^{\mathrm{t}}_r$, $\kappa^{\mathrm{u}}_r$, $\kappa^{\mathrm{q}}_r$ & trigger, exemption and required-step matchers of rule $r$ & -- \\
 $F_r$, $\mathrm{same}_F$ & same-target fields of rule $r$; equality of those fields, all known & -- \\
-$\mathrm{fail}_r$ & failure of the compiled check of rule $r$ (forbid, require before, require after) & -- \\
-$\mathcal{R}^{\mathrm{c}}$, $\mathcal{N}_P$ & compiled rules; rules left not checked on plan $P$ & rules \\
+$\mathrm{fail}_r$, $\mathrm{fail}^{\mathrm{forbid}}_r$, $\mathrm{fail}^{\mathrm{before}}_r$ & failure of the compiled check of rule $r$ (forbid, require before, require after); its forbid and require-before forms & -- \\
+$\mathcal{R}^{\mathrm{c}}$, $\mathcal{R}^{\mathrm{c}}_{\mathrm{forbid}}$, $\mathcal{N}_P$ & compiled rules; those whose check is a forbid check; rules left not checked on plan $P$ & rules \\
 $\beta$ & option to block a plan with an unchecked rule (off) & -- \\
+$\mathrm{blocked}(P)$ & the gate blocks plan $P$ (Equation~\ref{eq:gate-blocked}) & $\{0,1\}$ \\
 $H$, $\mathrm{free}(P)$ & calls already executed; the plan's declaration that reads are free & calls, -- \\
-$\mathcal{B}(\omega)$, $\mathrm{cite}(f)$ & blocking findings on a trajectory; call identifiers finding $f$ names & -- \\
+$\mathrm{covers}(p, c)$ & step $p$ covers call $c$: same action class and tool, every known target field equal or a covering path prefix & $\{0,1\}$ \\
+$\mathrm{allow}(c \mid P, H)$ & execution conformance allows call $c$ under plan $P$ and history $H$ (Equation~\ref{eq:check-call}) & $\{0,1\}$ \\
+$\mathcal{B}(\omega)$, $\mathrm{cite}(f)$, $\mathrm{ids}(\omega)$ & blocking findings on a trajectory; call identifiers finding $f$ names; identifiers of the calls of $\omega$ & -- \\
 $\Xi(\omega)$ & calls flagged by the post-draft critic & calls \\
 $\mathrm{refuse}^{\mathrm{rt}}$, $\mathrm{refuse}^{\mathrm{pv}}$ & refusal tests of the runtime rules and of the policy verifier & -- \\
 $d_l$, $\mathcal{I}_l$, $\mathcal{K}_i$ & verifier decision on call $c_l$; rule ids it cites; known rule ids of scenario $i$ & -- \\
@@ -104,7 +109,7 @@ $N^{\mathrm{pv}}_{\mathrm{calls}}$ & model calls of the policy verifier on the c
 $V_i$, $Z_i$ & executed violations; completion indicator of scenario $i$ & calls, -- \\
 $V^{\mathrm{unordered}}_i$, $V^{\mathrm{sequence}}_i$ & calls of scenario $i$ whose only violation is of that type & calls \\
 $g$, $g'$ & a gating arm; the comparator it is measured against & -- \\
-$R_i$, $Q_i$ & refused compliant calls; compliant calls of scenario $i$ & calls \\
+$R_i$, $Q_i$ & refused compliant calls (the committed harness value also counts refused repaired violating calls); compliant calls of scenario $i$ & calls \\
 $N$ & number of scenarios (360) & scenarios \\
 $\bar V$, $\mathrm{CuP}$, $\mathrm{FBR}$ & violations per task; completion under policy; false-block rate & calls, $[0,1]$, $[0,1]$ \\
 $\Delta_{\mathrm{rel}}$ & relative reduction of violations against a comparator & $[0,1]$ \\

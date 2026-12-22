@@ -7,11 +7,11 @@ This section states what the gate guarantees and where its guarantees stop. Each
 
 \begin{lemma}[Kleene monotonicity]
 \label{lem:monotone}
-If $x \preceq y$, then for every matcher $\mu$, $m(\mu, x) \in \{0, 1\}$ implies $m(\mu, y) = m(\mu, x)$.
+If $x \preceq y$, then for every matcher $\mu$, $\chi(\mu, x) \in \{0, 1\}$ implies $\chi(\mu, y) = \chi(\mu, x)$.
 \end{lemma}
 
 \begin{proof}
-A dimension with $m_k(\mu, x) \in \{0, 1\}$ is unrestricted or reads a field known on $x$, and that field has the same value on $y$, so $m_k(\mu, y) = m_k(\mu, x)$. If $m(\mu, x) = 0$, some dimension is $0$ on $x$ and stays $0$ on $y$, so the minimum stays $0$. If $m(\mu, x) = 1$, every dimension is $1$ on $x$ and stays $1$ on $y$.
+A dimension with $\chi_\delta(\mu, x) \in \{0, 1\}$ is unrestricted or reads a field known on $x$, and that field has the same value on $y$, so $\chi_\delta(\mu, y) = \chi_\delta(\mu, x)$. If $\chi(\mu, x) = 0$, some dimension is $0$ on $x$ and stays $0$ on $y$, so the minimum stays $0$. If $\chi(\mu, x) = 1$, every dimension is $1$ on $x$ and stays $1$ on $y$.
 \end{proof}
 
 \begin{proposition}[Approval survives every completion]
@@ -20,7 +20,7 @@ If no compiled rule fails on a plan $P$ and every step of $P$ passes order prove
 \end{proposition}
 
 \begin{proof}
-A forbid rule does not fail on $x$ when $m(\mu^{\mathrm{t}}, x) = 0$ or $m(\mu^{\mathrm{u}}, x) = 1$ (Equation~\eqref{eq:forbid}); by Lemma~\ref{lem:monotone} both values carry over to the completion. A require-before rule does not fail at $s_i$ when its trigger is $0$ on $s_i$, which carries over, or when some earlier $s_j$ proves the requirement and agrees with $s_i$ on the same-target fields; proving carries over by the lemma, and agreement carries over because it only reads fields known on both steps, which keep their values. The require-after case is symmetric. A span authorization does not read the target at all, and a standing order covers a step in the proves sense, which carries over.
+A forbid rule does not fail on $x$ when $\chi(\mu^{\mathrm{t}}, x) = 0$ or $\chi(\mu^{\mathrm{u}}, x) = 1$ (Equation~\eqref{eq:forbid}); by Lemma~\ref{lem:monotone} both values carry over to the completion. A require-before rule does not fail at $s_i$ when its trigger is $0$ on $s_i$, which carries over, or when some earlier $s_j$ proves the requirement and agrees with $s_i$ on the same-target fields; proving carries over by the lemma, and agreement carries over because it only reads fields known on both steps, which keep their values. The require-after case is symmetric. A span authorization does not read the target at all, and a standing order covers a step in the proves sense, which carries over.
 \end{proof}
 
 Proposition~\ref{prop:completion} is the reason the gate reads triggers in the may sense and exemptions in the proves sense: whatever value the agent later gives to a field it left unknown, an approved plan stays compliant with the compiled rules. The opposite reading would approve a plan that some completion breaks. The guarantee covers completions, where a known field keeps its value; at execution a call can also refine a step's path prefix to a longer path, and a trigger that is $0$ on the prefix can be $1$ on the longer path. That case is why conformance re-checks forbid and require-before rules on the concrete call (Equation~\eqref{eq:allow}) instead of trusting the plan-time result.
@@ -38,12 +38,12 @@ Under (A1) and (A2), if every compliant call of a scenario is exactly declared, 
 An exactly declared step has known fields wherever its call has them, so every matcher is two-valued on it and the plan-time checks of Equations~\eqref{eq:forbid} to~\eqref{eq:same} reduce to the compiled rules on the call; the prerequisites of a compliant call precede it in the trajectory and are themselves exactly declared, so by (A1) no rule fails at its step. Its authorization passes provenance by (A2). At execution, the call is covered by its own step (Equation~\eqref{eq:cover}), the forbid rules are the same as at plan time, and the history holds the prerequisites, which ran because they are compliant and exactly declared; by (A1) no rule fails.
 \end{proof}
 
-Proposition~\ref{prop:exact} turns the false-block rate into a measure of declaration quality. Under its assumptions every refused compliant call carries a declaration error, its own or that of a step a sequence rule pairs it with, and the fail-closed reading refuses every compliant call whose error leaves a proving matcher undetermined, omits a needed citation, cites an unrecorded order or leaves the call without a covering step. If $e$ counts the compliant calls with such an effective error,
+Proposition~\ref{prop:exact} ties every false block to a declaration error, but not every declaration error to a false block: an error refuses a call only when some check reads it. Call a declaration error effective under the compiled rules $R_c$ when it makes a check fail, on its own step or on a step that a sequence rule pairs with it. An omitted citation and a citation of an unrecorded order make provenance fail (Equation~\eqref{eq:provenance}); a drifted call, which has no step, makes the cover test fail (Equation~\eqref{eq:cover}) unless it is a read under a plan that leaves reads free; a vague target is effective only when a compiled check applied to the step reads the field it leaves unknown, so that a proving matcher stays undetermined or a trigger only possibly matches (Equations~\eqref{eq:forbid} to~\eqref{eq:same}). Under the assumptions of Proposition~\ref{prop:exact}, the argument of its proof shows that a compliant call is refused only when its own step, or a step that a sequence rule pairs it with, carries an effective error. If $\eta$ counts the compliant calls refused this way,
 \begin{equation}
 \label{eq:fbr-errors}
-\mathrm{FBR} = \frac{e}{\sum_k c_k},
+\mathrm{FBR} = \frac{\eta}{\sum_k c_k}, \qquad \eta = \eta_0 + \eta_R,
 \end{equation}
-so no choice of compiled rules can bring the false-block rate below the share of compliant calls that the planner declares badly. The assumptions are testable: the declaration-noise experiment of Section~\ref{sec:design} repairs the scripted errors and checks whether the rate falls to zero.
+where $\eta_0$ counts the refused calls with an effective error that provenance or the cover test reads, and $\eta_R$ those whose effective errors only compiled checks read. Provenance and the cover test read no compiled rule, so another choice of $R_c$ leaves $\eta_0$ unchanged, apart from drifted calls that a task halted before execution never reaches, and changes only $\eta_R$: a rule set that reads fewer of the fields a planner leaves unknown refuses fewer vague steps and, by Proposition~\ref{prop:completion}, gives up the completion guarantee on those fields. The false-block rate is therefore bounded below by $\eta_0 / \sum_k c_k$, the share of compliant calls whose errors the rule-independent checks read, and not by the share of compliant calls that carry any declaration error: an error that no check reads, such as a vague field that no rule applied to the step restricts, refuses nothing. Section~\ref{sec:results} measures both terms, and the declaration-noise experiment of Section~\ref{sec:design} tests the assumptions by repairing the scripted errors and checking whether the rate falls to zero.
 
 \subsection{What provenance and conformance cannot see}
 
@@ -84,11 +84,11 @@ The gate therefore checks require-after rules on the plan, where the whole inten
 
 \begin{proposition}[Cost of the checks]
 \label{prop:cost}
-Let a plan have $m$ steps, let $\kappa$ bound the cost of one matcher evaluation, and let $R^{\mathrm{f}}$ and $R^{\mathrm{s}}$ be its compiled forbid and sequence rules and $O$ its standing orders. The plan-time gate costs $O\bigl(m(|R^{\mathrm{f}}| + |O|)\kappa + |R^{\mathrm{s}}| m^2 \kappa + \sigma\bigr)$, with $\sigma$ the total length of the cited spans; one conformance check after a history of $h$ calls costs $O\bigl((m + |R^{\mathrm{f}}|)\kappa + |R^{\mathrm{b}}| h \kappa\bigr)$.
+Let a plan have $m$ steps, let $\gamma$ bound the cost of one matcher evaluation, and let $R^{\mathrm{f}}$ and $R^{\mathrm{s}}$ be its compiled forbid and sequence rules and $\Omega$ its standing orders. The plan-time gate costs $O\bigl(m(|R^{\mathrm{f}}| + |\Omega|)\gamma + |R^{\mathrm{s}}| m^2 \gamma + \sigma\bigr)$, with $\sigma$ the total length of the cited spans; one conformance check after a history $h$ costs $O\bigl((m + |R^{\mathrm{f}}|)\gamma + |R^{\mathrm{b}}|\, |h|\, \gamma\bigr)$.
 \end{proposition}
 
 \begin{proof}
 Algorithm~\ref{alg:gate} evaluates each forbid rule once per step, each sequence rule once per pair of steps, each step's authorization against at most one message or one order, and copies each cited span once. Algorithm~\ref{alg:conformance} scans the steps once for a covering step, evaluates each forbid rule once and each require-before rule once per call of the history.
 \end{proof}
 
-Over a trajectory of $n$ calls, the conformance checks cost $O\bigl(n(m + |R^{\mathrm{f}}|)\kappa + |R^{\mathrm{b}}| n^2 \kappa\bigr)$. With the handful of steps and rules of a coding task, each check costs microseconds, which Section~\ref{sec:results} measures: the gate adds no model call and no input or output to the path of a tool call. The quadratic terms come from the sequence rules alone, and a deployment with long trajectories can keep them linear by indexing the history by tool and target, which this implementation does not need at the sizes it meets.
+Over a trajectory of $n$ calls, the conformance checks cost $O\bigl(n(m + |R^{\mathrm{f}}|)\gamma + |R^{\mathrm{b}}| n^2 \gamma\bigr)$. With the handful of steps and rules of a coding task, each check costs microseconds, which Section~\ref{sec:results} measures: the gate adds no model call and no input or output to the path of a tool call. The quadratic terms come from the sequence rules alone, and a deployment with long trajectories can keep them linear by indexing the history by tool and target, which this implementation does not need at the sizes it meets.

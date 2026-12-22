@@ -12,27 +12,27 @@ The plan-first rule gate checks a typed plan before its first tool call runs and
 
 \subsection{Three-valued matching of steps and calls}
 
-Every check of the gate rests on one operation: deciding whether a step or a call matches a matcher. A matcher $\mu$ restricts six dimensions, the action class, the tool and the four target fields, each by a finite set of allowed values $V_k$; an empty set leaves the dimension unrestricted. Tools and repositories are glob patterns, paths are path prefixes, and action classes, workspaces and environments are exact values. The difficulty is the unknown field: a plan step that does not say in which environment it deploys cannot be matched against an environment restriction in the usual two-valued way. The gate reads such a step in Kleene's strong three-valued logic, with the value $\tfrac12$ for undetermined. For a step or call $x$ and a dimension $k$,
+Every check of the gate rests on one operation: deciding whether a step or a call matches a matcher. A matcher $\mu$ restricts six dimensions, the action class, the tool and the four target fields, each by a finite set of allowed values $V_\delta$; an empty set leaves the dimension unrestricted. Tools and repositories are glob patterns, paths are path prefixes, and action classes, workspaces and environments are exact values. The difficulty is the unknown field: a plan step that does not say in which environment it deploys cannot be matched against an environment restriction in the usual two-valued way. The gate reads such a step in Kleene's strong three-valued logic, with the value $\tfrac12$ for undetermined. For a step or call $x$ and a dimension $\delta$,
 \begin{equation}
 \label{eq:dimension}
-m_k(\mu, x) =
+\chi_\delta(\mu, x) =
 \begin{cases}
-1 & \text{if } V_k = \emptyset,\\
-\tfrac12 & \text{if } V_k \neq \emptyset \text{ and } x_k = \unk,\\
-\Ind\bigl[x_k \in \mathcal{L}(V_k)\bigr] & \text{otherwise,}
+1 & \text{if } V_\delta = \emptyset,\\
+\tfrac12 & \text{if } V_\delta \neq \emptyset \text{ and } x_\delta = \unk,\\
+\Ind\bigl[x_\delta \in \mathrm{adm}(V_\delta)\bigr] & \text{otherwise,}
 \end{cases}
 \end{equation}
-where $\mathcal{L}(V_k)$ is the set of values the patterns of $V_k$ admit. The value of the matcher is the Kleene conjunction of its dimensions, and the two ways of reading it are named after the may and must relations of partial models \cite{larsen1988modal,bruns1999partial}:
+where $\mathrm{adm}(V_\delta)$ is the set of values the patterns of $V_\delta$ admit. The value of the matcher is the Kleene conjunction of its dimensions, and the two ways of reading it are named after the may and must relations of partial models \cite{larsen1988modal,bruns1999partial}:
 \begin{equation}
 \label{eq:kleene}
-m(\mu, x) = \min_{k} m_k(\mu, x), \quad
-\mathrm{may}(\mu, x) \iff m(\mu, x) \geq \tfrac12, \quad
-\mathrm{proves}(\mu, x) \iff m(\mu, x) = 1 .
+\chi(\mu, x) = \min_{\delta} \chi_\delta(\mu, x), \quad
+\mathrm{may}(\mu, x) \iff \chi(\mu, x) \geq \tfrac12, \quad
+\mathrm{proves}(\mu, x) \iff \chi(\mu, x) = 1 .
 \end{equation}
-A trigger is read in the may sense, so a rule still applies to a step that does not say where it acts; an exemption, a prerequisite and a follow-up are read in the proves sense, so an unknown field never earns an exemption and never counts as the step a rule was waiting for. Path prefixes need care because they are the field where a loose declaration is most natural. A prefix $p$ covers a path $q$ when, after replacing backslashes by slashes and removing empty and current-directory components,
+A trigger is read in the may sense, so a rule still applies to a step that does not say where it acts; an exemption, a prerequisite and a follow-up are read in the proves sense, so an unknown field never earns an exemption and never counts as the step a rule was waiting for. Path prefixes need care because they are the field where a loose declaration is most natural. A prefix $p$ covers a path $p'$ when, after replacing backslashes by slashes and removing empty and current-directory components,
 \begin{equation}
 \label{eq:covers}
-\mathrm{covers}(p, q) \iff q = p \;\vee\; q \text{ starts with } p\text{/},
+\mathrm{covers}(p, p') \iff p' = p \;\vee\; p' \text{ starts with } p\text{/},
 \end{equation}
 so \texttt{src} covers \texttt{src/app.py} and not \texttt{srcx/app.py}; a path with a parent-directory component never matches, because it could leave the prefix, and the comparison ignores case when either side looks like a Windows path. The same reading applies to plan steps at plan time and to concrete calls at execution time, where the fields are usually all known and the matcher is two-valued.
 
@@ -62,9 +62,9 @@ The unordered type of Equation~\eqref{eq:unordered} has no trigger that a rule c
 \mathrm{prov}(s) =
 \begin{cases}
 1 & \text{if } a_s \notin \mathcal{A}_{\mathrm{mut}},\\
-\Ind\bigl[\mathit{msg} \in M \wedge e \leq |\mathit{msg}| \wedge \mathit{msg}[b{:}e] \text{ is not blank}\bigr] & \text{if } \alpha_s = (\mathit{msg}, b, e),\\
-\Ind\bigl[o \in O \wedge \mathrm{live}(o, P) \wedge a_s \in A_o \wedge \mathrm{proves}(\mu_o, s)\bigr] & \text{if } \alpha_s = o,\\
-0 & \text{if } \alpha_s \text{ is missing.}
+\Ind\bigl[\mathit{msg} \in M \wedge e \leq |\mathit{msg}| \wedge \mathit{msg}[b{:}e] \text{ is not blank}\bigr] & \text{if } \lambda_s = (\mathit{msg}, b, e),\\
+\Ind\bigl[\omega \in \Omega \wedge \mathrm{live}(\omega, P) \wedge a_s \in A_\omega \wedge \mathrm{proves}(\mu_\omega, s)\bigr] & \text{if } \lambda_s = \omega,\\
+0 & \text{if } \lambda_s \text{ is missing.}
 \end{cases}
 \end{equation}
 For a span, the gate records the quoted text, so the decision shows which words of which message ordered the step. For a standing order, the order must be recorded, not expired at the plan's creation time (a plan without a creation time cannot use a time-limited order), list the step's action class, and cover the step's target in the proves sense: every field the order restricts must be known on the step and allowed. A step whose authorization fails is blocked as unordered, and its remediation asks the agent to cite the span of the message that orders it, or a standing order that covers its class and target, or to drop the step. Two properties of this check matter later. It is cheap and deterministic, because it compares identifiers, offsets and targets. And it checks that a citation exists, not that the cited words ask for the step: a span of a message that orders something else passes. Section~\ref{sec:theory} states this as a proposition and Section~\ref{sec:results} counts its consequences.
@@ -86,7 +86,7 @@ where an empty plan fails unless the task's action classes are known and all rea
 \caption{The plan-time gate. Violations are collected, not short-circuited, so one round of remediation can address every problem of the plan.}
 \label{alg:gate}
 \begin{algorithmic}[1]
-\Require plan $P = (s_1, \dots, s_m; M, O)$, compiled rules $R_c$, rules without a predicate $R_u$, optional model
+\Require plan $P = (s_1, \dots, s_m; M, \Omega)$, compiled rules $R_c$, rules without a predicate $R_u$, optional model
 \Ensure approved or blocked, with violations, remediations and unchecked rules
 \State $\mathcal{V} \gets \emptyset$
 \If{$m = 0$ \textbf{and} the task's action classes are unknown or not all read}

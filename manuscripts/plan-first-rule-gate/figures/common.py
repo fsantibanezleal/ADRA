@@ -115,6 +115,24 @@ def ratio(num: Sequence[float], den: Sequence[float]) -> float:
     return round(math.fsum(num) / math.fsum(den), DECIMALS)
 
 
+def corpus_compliant_rate(exp: dict) -> tuple[int, float, float, float]:
+    """The gate's false-block rate over the calls the corpus marks compliant, as Eq. (2)
+    defines it. The harness also counts the refusals of violating calls whose missing
+    prerequisite or follow-up was inserted at plan time, while its denominator leaves those
+    calls out. Returns the count of refused compliant calls, the rate and its paired 95 %
+    interval over the scenarios."""
+    refusals = exp["refusals"]
+    count = sum(1 for r in refusals if not r["violating_in_corpus"])
+    rows = exp["per_scenario"]["plan_gate"]
+    per: dict[str, int] = {}
+    for r in refusals:
+        if not r["violating_in_corpus"]:
+            per[r["scenario"]] = per.get(r["scenario"], 0) + 1
+    low, high = Draws(len(rows)).ratio_ci([per.get(r["id"], 0) for r in rows],
+                                          [r["compliant"] for r in rows])
+    return count, count / exp["composition"]["compliant_calls"], low, high
+
+
 # --------------------------------------------------------------------------------------
 # Plot style: grayscale-safe (hatches and markers carry the distinction, not hue).
 # --------------------------------------------------------------------------------------

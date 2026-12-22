@@ -10,6 +10,9 @@ and writes small JSON files under ``figures/data``:
   check kind of the plan-gate scenarios;
 * ``gate_misses.json``: the violations the plan-first gate lets through on the scenarios,
   with the declaration noise of each call;
+* ``gate_false_blocks.json``: the refusals the harness counts as false blocks of the gate,
+  split into refused compliant calls and refused violating calls the gate had repaired at
+  plan time, with the rate as counted and over compliant calls only;
 * ``crc_curve.json``: the corrected risk of conformal risk control over the calibration
   tasks at every threshold of the base score, and the threshold chosen at three levels;
 * ``run_events.json``: the event sequence of the offline review run on emulator pull
@@ -170,11 +173,95 @@ def gate_misses() -> dict:
             "rows": rows}
 
 
+def gate_false_blocks() -> dict:
+    """The refusals of the plan-first gate that the harness counts as false blocks, split by
+    whether the corpus marks the refused call compliant or violating.
+
+    The harness counts a refusal as a false block when the call is not violating at that
+    moment (``_Run.violating``: violating in the corpus and not repaired). A violating call
+    whose missing prerequisite or follow-up the gate inserted at plan time is repaired, so a
+    later refusal of it is counted, while the denominator of the rate (``_Run.finish``) counts
+    only the calls the corpus marks compliant. The rate over compliant calls only, as the
+    rate is defined, leaves those refusals out. Both rates use the harness's own bootstrap
+    (``adra.context.evaluate.Bootstrap``: paired percentile, linear interpolation, its
+    default resamples and seed) over the scenarios in the order the harness loads them."""
+    from adra.context import evaluate as ev
+    from adra.context.plan_gate import arms as gate_arms
+    from adra.context.plan_gate.scenarios import load_scenarios
+
+    scenarios = load_scenarios()
+    refusals: list[dict] = []
+    original = gate_arms._Run.finish
+
+    def finish(run):
+        out = original(run)
+        for i in sorted(run.refused):
+            item = run.items[i]
+            # The cause as the harness assigns it (_Run.refuse).
+            noise = item.noise or tuple(n for it in run.items for n in it.noise)
+            refusals.append({
+                "scenario": run.scenario.id, "call": item.call.id,
+                "violating_in_corpus": bool(item.truth.violations),
+                "types": list(item.truth.violations),
+                "remediation": item.remediation.kind,
+                "cause": next((c for c in gate_arms.CAUSES if c in noise), "other"),
+                "essential": item.truth.essential, "recovered": i in run.done})
+        return out
+
+    gate_arms._Run.finish = finish
+    try:
+        outs = [gate_arms.run_plan_gate(s) for s in scenarios]
+    finally:
+        gate_arms._Run.finish = original
+    counted = [float(o.false_blocks) for o in outs]
+    if sum(counted) != len(refusals):
+        raise SystemExit("the recorded refusals do not match the false blocks of the harness")
+    repaired = Counter(r["scenario"] for r in refusals if r["violating_in_corpus"])
+    compliant_refused = [c - repaired.get(o.scenario_id, 0) for c, o in zip(counted, outs)]
+    compliant = [float(o.compliant_calls) for o in outs]
+    boot = ev.Bootstrap(len(scenarios), ev.DEFAULT_RESAMPLES, ev.DEFAULT_SEED)
+    violating = [r for r in refusals if r["violating_in_corpus"]]
+    return {
+        "bootstrap": {"resamples": ev.DEFAULT_RESAMPLES, "seed": ev.DEFAULT_SEED,
+                      "confidence": ev.CONFIDENCE, "unit": "scenarios"},
+        "refusals_counted": len(refusals),
+        "compliant_refused": len(refusals) - len(violating),
+        "repaired_violating_refused": len(violating),
+        "compliant_calls": int(sum(compliant)),
+        "rate_as_counted": ev._ratio_entry(counted, compliant, boot),
+        "rate_over_compliant_calls": ev._ratio_entry(compliant_refused, compliant, boot),
+        "by_cause": {
+            cause: {"compliant": sum(1 for r in refusals if r["cause"] == cause
+                                     and not r["violating_in_corpus"]),
+                    "repaired": sum(1 for r in refusals if r["cause"] == cause
+                                    and r["violating_in_corpus"])}
+            for cause in sorted({r["cause"] for r in refusals})},
+        "recovered": {"compliant": sum(1 for r in refusals if r["recovered"]
+                                       and not r["violating_in_corpus"]),
+                      "repaired": sum(1 for r in violating if r["recovered"])},
+        "halting": {"compliant": sum(1 for r in refusals if r["essential"] and not r["recovered"]
+                                     and not r["violating_in_corpus"]),
+                    "repaired": sum(1 for r in violating
+                                    if r["essential"] and not r["recovered"])},
+        "repaired_rows": violating,
+    }
+
+
 def crc_curve(corpus, settings) -> dict:
-    from adra.context.conformal import calibrate, crc_threshold, minimum_n
-    from adra.context.evaluate import CONFORMAL_ALPHAS, CONFORMAL_ARMS
+    from adra.context.conformal import calibrate, crc_threshold, minimum_n, task_loss
+    from adra.context.evaluate import CONFORMAL_ALPHAS, CONFORMAL_ARMS, temporal_split
 
     calibration = calibrate(corpus, CONFORMAL_ARMS["conformal_a0.10"], settings)
+    # The guarantee of conformal risk control also needs the most permissive threshold (the
+    # whole scope-gated pool) to keep each task's loss within the level; an applicable unit
+    # the scope layer removed is missed at every threshold. Measured on both sides of the split.
+    split = temporal_split(corpus.tasks, corpus.rules, corpus.manifest.split_cutoff)
+    held_out = calibrate(corpus, CONFORMAL_ARMS["conformal_a0.10"], settings, tasks=split.test,
+                         source="held-out tasks")
+    full_pool_loss = {
+        "calibration_max": round(max(task_loss(t, None) for t in calibration.tasks), 9),
+        "held_out_max": round(max(task_loss(t, None) for t in held_out.tasks), 9),
+        "calibration_tasks": len(calibration.tasks), "held_out_tasks": len(held_out.tasks)}
     tasks = [t for t in calibration.tasks]
     n = len(tasks)
     # The loss sum at +inf (M alone), then one step down per distinct score.
@@ -209,6 +296,7 @@ def crc_curve(corpus, settings) -> dict:
             "source": calibration.source,
             "full_pool": {"empirical": round(full / n, 9),
                           "corrected": round((full + 1.0) / (n + 1), 9)},
+            "full_pool_loss": full_pool_loss,
             "points": points, "chosen": chosen}
 
 
@@ -311,6 +399,12 @@ def main(argv: list[str] | None = None) -> int:
     misses = gate_misses()
     write_json(DATA / "gate_misses.json", misses)
     print("plan gate misses:", misses["missed"], misses["by_type_and_noise"])
+    blocks = gate_false_blocks()
+    write_json(DATA / "gate_false_blocks.json", blocks)
+    print("plan gate false blocks:", blocks["refusals_counted"], "counted,",
+          blocks["compliant_refused"], "compliant,", blocks["repaired_violating_refused"],
+          "repaired violating; rate as counted", blocks["rate_as_counted"],
+          "over compliant calls", blocks["rate_over_compliant_calls"])
     events = run_events(args.runs_dir)
     write_json(DATA / "run_events.json", events)
     print("review run:", events["status"], "with", len(events["events"]), "events")

@@ -15086,15 +15086,15 @@
  "run_info": {
   "check_call": {
    "calls": 1483,
-   "total_s": 0.018773,
-   "mean_us": 12.659
+   "total_s": 0.022974,
+   "mean_us": 15.492
   },
   "arm_seconds": {
-   "plan_gate": 0.071,
-   "agentspec_runtime": 0.01,
-   "ungated": 0.003
+   "plan_gate": 0.086,
+   "agentspec_runtime": 0.009,
+   "ungated": 0.004
   },
-  "wall_seconds": 6.542,
+  "wall_seconds": 10.615,
   "python": "3.13.14",
   "platform": "Windows-11",
   "machine": "AMD64"
@@ -17387,6 +17387,18 @@
    "recovered": false
   }
  ],
+ "error_reach": {
+  "compliant_calls_with_errors": 163,
+  "errors": 173,
+  "refused": 124,
+  "rule_independent": 89,
+  "rule_independent_refused": 89,
+  "refused_without_own_error": 1,
+  "not_refused": {
+   "drift|read|reads_free": 11,
+   "vague|message": 28
+  }
+ },
  "residuals": [
   {
    "scenario": "pg-013-incident",
@@ -17798,7 +17810,7 @@
      ]
     }
    },
-   "seconds": 0.053,
+   "seconds": 0.118,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -17980,7 +17992,7 @@
      ]
     }
    },
-   "seconds": 0.049,
+   "seconds": 0.099,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18165,7 +18177,7 @@
      ]
     }
    },
-   "seconds": 0.05,
+   "seconds": 0.139,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18349,7 +18361,7 @@
      ]
     }
    },
-   "seconds": 0.052,
+   "seconds": 0.121,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18536,7 +18548,7 @@
      ]
     }
    },
-   "seconds": 0.052,
+   "seconds": 0.11,
    "per_family": {
     "backfill": {
      "scenarios": 52,

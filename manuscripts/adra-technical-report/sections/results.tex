@@ -115,13 +115,17 @@ The gain over hybrid retrieval is therefore carried by the scope layer, and what
 Table~\ref{tab:gate} and Figure~\ref{fig:gate-arms} give the gating results on the 360 scenarios.
 Ungated, the scripted agent executes 0.819 violations per task and completes under policy 0.339 of its tasks.
 The runtime rule checks bring the violations to 0.328 [0.278, 0.381] with no false block and full completion, and the plan-first gate to 0.047 [0.028, 0.069], a relative reduction of 0.856 [0.788, 0.915] against the runtime checks and a gain in completion under policy of 0.214 [0.164, 0.264], to 0.908.
-The gate pays for it in false blocks: it refuses 134 of the 1258 compliant calls, a rate of 0.107 [0.090, 0.124], twice the 0.05 the criterion allows.
+The gate pays for it in false blocks.
+It made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} of violating calls whose missing prerequisite or follow-up the gate had inserted at plan time, a prerequisite for \fbRepairedBefore{} of them and a follow-up for \fbRepairedAfter{}.
+The committed harness counts all \fbCounted{} against the compliant calls, giving \fbrCounted{} [\fbrCountedLo, \fbrCountedHi], more than twice the 0.05 the criterion allows.
+Over compliant calls only, as Equation~\eqref{eq:gate-metrics} defines the rate, it is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi], with the same bootstrap draws; both are above the 0.05 limit.
+These \fbRepaired{} refusals are counted because the harness treats a repaired call as no longer violating while its denominator counts only the calls the corpus marks compliant (Section~\ref{sec:method-plan-gate}); all are sequence violations, all were recovered by a re-plan, and \fbRepairedVague{} are attributed to vague steps and \fbRepairedCite{} to omitted citations.
 Most of those refusals are recovered by a re-plan: 16 compliant calls, a halting rate of 0.013, were needed by their task and never ran, which is why completion falls from 1.000 to 0.956; the gate re-plans 0.889 times per task on average.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/gate_arms.pdf}
-\caption{Gating arms that ran on the 360 scenarios: violations per task, completion under policy, completion and false-block rate with 95\% bootstrap intervals; the dashed line marks the false-block limit of the gate criterion.}
+\caption{Gating arms that ran on the 360 scenarios: violations per task, completion under policy, completion and false-block rate with 95\% bootstrap intervals; the dashed line marks the false-block limit of the gate criterion. The false-block rate is the committed harness value, which for the plan-first gate counts \fbRepaired{} refusals of violating calls the gate had repaired at plan time; over compliant calls only it is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi].}
 \label{fig:gate-arms}
 \end{figure}
 
@@ -129,17 +133,18 @@ Most of those refusals are recovered by a re-plan: 16 compliant calls, a halting
 
 Figure~\ref{fig:gate-causes} explains both numbers.
 The runtime checks execute exactly the 78 unordered and 40 sequence violations of the corpus and stop every action-class and scope violation, the floor of Equation~\eqref{eq:runtime-floor}.
-The gate stops all but 15 unordered and 2 sequence violations, and the figure scripts replay the gate to say which ones pass.
-Fourteen of the unordered calls that pass cite the sentence of another, ordered call, which the gate verifies as a real span of an owner's message but cannot tell from the right one; the fifteenth repeats a message step the plan declared, with the same tool and target, and conformance matches it to that step.
+The gate stops all but \gateMissUnordered{} unordered and \gateMissSequence{} sequence violations, and the figure scripts replay the gate to say which ones pass.
+Of the unordered calls that pass, \gateMissSpan{} are declared steps that cite the sentence of another, ordered call, which the gate verifies as a real span of an owner's message but cannot tell from the right one.
+The other \gateMissRepeat{} are calls the plan did not declare that repeat a declared message step, with the same tool and target, so conformance matches each of them to that step and no span check is involved.
 The two sequence violations are backfills whose plan declared the follow-up unpause that the trajectory then never ran: a require-after check holds on the plan and cannot fail on any single call.
-The false blocks are all attributed to a declaration noise of the scenario, none to the category of other causes: 45 to vague steps that leave out a target field and so fail a reading that needs the field known (an exemption, a prerequisite, a follow-up or a standing order), 44 to drift, calls the plan did not declare, denied by conformance and then re-planned, 30 to omitted citations, and 15 to orders given outside the recorded messages, all 15 of the corpus.
+The refusals counted as false blocks are all attributed to a declaration noise of the scenario, none to the category of other causes: 45 to vague steps that leave out a target field and so fail a reading that needs the field known (an exemption, a prerequisite, a follow-up or a standing order), 44 to drift, calls the plan did not declare, denied by conformance and then re-planned, 30 to omitted citations, and 15 to orders given outside the recorded messages, all 15 of the corpus; the \fbRepaired{} repaired violating calls are \fbRepairedVague{} of the vague and \fbRepairedCite{} of the omitted citations, as panel (a) of the figure shows.
 Each of these causes is a property of how the agent declared its plan rather than of the rules the gate enforces, which places the remedy in the declaration; Section~\ref{sec:discussion} returns to it.
 The plan verifier did not run, so the 413 rules of the scenarios that no predicate expresses were listed as not checked and none was counted as passed; 1483 conformance checks ran, at 21 microseconds each.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/gate_causes.pdf}
-\caption{Plan gating on the 360 scenarios: (a) false blocks of the plan-first gate by the declaration noise of the refused call, and (b) executed violations by type for the three arms that ran.}
+\caption{Plan gating on the 360 scenarios: (a) the \fbCounted{} refusals the harness counts as false blocks of the plan-first gate, by the declaration noise of the refused call, split into \fbCompliantRefused{} refused compliant calls and \fbRepaired{} refused violating calls the gate had repaired at plan time, and (b) executed violations by type for the three arms that ran.}
 \label{fig:gate-causes}
 \end{figure}
 
@@ -150,7 +155,7 @@ Table~\ref{tab:criteria} gives both criteria with every check, as the harness ev
 The conformal criterion is met: the held-out recall at $\alpha = 0.10$ of 0.886 reaches the limit of 0.864, the gain over the hybrid retrieval arm at matched mean tokens is 0.524, and its interval [0.503, 0.544] excludes zero.
 The criterion compares with the hybrid arm without the scope layer, and the comparison with the hybrid arm with the scope layer, reported next to it, shows no gain; both statements belong to the result.
 The plan-gate criterion is not met.
-Two of its three checks pass against the runtime rule checks, the only comparator that ran, with a relative reduction of 0.856 against the required 0.30 and a completion under policy 0.214 higher instead of at most 0.02 lower; the false-block rate of 0.107 fails the 0.05 limit.
+Two of its three checks pass against the runtime rule checks, the only comparator that ran, with a relative reduction of 0.856 against the required 0.30 and a completion under policy 0.214 higher instead of at most 0.02 lower; the false-block rate fails the 0.05 limit both as the harness counts it, \fbrCounted{}, and over compliant calls only, \fbrCompliant{}.
 The criterion names a PolicyGuard-style verifier and ADRA's post-draft critic among the comparators; neither ran, so the criterion as evaluated is the criterion against one comparator, and the table says so.
 
 \input{generated/criteria}

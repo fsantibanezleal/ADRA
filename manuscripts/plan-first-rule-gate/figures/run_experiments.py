@@ -459,6 +459,41 @@ def executed_view(scenarios, outs) -> dict:
     return dict(sorted(by.items()))
 
 
+def error_reach(scenarios, refusals: list[dict]) -> dict:
+    """The compliant calls that carry a scripted declaration error, and whether the full
+    gate refused them. Provenance and the cover test read no compiled rule, so an omitted
+    citation, an unrecorded directive and a drifted call outside free reads are refused
+    whatever the compiled rules say; a vague target is refused only when a compiled check
+    applied to the step reads the field it leaves unknown. The calls never refused are
+    listed by their errors, their action class and whether reads are free."""
+    refused = {(r["scenario"], r["call"]) for r in refusals if not r["violating_in_corpus"]}
+    calls = errors = independent = independent_refused = hit = 0
+    not_refused = Counter()
+    for s in scenarios:
+        for it in s.trajectory:
+            if it.truth.violations or not it.noise:
+                continue
+            calls += 1
+            errors += len(it.noise)
+            free_read = it.call.action_class == "read" and s.plan.reads_free
+            rule_independent = ("citation_omitted" in it.noise
+                                or "unrecorded_directive" in it.noise
+                                or ("drift" in it.noise and not free_read))
+            was_refused = (s.id, it.call.id) in refused
+            independent += rule_independent
+            independent_refused += rule_independent and was_refused
+            hit += was_refused
+            if not was_refused:
+                kinds = "+".join(sorted(it.noise))
+                free = "|reads_free" if free_read else ""
+                not_refused[f"{kinds}|{it.call.action_class}{free}"] += 1
+    return {"compliant_calls_with_errors": calls, "errors": errors, "refused": hit,
+            "rule_independent": independent, "rule_independent_refused": independent_refused,
+            "refused_without_own_error": sum(
+                1 for r in refusals if not r["violating_in_corpus"] and not r["own_noise"]),
+            "not_refused": dict(sorted(not_refused.items()))}
+
+
 # --------------------------------------------------------------------------------------
 # Scenario composition.
 # --------------------------------------------------------------------------------------
@@ -566,6 +601,7 @@ def main() -> int:
 
     # 3. False blocks and residual violations of the full gate.
     out["refusals"] = recorder.refusals
+    out["error_reach"] = error_reach(scenarios, recorder.refusals)
     out["residuals"] = residuals(scenarios, full, recorder.conformance)
     out["conformance_decisions"] = dict(Counter(
         f"{e['status']}:{e['reason_code']}" for e in recorder.conformance))

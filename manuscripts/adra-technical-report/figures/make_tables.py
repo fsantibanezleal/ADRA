@@ -465,14 +465,84 @@ def table_conformal() -> None:
     write("conformal", lines)
 
 
+def false_blocks() -> dict:
+    """The split of the gate's counted false blocks (``compute_artifacts.py``), checked
+    against the committed rate so that the report never mixes two different runs."""
+    fb = read_json(DATA / "gate_false_blocks.json")
+    gate = next(a for a in R["gate"]["arms"] if a["name"] == "plan_gate")
+    committed = gate["metrics"]["false_block_rate"]
+    if (fb["rate_as_counted"]["mean"] != committed["mean"]
+            or fb["rate_as_counted"]["ci"] != committed["ci"]
+            or fb["refusals_counted"] != committed["count"]):
+        raise SystemExit("gate_false_blocks.json does not reproduce the committed false-block rate")
+    return fb
+
+
+def fb_note(fb: dict) -> str:
+    """One sentence on what the counted false-block rate includes, for captions and notes."""
+    c, s = fb["rate_as_counted"], fb["rate_over_compliant_calls"]
+    return (f"the harness counts {fb['refusals_counted']} refusals against the "
+            f"{fb['compliant_calls']} compliant calls, {c['mean']:.3f} "
+            f"[{c['ci'][0]:.3f}, {c['ci'][1]:.3f}]; {fb['repaired_violating_refused']} of "
+            f"them are violating calls whose missing prerequisite or follow-up the gate had "
+            f"inserted at plan time, and over compliant calls only the rate is {s['mean']:.3f} "
+            f"[{s['ci'][0]:.3f}, {s['ci'][1]:.3f}]")
+
+
+def table_numbers() -> None:
+    """Numbers the prose quotes that are not printed in a table, as LaTeX macros."""
+    fb = false_blocks()
+    misses = read_json(DATA / "gate_misses.json")["rows"]
+    unordered = [r for r in misses if r["types"] == ["unordered"]]
+    span = [r for r in unordered if r["declared_step"] and "miscited" in r["noise"]]
+    repeat = [r for r in unordered if not r["declared_step"]]
+    if len(span) + len(repeat) != len(unordered):
+        raise SystemExit("an unordered miss is neither a cited span nor a repeated step")
+    c, s = fb["rate_as_counted"], fb["rate_over_compliant_calls"]
+    by_cause = fb["by_cause"]
+    if (sum(1 for r in fb["repaired_rows"] if r["remediation"] in ("insert_before", "insert_after"))
+            != fb["repaired_violating_refused"]):
+        raise SystemExit("a repaired violating call was not repaired by an insertion")
+    pool = read_json(DATA / "crc_curve.json")["full_pool_loss"]
+    macros = {
+        "fullPoolLossCal": f"{abs(pool['calibration_max']):.3f}",
+        "fullPoolLossHeld": f"{abs(pool['held_out_max']):.3f}",
+        "fbCounted": fb["refusals_counted"],
+        "fbCompliantRefused": fb["compliant_refused"],
+        "fbRepaired": fb["repaired_violating_refused"],
+        "fbRepairedVague": by_cause.get("vague", {}).get("repaired", 0),
+        "fbRepairedCite": by_cause.get("citation_omitted", {}).get("repaired", 0),
+        "fbRepairedBefore": sum(1 for r in fb["repaired_rows"]
+                                if r["remediation"] == "insert_before"),
+        "fbRepairedAfter": sum(1 for r in fb["repaired_rows"]
+                               if r["remediation"] == "insert_after"),
+        "fbCompliantCalls": fb["compliant_calls"],
+        "fbRecovered": fb["recovered"]["compliant"] + fb["recovered"]["repaired"],
+        "fbHalting": fb["halting"]["compliant"] + fb["halting"]["repaired"],
+        "fbrCounted": f"{c['mean']:.3f}",
+        "fbrCountedLo": f"{c['ci'][0]:.3f}",
+        "fbrCountedHi": f"{c['ci'][1]:.3f}",
+        "fbrCompliant": f"{s['mean']:.3f}",
+        "fbrCompliantLo": f"{s['ci'][0]:.3f}",
+        "fbrCompliantHi": f"{s['ci'][1]:.3f}",
+        "gateMissUnordered": len(unordered),
+        "gateMissSpan": len(span),
+        "gateMissRepeat": len(repeat),
+        "gateMissSequence": sum(1 for r in misses if r["types"] == ["sequence"]),
+    }
+    write("numbers", [rf"\newcommand{{\{k}}}{{{v}}}" for k, v in macros.items()])
+
+
 def table_gate() -> None:
     g = R["gate"]
+    fb = false_blocks()
     lines = [r"\begin{table}[t]", r"\centering", r"\small",
              r"\caption{Plan-gate scenarios (" + str(g["scenarios"]) + r" tasks, bootstrap "
              r"unit: " + esc(g["bootstrap_unit"]) + r"): executed violations per task, "
-             r"completion under policy, completion, the false-block rate over compliant "
-             r"calls, its halting part and re-plans per task, with 95\% intervals. The two "
-             r"model-backed arms did not run and carry no value.}",
+             r"completion under policy, completion, the false-block rate as the harness "
+             r"counts it, its halting part and re-plans per task, with 95\% intervals. For "
+             r"the plan-first gate, " + fb_note(fb) + r". The two model-backed arms did not "
+             r"run and carry no value.}",
              r"\label{tab:gate}", GAPS,
              r"\setlength{\tabcolsep}{4pt}",
              r"\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}cccccc@{}}",
@@ -522,6 +592,10 @@ def table_criteria() -> None:
             thr = re.sub(r"(?<![\w.])-(\d)", r"$-$\1", thr)
             lines.append(f"{esc(ch['name'])} & {esc(v)} & {thr} & "
                          f"{'yes' if ch['met'] else 'no'} \\\\")
+        if any(ch["name"].startswith("false-block rate") for ch in c["checks"]):
+            note = fb_note(false_blocks())
+            lines.append(r"\multicolumn{4}{@{}p{\dimexpr\textwidth}@{}}{False-block value: "
+                         + note + r"; both are above the limit.} \\")
         if c.get("comparators_not_run"):
             lines.append(r"\multicolumn{4}{@{}p{\dimexpr\textwidth}@{}}{Comparators not run: "
                          + ", ".join(label(n) for n in c["comparators_not_run"]) + r".} \\")
@@ -671,9 +745,9 @@ def table_paired() -> None:
     write("paired", lines)
 
 
-TABLES = (table_corpus, table_contracts, table_arms, table_retrieval, table_tags,
-          table_conformal, table_gate, table_criteria, table_recompute, table_parameters,
-          table_rubric, table_paired)
+TABLES = (table_numbers, table_corpus, table_contracts, table_arms, table_retrieval,
+          table_tags, table_conformal, table_gate, table_criteria, table_recompute,
+          table_parameters, table_rubric, table_paired)
 
 
 def main() -> int:

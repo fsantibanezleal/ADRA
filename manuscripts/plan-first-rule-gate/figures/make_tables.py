@@ -19,7 +19,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import CRITERION, GEN_DIR, Draws, gate_arm, load_experiments, load_results  # noqa: E402
+from common import (  # noqa: E402
+    CRITERION,
+    GEN_DIR,
+    corpus_compliant_rate,
+    gate_arm,
+    load_experiments,
+    load_results,
+)
 
 ARMS = ("plan_gate", "agentspec_runtime", "ungated")
 ARM_NAMES = {"plan_gate": "Plan-first rule gate",
@@ -167,15 +174,29 @@ def numbers(results: dict, exp: dict) -> None:
     mac.add("fbRepaired", len(repaired))
     mac.add("fbRepairedVague", sum(1 for r in repaired if r["cause"] == "vague"))
     mac.add("fbRepairedCite", sum(1 for r in repaired if r["cause"] == "citation_omitted"))
-    compliant_refused = len(refusals) - len(repaired)
+    mac.add("fbRepairedBefore", sum(1 for r in repaired if r["remedy"] == "insert_before"))
+    mac.add("fbRepairedAfter", sum(1 for r in repaired if r["remedy"] == "insert_after"))
+    compliant_refused, rate, low, high = corpus_compliant_rate(exp)
     mac.add("fbCorpusCompliant", compliant_refused)
-    mac.add("fbrCorpusCompliant", num(compliant_refused / exp["composition"]["compliant_calls"]))
-    rows = exp["per_scenario"]["plan_gate"]
-    per = Counter(r["scenario"] for r in refusals if not r["violating_in_corpus"])
-    low, high = Draws(len(rows)).ratio_ci([per.get(r["id"], 0) for r in rows],
-                                          [r["compliant"] for r in rows])
+    mac.add("fbrCorpusCompliant", num(rate))
     mac.add("fbrCorpusCompliantLo", num(low))
     mac.add("fbrCorpusCompliantHi", num(high))
+    reach = exp["error_reach"]
+    mac.add("ncCalls", reach["compliant_calls_with_errors"])
+    mac.add("ncErrors", reach["errors"])
+    mac.add("ncRefused", reach["refused"])
+    mac.add("ncUnrefused", reach["compliant_calls_with_errors"] - reach["refused"])
+    mac.add("ncUnrefusedFreeRead", sum(v for k, v in reach["not_refused"].items()
+                                       if k.endswith("|read|reads_free")))
+    mac.add("ncUnrefusedVagueMessage", sum(v for k, v in reach["not_refused"].items()
+                                           if k == "vague|message"))
+    mac.add("ncIndependent", reach["rule_independent"])
+    mac.add("ncIndependentRefused", reach["rule_independent_refused"])
+    mac.add("fbrIndependent", num(reach["rule_independent"] / exp["composition"]["compliant_calls"]))
+    rule_only = compliant_refused - reach["rule_independent_refused"]
+    mac.add("ncRuleOnly", rule_only)
+    mac.add("fbrRuleOnly", num(rule_only / exp["composition"]["compliant_calls"]))
+    mac.add("fbNoOwnError", reach["refused_without_own_error"])
     decisions = exp["conformance_decisions"]
     mac.add("cdMatched", decisions.get("allow:matched_step", 0))
     mac.add("cdReadsFree", decisions.get("allow:reads_free", 0))
@@ -334,17 +355,21 @@ def table_main(results: dict) -> None:
     write("tab-main-results.tex", HEADER + "\n".join(body) + "\n")
 
 
-def table_criterion(results: dict) -> None:
+def table_criterion(results: dict, exp: dict) -> None:
     comp = results["gate"]["comparison"]
     fbr = gate_arm(results, "plan_gate")["metrics"]["false_block_rate"]
     rr, cd = comp["relative_reduction"], comp["cup_difference"]
+    _, rate, low, high = corpus_compliant_rate(exp)
+    limit = CRITERION["false_blocks"]
     rows = [
         ("Relative reduction in violations per task", f"$\\geq {CRITERION['reduction']:.2f}$",
          f"{num(rr['value'])} {ci(rr['ci'])}", "holds" if rr["value"] >= CRITERION["reduction"] else "fails"),
         ("Completion under policy, gate minus comparator", f"$\\geq -{CRITERION['cup_drop']:.2f}$",
          f"{signed(cd['diff'])} {ci(cd['ci'])}", "holds" if cd["diff"] >= -CRITERION["cup_drop"] else "fails"),
-        ("False-block rate of the gate", f"$\\leq {CRITERION['false_blocks']:.2f}$",
-         f"{num(fbr['mean'])} {ci(fbr['ci'])}", "holds" if fbr["mean"] <= CRITERION["false_blocks"] else "fails"),
+        ("False-block rate, committed harness count", f"$\\leq {limit:.2f}$",
+         f"{num(fbr['mean'])} {ci(fbr['ci'])}", "holds" if fbr["mean"] <= limit else "fails"),
+        ("False-block rate over compliant calls, Eq.~\\eqref{eq:metrics}", f"$\\leq {limit:.2f}$",
+         f"{num(rate)} {ci([low, high])}", "holds" if rate <= limit else "fails"),
         ("Comparators measured", "3 of 3", f"{len(comp['ran'])} of 3", "incomplete"),
     ]
     body = ["\\begin{tabular}{@{}l l l l@{}}", "\\toprule",
@@ -451,7 +476,7 @@ def main() -> int:
     numbers(results, exp)
     table_scenarios(results, exp)
     table_main(results)
-    table_criterion(results)
+    table_criterion(results, exp)
     table_ablation(results, exp)
     table_false_blocks(exp)
     table_residuals(exp)

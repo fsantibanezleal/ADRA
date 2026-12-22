@@ -8,7 +8,7 @@ This section reads each answer against the design choices of Section~\ref{sec:me
 \label{sec:discussion-selection}
 
 The largest effect in the selection results is the scope layer, a deterministic table with no parameter.
-It adds between 0.37 and 0.49 of recall to every text ranking at 4000 tokens, and at matched mean tokens the scope table alone is the best arm of the evaluation.
+At 4000 tokens it adds 0.37 of recall to BM25 and 0.49 to the hybrid arm, the two text rankings the paired comparisons of Appendix~\ref{sec:appendix-paired} measure with and without it, and at matched mean tokens the scope table alone is the best arm of the evaluation.
 The reason is structural rather than statistical: most applicable rules in an engineering rule book apply because of where a task runs and what it does, not because of the words the task uses, and no ranking of text can recover a rule whose text shares nothing with the task.
 A decision table makes each inclusion inspectable, row by row and entry by entry, which is the property Rudin argues a high-stakes decision should have instead of an explanation produced after the fact~\cite{rudin2019stop}; a rule that the agent must obey is such a decision.
 Text retrieval earns its place on the triggered rules, the ones that apply because of the situation the task describes: there the dense component reaches semantic triggers that neither the table nor BM25 can see, and the hybrid arm with the scope layer is the only arm above 0.5 on every reason class.
@@ -35,8 +35,10 @@ The gate fails its criterion on false blocks, and the causes of Figure~\ref{fig:
 Every false block is attributed to a defect of the declaration: a step that leaves out its target, a call outside the plan, a missing citation, an order given outside the recorded messages.
 The fail-closed reading of unknown fields is what turns a vague step into a refusal, and it is deliberate; relaxing it would let an unknown target earn an exemption, which is the failure the gate exists to prevent.
 The remedy belongs in front of the gate: a declaration step that fills the target fields from the task and the tool before the plan is gated, and a requirement that every directive the agent acts on be recorded as an owner message or a standing order.
-Of the 134 false blocks, 118 were recovered by a re-plan, so the cost the owner sees is a revision round in most cases and a halted task in 16; the criterion counts recovered refusals on purpose, because a revision round has a cost, and it is evaluated as written.
-The 14 miscited calls that pass point to the gate's other boundary: it verifies that a quoted span exists in an owner's message, not that the span orders that call, and closing that gap needs the plan verifier or a structured link from each ordering sentence to the action it orders.
+Of the \fbCounted{} refusals the harness counts as false blocks, \fbRecovered{} were recovered by a re-plan, all \fbRepaired{} refusals of repaired violating calls among them, so the cost the owner sees is a revision round in most cases and a halted task in \fbHalting{}; the criterion counts recovered refusals on purpose, because a revision round has a cost, and it is evaluated as written.
+Those \fbRepaired{} refusals are not false blocks in the sense of Equation~\eqref{eq:gate-metrics}, and the rate over compliant calls only, \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi], is the one that definition gives; it is also above the limit, so the criterion stays not met either way.
+The \gateMissSpan{} miscited calls that pass point to the gate's other boundary: it verifies that a quoted span exists in an owner's message, not that the span orders that call, and closing that gap needs the plan verifier or a structured link from each ordering sentence to the action it orders.
+The \gateMissRepeat{} undeclared calls that pass as repetitions of a declared message step point to a third: conformance matches a call to any step with the same tool and target, so a step authorizes as many calls as repeat it, and a bound on how many times a step may run would close it.
 
 \subsection{Relation to evaluations of agents and to governance}
 \label{sec:discussion-related}

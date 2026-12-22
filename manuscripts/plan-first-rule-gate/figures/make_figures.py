@@ -24,6 +24,7 @@ from common import (  # noqa: E402
     HATCHES,
     LABELS,
     Draws,
+    corpus_compliant_rate,
     gate_arm,
     load_experiments,
     load_results,
@@ -116,9 +117,10 @@ def main_comparison(results: dict) -> None:
     plt.close(fig)
 
 
-def criterion(results: dict) -> None:
+def criterion(results: dict, exp: dict) -> None:
     comp = results["gate"]["comparison"]
     fbr = gate_arm(results, "plan_gate")["metrics"]["false_block_rate"]
+    _, rate, low, high = corpus_compliant_rate(exp)
     checks = (
         ("Relative reduction in violations\nper task (vs AgentSpec style)",
          comp["relative_reduction"]["value"], comp["relative_reduction"]["ci"],
@@ -126,11 +128,13 @@ def criterion(results: dict) -> None:
         ("Completion under policy,\ngate minus AgentSpec style",
          comp["cup_difference"]["diff"], comp["cup_difference"]["ci"],
          -CRITERION["cup_drop"], "above", (-0.1, 0.3)),
-        ("False-block rate\nof the gate", fbr["mean"], fbr["ci"],
+        ("False-block rate of the gate,\ncommitted harness count", fbr["mean"], fbr["ci"],
+         CRITERION["false_blocks"], "below", (0.0, 0.15)),
+        ("False-block rate of the gate,\ncompliant calls only (Eq. 2)", rate, [low, high],
          CRITERION["false_blocks"], "below", (0.0, 0.15)),
     )
-    fig, axes = plt.subplots(3, 1, figsize=(6.4, 3.6))
-    fig.subplots_adjust(left=0.34, right=0.97, top=0.97, bottom=0.16, hspace=1.0)
+    fig, axes = plt.subplots(len(checks), 1, figsize=(6.4, 4.6))
+    fig.subplots_adjust(left=0.34, right=0.97, top=0.97, bottom=0.13, hspace=1.0)
     for ax, (label, value, ci, limit, side, lims) in zip(axes, checks, strict=True):
         lo, hi = lims
         if side == "above":
@@ -256,9 +260,10 @@ def false_blocks(exp: dict) -> None:
     ax.set_xlim(0, 74)
     ax.set_xticks(range(0, 50, 5))
     ax.spines["bottom"].set_bounds(0, 45)
-    compliant = sum(s["compliant"] for s in exp["per_scenario"]["plan_gate"])
-    ax.set_xlabel(f"Refused compliant calls of the gate ({len(exp['refusals'])} of "
-                  f"{compliant} compliant calls)")
+    compliant_refused = sum(1 for r in exp["refusals"] if not r["violating_in_corpus"])
+    ax.set_xlabel(f"Refusals the harness counts as false blocks ({len(exp['refusals'])}: "
+                  f"{compliant_refused} compliant calls and "
+                  f"{len(exp['refusals']) - compliant_refused} repaired violating calls)")
     ax.legend(frameon=False, fontsize=7, loc="lower right")
     fig.tight_layout()
     save(fig, "false-blocks")
@@ -333,7 +338,7 @@ def main() -> int:
     exp = load_experiments()
     pipeline()
     main_comparison(results)
-    criterion(results)
+    criterion(results, exp)
     violations_by_type(results)
     fbr_bootstrap(exp)
     ablation(exp)

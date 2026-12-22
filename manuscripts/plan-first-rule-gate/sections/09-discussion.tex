@@ -9,7 +9,7 @@ Table~\ref{tab:sensitivity} and Figure~\ref{fig:sensitivity} report the declarat
 
 \begin{table}[t]
 \centering
-\caption{Declaration-noise intervention on the \nScenarios{} scenarios: false-block rate and completion under policy of the unchanged gate when the scripted declaration errors of one cause, or of all four, are made exact; 95~\% paired bootstrap intervals in brackets.}
+\caption{Declaration-noise intervention on the \nScenarios{} scenarios: false-block rate, as the committed harness counts it, and completion under policy of the unchanged gate when the scripted declaration errors of one cause, or of all four, are made exact; 95~\% paired bootstrap intervals in brackets.}
 \label{tab:sensitivity}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -25,11 +25,11 @@ Table~\ref{tab:sensitivity} and Figure~\ref{fig:sensitivity} report the declarat
 
 \subsection{The excess is spread over the task families}
 
-Table~\ref{tab:families} and Figure~\ref{fig:by-family} split the results by task family. The gate executed fewer violations per task than the AgentSpec-style rules in every family but investigation, where both executed none, because every violation injected into an investigation task is of a kind a per-call forbid rule stops. The false-block rate exceeded the limit in \famAboveLimit{} of the seven families, from \famWorstFbr{} in \famWorst{} tasks down to \famBestFbr{} in \famBest{} tasks, the only family under the limit. The family rates are point values without intervals, each on about fifty scenarios, so their order is indicative only; what the split does show is that the excess is not the product of one family or one rule. It comes from the declaration errors, which the generator draws with the same rates for every family, meeting rules that read the fields those errors leave unknown.
+Table~\ref{tab:families} and Figure~\ref{fig:by-family} split the results by task family. The gate executed fewer violations per task than the AgentSpec-style rules in every family but investigation, where both executed none, because every violation injected into an investigation task is of a kind a per-call forbid rule stops. The false-block rate, in the harness's count, exceeded the limit in \famAboveLimit{} of the seven families, from \famWorstFbr{} in \famWorst{} tasks down to \famBestFbr{} in \famBest{} tasks, the only family under the limit. The family rates are point values without intervals, each on about fifty scenarios, so their order is indicative only; what the split does show is that the excess is not the product of one family or one rule. It comes from the declaration errors, which the generator draws with the same rates for every family, meeting rules that read the fields those errors leave unknown.
 
 \begin{table}[t]
 \centering
-\caption{Results by task family: violations executed per task by the three arms that ran, and the gate's false-block rate with its counts of refused and compliant calls, over the scenarios of each family.}
+\caption{Results by task family: violations executed per task by the three arms that ran, and the gate's false-block rate, as the committed harness counts it, with its counts of refusals and compliant calls, over the scenarios of each family.}
 \label{tab:families}
 \small
 \input{generated/tab-families}

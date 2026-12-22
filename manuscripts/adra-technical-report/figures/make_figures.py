@@ -477,11 +477,22 @@ def fig_gate_causes() -> None:
     gate = {a["name"]: a for a in R["gate"]["arms"] if a["ran"]}
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.0, 2.6))
     causes = gate["plan_gate"]["metrics"]["false_blocks_by_cause"]
+    # The harness counts, next to the refused compliant calls, refusals of violating calls
+    # the gate had repaired at plan time (compute_artifacts.py, gate_false_blocks.json).
+    split = read_json(DATA / "gate_false_blocks.json")["by_cause"]
+    if any(split[k]["compliant"] + split[k]["repaired"] != v for k, v in causes.items()):
+        raise SystemExit("gate_false_blocks.json does not match the committed causes")
     items = sorted(causes.items(), key=lambda kv: kv[1])
-    a.barh([k.replace("_", " ") for k, _ in items], [v for _, v in items], color="0.6",
-           edgecolor="0.0", linewidth=0.5, hatch="///")
-    a.set_xlabel("refused compliant calls")
+    names = [k.replace("_", " ") for k, _ in items]
+    compliant = [split[k]["compliant"] for k, _ in items]
+    repaired = [split[k]["repaired"] for k, _ in items]
+    a.barh(names, compliant, color="0.6", edgecolor="0.0", linewidth=0.5, hatch="///",
+           label="compliant call")
+    a.barh(names, repaired, left=compliant, color="0.95", edgecolor="0.0", linewidth=0.5,
+           label="repaired violating call")
+    a.set_xlabel("refusals counted as false blocks")
     a.set_title("(a) false blocks of the plan-first gate by cause")
+    a.legend(frameon=False, fontsize=6.5, loc="lower right")
     types = sorted({t for g in gate.values() for t in g["metrics"]["violations_by_type"]})
     x = np.arange(len(types))
     width = 0.27

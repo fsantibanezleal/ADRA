@@ -30,6 +30,12 @@
     "corrected": 0.002695418,
     "empirical": -0.0
   },
+  "full_pool_loss": {
+    "calibration_max": 0.0,
+    "calibration_tasks": 370,
+    "held_out_max": 0.0,
+    "held_out_tasks": 270
+  },
   "n": 370,
   "points": [
     {

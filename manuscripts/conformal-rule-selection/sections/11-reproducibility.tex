@@ -10,5 +10,3 @@ python figures/run_experiments.py --model-cache <embedding model folder>
 python figures/make_figures.py
 \end{verbatim}
 run from the paper's folder with ADRA 0.8.0, Matplotlib and the package versions of Section~\ref{sec:design}. The first downloads nothing: it runs offline with a local copy of the embedding model, ranks every task under five base scorers, reruns the harness's conformal arms to check that they reproduce the committed numbers, and records the package versions and run times in the output. A run from a clean state, without cached rankings, took 184.3 seconds on CPU, of which 113.4 seconds were the rankings, and the figures and tables took 13 seconds more. The seeds are 17 for the bootstrap, 2026 for calibration subsets and 2027 for random splits, and a rerun reproduces \nolinkurl{data/experiments.json} except for its run information.
-
-\paragraph{Header and status.} The paper is a preprint; its version and date are those of the header block, and the identifiers of its archived copy are added there when it is deposited.
