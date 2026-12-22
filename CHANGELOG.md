@@ -15,8 +15,11 @@ Stays `0.x` while connectors are partly untested-live.
   paper on the plan-first rule gate (`manuscripts/plan-first-rule-gate/`). The shared LaTeX
   base and the manuscript gates (`scripts/check_manuscripts.py`,
   `scripts/check_manuscript_depth.py`) come from the CAOS product template; `product.json`
-  declares the three documents and the README gains a "Manuscripts" section. Their DOIs are
-  reserved on Zenodo after the review.
+  declares the three documents and the README gains a "Manuscripts" section. After an
+  independent review in three rounds, all three are published on Zenodo: the technical report
+  v0.09.000 (concept DOI 10.5281/zenodo.25509740) and the two papers v0.01 (10.5281/zenodo.25509747
+  and 10.5281/zenodo.25509768). The papers state the false-block rate with the harness caveat of
+  issue 60.
 
 ## [0.09.000] · 2026-12-21
 

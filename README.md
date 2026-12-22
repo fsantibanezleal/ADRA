@@ -384,11 +384,11 @@ bibliography, a `coverage.json` that maps the methods and contracts it covers, a
 under `figures/` that write every figure and generated table from ADRA's committed results and
 the published package.
 
-| Folder | Kind | Title |
-|---|---|---|
-| [`adra-technical-report`](manuscripts/adra-technical-report/) | technical report | ADRA: grounded review runs and rule assembly for engineering agents, with conformal rule selection meeting its held-out recall floor and a plan-first rule gate that cuts violations but exceeds its false-block limit |
-| [`conformal-rule-selection`](manuscripts/conformal-rule-selection/) | manuscript | Scope-gated conformal rule selection with a fail-closed budget preflight: the scope layer carries the recall gain and the calibrated threshold sets the operating point |
-| [`plan-first-rule-gate`](manuscripts/plan-first-rule-gate/) | manuscript | A plan-first rule gate with order provenance for coding agents: 86 % fewer executed violations than per-call runtime rules on a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit, caused by plan declaration errors |
+| Folder | Kind | Version | Zenodo (concept DOI, always the latest version) | Title |
+|---|---|---|---|---|
+| [`adra-technical-report`](manuscripts/adra-technical-report/) | technical report | v0.09.000 | [10.5281/zenodo.25509740](https://doi.org/10.5281/zenodo.25509740) | ADRA: grounded review runs and rule assembly for engineering agents, with conformal rule selection meeting its held-out recall floor and a plan-first rule gate that cuts violations but exceeds its false-block limit |
+| [`conformal-rule-selection`](manuscripts/conformal-rule-selection/) | manuscript | v0.01 | [10.5281/zenodo.25509747](https://doi.org/10.5281/zenodo.25509747) | Scope-gated conformal rule selection with a fail-closed budget preflight: the scope layer carries the recall gain and the calibrated threshold sets the operating point |
+| [`plan-first-rule-gate`](manuscripts/plan-first-rule-gate/) | manuscript | v0.01 | [10.5281/zenodo.25509768](https://doi.org/10.5281/zenodo.25509768) | A plan-first rule gate with order provenance for coding agents: 86 % fewer executed violations than per-call runtime rules on a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit, caused by plan declaration errors |
 
 Build one (TeX Live or TinyTeX with `latexmk`), after its figure scripts have run in an
 environment with `adra[context]==0.8.0` and `matplotlib` (the technical report's sequence is in
@@ -400,9 +400,8 @@ python scripts/check_manuscripts.py         # structure and title checks of ever
 python scripts/check_manuscript_depth.py    # the content-bar depth floors
 ```
 
-The PDFs are build outputs and are not committed. Once published, each document is deposited on
-Zenodo with its DOI recorded in its `product.json` entry (`concept_doi`) and listed here; none is
-published yet.
+The PDFs are build outputs and are not committed; the published PDF of each version is on Zenodo,
+and its concept DOI is also recorded in the document's `product.json` entry (`concept_doi`).
 
 ## Quality gates
 
