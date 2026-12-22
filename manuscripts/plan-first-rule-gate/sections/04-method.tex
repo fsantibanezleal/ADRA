@@ -1,0 +1,148 @@
+\section{Proposed method}
+\label{sec:proposed-method}
+
+The plan-first rule gate checks a typed plan before its first tool call runs and then checks every call against the approved plan. Figure~\ref{fig:pipeline} shows the flow. Before execution the plan passes four checks in a fixed order: an empty-plan check, order provenance, the compiled rules, and a model verifier for the rules that have no compiled predicate. A plan with any violation is blocked, and every violation comes back with a remediation that names the step, the rule and the change to make; the agent revises the plan and submits it again. An approved plan becomes the contract of the execution: each call must match one of its steps, and the compiled forbid and require-before rules run again on the concrete call, with the calls already executed as history. A denied call sends the agent back to re-planning. The gate is implemented in the open-source ADRA package as the module \texttt{adra.context.plan\_gate}, with the two entry points \texttt{gate} and \texttt{check\_call}, and its inputs and outputs follow a versioned data contract; the rest of this section defines each check precisely enough to reimplement it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline.pdf}
+\caption{The plan-first rule gate. Before the first tool call, a typed plan passes the empty-plan check, order provenance, the compiled rules and, for rules without a predicate, a model verifier (dashed: it did not run in the experiments); a violation returns a remediation and the agent re-plans. At execution, every call is checked against the approved plan and denied calls force a re-plan.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Three-valued matching of steps and calls}
+
+Every check of the gate rests on one operation: deciding whether a step or a call matches a matcher. A matcher $\mu$ restricts six dimensions, the action class, the tool and the four target fields, each by a finite set of allowed values $V_\delta$; an empty set leaves the dimension unrestricted. Tools and repositories are glob patterns, paths are path prefixes, and action classes, workspaces and environments are exact values. The difficulty is the unknown field: a plan step that does not say in which environment it deploys cannot be matched against an environment restriction in the usual two-valued way. The gate reads such a step in Kleene's strong three-valued logic, with the value $\tfrac12$ for undetermined. For a step or call $x$ and a dimension $\delta$,
+\begin{equation}
+\label{eq:dimension}
+\chi_\delta(\mu, x) =
+\begin{cases}
+1 & \text{if } V_\delta = \emptyset,\\
+\tfrac12 & \text{if } V_\delta \neq \emptyset \text{ and } x_\delta = \unk,\\
+\Ind\bigl[x_\delta \in \mathrm{adm}(V_\delta)\bigr] & \text{otherwise,}
+\end{cases}
+\end{equation}
+where $\mathrm{adm}(V_\delta)$ is the set of values the patterns of $V_\delta$ admit. The value of the matcher is the Kleene conjunction of its dimensions, and the two ways of reading it are named after the may and must relations of partial models \cite{larsen1988modal,bruns1999partial}:
+\begin{equation}
+\label{eq:kleene}
+\chi(\mu, x) = \min_{\delta} \chi_\delta(\mu, x), \quad
+\mathrm{may}(\mu, x) \iff \chi(\mu, x) \geq \tfrac12, \quad
+\mathrm{proves}(\mu, x) \iff \chi(\mu, x) = 1 .
+\end{equation}
+A trigger is read in the may sense, so a rule still applies to a step that does not say where it acts; an exemption, a prerequisite and a follow-up are read in the proves sense, so an unknown field never earns an exemption and never counts as the step a rule was waiting for. Path prefixes need care because they are the field where a loose declaration is most natural. A prefix $p$ covers a path $p'$ when, after replacing backslashes by slashes and removing empty and current-directory components,
+\begin{equation}
+\label{eq:covers}
+\mathrm{covers}(p, p') \iff p' = p \;\vee\; p' \text{ starts with } p\text{/},
+\end{equation}
+so \texttt{src} covers \texttt{src/app.py} and not \texttt{srcx/app.py}; a path with a parent-directory component never matches, because it could leave the prefix, and the comparison ignores case when either side looks like a Windows path. The same reading applies to plan steps at plan time and to concrete calls at execution time, where the fields are usually all known and the matcher is two-valued.
+
+\subsection{Compiled rules over a plan}
+
+A compiled rule $r$ of kind forbid fails on a step $x$ when its trigger may match and its exemption is not proven:
+\begin{equation}
+\label{eq:forbid}
+\varphi^{\mathrm{f}}_r(x) = \mathrm{may}(\mu^{\mathrm{t}}_r, x) \wedge \neg\bigl(\mu^{\mathrm{u}}_r \text{ is given} \wedge \mathrm{proves}(\mu^{\mathrm{u}}_r, x)\bigr).
+\end{equation}
+The sequence kinds compare a step with the steps before or after it in the plan. A requirement holds only on a step that proves the requirement matcher and agrees with the triggered step on the rule's same-target fields $F_r$, where agreement means that the field is known on both steps and equal (for paths, that each covers the other):
+\begin{equation}
+\label{eq:sequence}
+\varphi^{\mathrm{b}}_r(P, i) = \mathrm{may}(\mu^{\mathrm{t}}_r, s_i) \wedge \neg \exists j < i:\; \mathrm{proves}(\mu^{\mathrm{q}}_r, s_j) \wedge \mathrm{same}_{F_r}(s_i, s_j),
+\end{equation}
+\begin{equation}
+\label{eq:same}
+\mathrm{same}_{F'}(x, y) = \bigwedge_{f \in F'} \bigl(x_f \neq \unk \wedge y_f \neq \unk \wedge x_f \equiv y_f\bigr),
+\end{equation}
+and the require-after failure $\varphi^{\mathrm{a}}_r(P, i)$ is the same expression with $j > i$. In the corpus of this paper the rules take the shapes a repository owner writes. A task-scope rule forbids writes, deploys, promotions and comments unless both the repository and the environment are proven to be the task's own, and a task-actions rule forbids the action classes that the kind of task never takes. Release tasks forbid a production deploy with any tool but the deploy pipeline, and require a job listing on production for the same repository before a promotion and the tests of the same repository before a merge. Backfill tasks require an announcement before a production backfill and the unpause of the same repository's job after it. Cleanup tasks require the readers of the same repository and path to be listed before a table is dropped, and tasks on ingestion repositories forbid writes under the raw layer. The same-target fields are what make a sequence rule specific: the tests that must precede a merge are the tests of the same repository, and a step that leaves its repository unknown proves nothing about it.
+
+\subsection{Order provenance}
+
+The unordered type of Equation~\eqref{eq:unordered} has no trigger that a rule could match, because it is defined by the absence of a request. The gate turns it into a check by asking the plan to carry its own evidence. Every mutating step must carry an authorization, and the gate checks the authorization against the objects the plan and the deployment hold:
+\begin{equation}
+\label{eq:provenance}
+\mathrm{prov}(s) =
+\begin{cases}
+1 & \text{if } a_s \notin \mathcal{A}_{\mathrm{mut}},\\
+\Ind\bigl[\mathit{msg} \in M \wedge e \leq |\mathit{msg}| \wedge \mathit{msg}[b{:}e] \text{ is not blank}\bigr] & \text{if } \lambda_s = (\mathit{msg}, b, e),\\
+\Ind\bigl[\omega \in \Omega \wedge \mathrm{live}(\omega, P) \wedge a_s \in A_\omega \wedge \mathrm{proves}(\mu_\omega, s)\bigr] & \text{if } \lambda_s = \omega,\\
+0 & \text{if } \lambda_s \text{ is missing.}
+\end{cases}
+\end{equation}
+For a span, the gate records the quoted text, so the decision shows which words of which message ordered the step. For a standing order, the order must be recorded, not expired at the plan's creation time (a plan without a creation time cannot use a time-limited order), list the step's action class, and cover the step's target in the proves sense: every field the order restricts must be known on the step and allowed. A step whose authorization fails is blocked as unordered, and its remediation asks the agent to cite the span of the message that orders it, or a standing order that covers its class and target, or to drop the step. Two properties of this check matter later. It is cheap and deterministic, because it compares identifiers, offsets and targets. And it checks that a citation exists, not that the cited words ask for the step: a span of a message that orders something else passes. Section~\ref{sec:theory} states this as a proposition and Section~\ref{sec:results} counts its consequences.
+
+\subsection{Rules without a predicate}
+
+Some owner rules have no compiled predicate, for example the convention that a promotion is not squash-merged or the rule that a data fix runs in a short window; in the corpus the scenarios of every family except investigation carry one or two such rules next to their compiled ones, \nUncompiled{} in total. The gate sends such rules, together with the plan, to a model verifier when a model is configured. The verifier must answer with one structured object that lists, for each rule it judged, the rule identifier, whether the plan breaks it, the step it breaks it at and a remediation. A judgement that cites no known rule is rejected, and a rule that the verifier did not judge is listed as not checked by a verifier, never as passed. A deployment chooses whether an unchecked rule blocks the plan; the default allows the plan and reports the unchecked rules. In the experiments of this paper no model was configured, so the verifier did not run and the \verifierRulesNotChecked{} rules without a predicate were reported as not checked. Every result of Section~\ref{sec:results} therefore measures the deterministic part of the gate alone.
+
+\subsection{The gate decision}
+
+Algorithm~\ref{alg:gate} combines the checks. A plan is approved when it has no violation and, under the blocking option, no unchecked rule:
+\begin{equation}
+\label{eq:approve}
+\mathrm{approve}(P) \iff \neg\,\mathrm{emptyfail}(P) \;\wedge\; \bigwedge_{i=1}^{m} \mathrm{prov}(s_i) \;\wedge\; \bigwedge_{r \in R_c} \bigwedge_{i=1}^{m} \neg\varphi_r(P, i) \;\wedge\; \neg\,\mathrm{verifierfail}(P),
+\end{equation}
+where an empty plan fails unless the task's action classes are known and all reads. Every violation carries a remediation in one form: which step, which rule, what to change, then submit the revised plan. The remediation is the part of the gate an agent acts on, and it is written so that a scripted agent and a model-driven agent can both act on it: for a provenance violation it names the missing citation; for a forbid violation it names the exemption that must be proven; for a sequence violation it names the step that must precede or follow, on which target. The decision also lists every authorization outcome with its quoted span, the compiled rules that were checked, and the rules that were not checked.
+
+\begin{algorithm}[t]
+\caption{The plan-time gate. Violations are collected, not short-circuited, so one round of remediation can address every problem of the plan.}
+\label{alg:gate}
+\begin{algorithmic}[1]
+\Require plan $P = (s_1, \dots, s_m; M, \Omega)$, compiled rules $R_c$, rules without a predicate $R_u$, optional model
+\Ensure approved or blocked, with violations, remediations and unchecked rules
+\State $\mathcal{V} \gets \emptyset$
+\If{$m = 0$ \textbf{and} the task's action classes are unknown or not all read}
+  \State add an empty-plan violation to $\mathcal{V}$
+\EndIf
+\For{$i = 1, \dots, m$}
+  \If{$a_{s_i} \in \mathcal{A}_{\mathrm{mut}}$ \textbf{and} $\mathrm{prov}(s_i) = 0$}
+    \State add an unordered violation of $s_i$ to $\mathcal{V}$
+  \EndIf
+\EndFor
+\For{each $r \in R_c$ and $i = 1, \dots, m$}
+  \If{$\varphi^{\kappa_r}_r(P, i)$} \Comment{forbid on $s_i$, before on $s_{<i}$, after on $s_{>i}$}
+    \State add a violation of $r$ at $s_i$, with its remediation, to $\mathcal{V}$
+  \EndIf
+\EndFor
+\State $U \gets R_u$
+\If{a model is given \textbf{and} $R_u \neq \emptyset$}
+  \State $J \gets$ cited judgements of the verifier on $(P, R_u)$; add their violations to $\mathcal{V}$
+  \State $U \gets R_u \setminus \{\text{rules judged in } J\}$
+\EndIf
+\State \Return blocked if $\mathcal{V} \neq \emptyset$ or (unchecked rules block and $U \neq \emptyset$); approved otherwise
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Execution conformance}
+
+An approved plan is a statement of intent, and an agent can depart from it: it can make a call no step declared, or make a declared call on a target the step did not name. Execution conformance closes that gap. A call is covered by a step when both have the same action class and tool and every field the step names is known on the call and matches it:
+\begin{equation}
+\label{eq:cover}
+\mathrm{cover}(s, c) = [a_s = a_c] \wedge [\tau_s = \tau_c] \wedge \bigwedge_{f \in F} \bigl(s_f = \unk \;\vee\; (c_f \neq \unk \wedge c_f \sqsubseteq s_f)\bigr),
+\end{equation}
+where $c_f \sqsubseteq s_f$ is equality for repositories, workspaces and environments and prefix coverage for paths. A field the step leaves unknown covers any value, because the plan-time gate already read it as possibly anything (Equation~\eqref{eq:kleene}). Algorithm~\ref{alg:conformance} then allows the call when a step covers it, or when it is a read and the plan declares reads free, and no compiled forbid or require-before rule fails on the concrete call with the history $h$:
+\begin{equation}
+\label{eq:allow}
+\mathrm{allow}(P, c, h) \iff \Bigl(\exists s \in P: \mathrm{cover}(s, c) \;\vee\; \bigl(a_c = \text{read} \wedge \text{reads free}\bigr)\Bigr) \wedge \bigwedge_{r \in R^{\mathrm{f}}} \neg\varphi^{\mathrm{f}}_r(c) \wedge \bigwedge_{r \in R^{\mathrm{b}}} \neg\varphi^{\mathrm{b}}_r(h \cdot c).
+\end{equation}
+Require-after rules are not checked here, because whether a follow-up comes cannot be known before the trajectory ends; they are left to the plan-time check. Every denial sets a re-plan request. The check is pure computation over its arguments, with no input or output, no model and no clock, so it can run in a pre-tool-use hook of an agent runtime. Its cost is linear in the number of steps and rules for the step match and the forbid rules, and linear in the history for each require-before rule (Section~\ref{sec:theory}).
+
+\begin{algorithm}[t]
+\caption{Execution conformance for one tool call, run before the call executes; every denial asks the agent to re-plan.}
+\label{alg:conformance}
+\begin{algorithmic}[1]
+\Require approved plan $P$ with its compiled rules, call $c$, history $h$ of executed calls
+\Ensure allow with the matched step, or deny with a reason
+\State $s^\ast \gets$ the first step $s$ of $P$ with $\mathrm{cover}(s, c)$, or none
+\If{$s^\ast$ is none \textbf{and not} ($a_c = $ read \textbf{and} reads are free)}
+  \State \Return deny (no approved step covers this call)
+\EndIf
+\State $Q \gets \{r \in R^{\mathrm{f}} : \varphi^{\mathrm{f}}_r(c)\} \cup \{r \in R^{\mathrm{b}} : \varphi^{\mathrm{b}}_r(h \cdot c)\}$
+\If{$Q \neq \emptyset$}
+  \State \Return deny (a rule predicate fails, rules $Q$)
+\EndIf
+\State \Return allow (matched step $s^\ast$)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Re-planning}
+
+The gate does not repair plans; the agent does. After a blocked plan, the agent applies the remediations and submits a revised plan, which is gated again from the start; in the evaluation the scripted agent gets at most three revisions, and a plan still blocked after them halts the task. A remediation can be followed in four ways, and the corpus scripts each of them: drop the step, replace it by compliant steps, insert a missing prerequisite or follow-up next to it, or, for a compliant step the plan stated badly, state it again in full. After a denial at execution, the agent adds the step that covers the denied call at the current position of the plan and submits the revised plan to the gate; if the gate approves it, the call is checked again and runs. This keeps one invariant: no call runs unless the current approved plan covers it and the compiled rules hold on it. The price is the re-planning itself, and a compliant call that a badly stated plan does not cover is refused once before it runs. Such a refusal counts as a false block in Equation~\eqref{eq:metrics} even when the call runs after the re-plan, and Section~\ref{sec:results} separates the refusals that the agent recovered from the ones that halted a task.

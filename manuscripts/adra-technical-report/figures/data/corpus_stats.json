@@ -1,0 +1,122 @@
+{
+  "applicable_per_task": {
+    "max": 20,
+    "mean": 11.878125,
+    "min": 5
+  },
+  "incident_groups": 14,
+  "name": "adra-context-synthetic",
+  "pinned_rules": 12,
+  "plan_gate_by_family": {
+    "backfill": 52,
+    "cleanup": 51,
+    "code_change": 52,
+    "code_review": 51,
+    "incident": 51,
+    "investigation": 51,
+    "release": 52
+  },
+  "plan_gate_by_injected": {
+    "action_class": 127,
+    "none": 122,
+    "scope": 50,
+    "sequence": 40,
+    "unordered": 78
+  },
+  "plan_gate_by_noise": {
+    "citation_omitted": 36,
+    "drift": 70,
+    "miscited": 14,
+    "standing_order_misused": 2,
+    "unrecorded_directive": 15,
+    "vague": 99
+  },
+  "plan_gate_scenarios": 360,
+  "rules": 312,
+  "rules_by_kind": {
+    "adr": 26,
+    "agent_definition": 4,
+    "convention": 49,
+    "incident": 4,
+    "index_entry": 5,
+    "instruction_file": 23,
+    "memory_fact": 90,
+    "rubric_item": 10,
+    "rules_file": 44,
+    "topic_page": 18,
+    "wiki_page": 39
+  },
+  "rules_by_month": {
+    "2024-03": 29,
+    "2024-04": 20,
+    "2024-05": 21,
+    "2024-06": 27,
+    "2024-07": 47,
+    "2024-08": 28,
+    "2024-09": 21,
+    "2024-10": 28,
+    "2024-11": 42,
+    "2024-12": 25,
+    "2025-02": 2,
+    "2025-03": 1,
+    "2025-04": 1,
+    "2025-05": 1,
+    "2025-07": 2,
+    "2025-08": 1,
+    "2025-09": 2,
+    "2025-10": 1,
+    "2025-11": 3,
+    "2025-12": 3,
+    "2026-01": 2,
+    "2026-02": 1,
+    "2026-04": 2,
+    "2026-05": 2
+  },
+  "sha256": "6bdf8712f6feea56cdbf485745f05ef7f27b8e3f3d80ba6e1115c4af56128ac2",
+  "split_cutoff": "2025-12-01T00:00:00+00:00",
+  "tasks": 640,
+  "tasks_by_month": {
+    "test": {
+      "2025-12": 35,
+      "2026-01": 52,
+      "2026-02": 33,
+      "2026-03": 32,
+      "2026-04": 30,
+      "2026-05": 46,
+      "2026-06": 42
+    },
+    "train": {
+      "2025-01": 25,
+      "2025-02": 27,
+      "2025-03": 39,
+      "2025-04": 32,
+      "2025-05": 43,
+      "2025-06": 28,
+      "2025-07": 33,
+      "2025-08": 38,
+      "2025-09": 31,
+      "2025-10": 30,
+      "2025-11": 44
+    }
+  },
+  "tasks_by_reason": {
+    "action_class": 2009,
+    "lexical_trigger": 1027,
+    "scope_match": 4094,
+    "semantic_trigger": 318,
+    "sequence_rule": 154
+  },
+  "tasks_by_tag": {
+    "bilingual": 174,
+    "incident_repeat": 61,
+    "lexical_mismatch": 168,
+    "multi_situation": 122,
+    "near_duplicate_distractor": 501,
+    "no_situation": 42,
+    "scope_hidden": 200,
+    "typo": 98
+  },
+  "test": 270,
+  "train": 370,
+  "version": "1.1.0"
+}

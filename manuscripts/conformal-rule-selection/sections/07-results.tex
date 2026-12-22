@@ -1,0 +1,141 @@
+\section{Results}\label{sec:results}
+
+Every interval below is a paired percentile bootstrap 95\,\% interval over the 270 test tasks (2{,}000 resamples, seed 17) unless the text says otherwise. Table~\ref{tab:predictions} summarizes the outcome of each prediction and question before the details.
+
+\begin{table}[t]
+\centering
+\caption{Predictions fixed before the runs and questions added after them, with the measured value and the outcome. P1 and P2 are evaluated by the harness on every run; Q1 compares the threshold with a fixed-depth cut of the same scope-gated ranking at the same mean tokens; Q2 uses random grouped splits.}
+\label{tab:predictions}
+\small
+\input{figures/generated/tab-predictions.tex}
+\end{table}
+
+\subsection{Calibration and held-out recall}
+
+Figure~\ref{fig:risk-curve} shows the corrected risk \eqref{eq:corrected} of the 370 calibration tasks against the score threshold. The mandatory sets alone miss 0.599 of the applicable units; the risk falls as the threshold drops and reaches zero at the full pool. The calibrated thresholds sit where the curve crosses each target: $\hat t=0.006803$ at $\alpha=0.05$, $0.0078125$ at $\alpha=0.1$ and $0.010204$ at $\alpha=0.2$, with corrected risk 0.0985 and empirical risk 0.0961 at $\alpha=0.1$. Every one of these values is a fused score of the form $1/(60+r)$, the score of a unit ranked $r$-th by one component only, with $r=87$, 68 and 38. Section~\ref{sec:discussion} returns to this fact.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-risk-curve.pdf}
+\caption{Corrected and empirical risk of the 370 calibration tasks against the score threshold of the scope-gated hybrid ranking (log scale, the set grows to the right). The two curves nearly coincide at $n=370$. Circles mark the calibrated thresholds at $\alpha=0.05$, 0.1 and 0.2; each equals the score $1/(60+r)$ of a unit ranked $r$-th by a single component.}
+\label{fig:risk-curve}
+\end{figure}
+
+Table~\ref{tab:conformal} gives the held-out results. At $\alpha=0.1$ the conformal set reaches a test recall of 0.886 [0.870, 0.902] with 79.1 units and 5{,}780 mean tokens. The point estimate is 0.014 below the target 0.9, and the target lies inside its interval. The prediction P1 asks for at least $0.9-h=0.864$ and \textbf{held}. The cold-start tasks, whose applicable rules include one created after the cutoff, reach 0.904 [0.865, 0.939]. At $\alpha=0.05$ the recall is 0.941 [0.928, 0.953] at 6{,}765 tokens and at $\alpha=0.2$ it is 0.792 [0.773, 0.811] at 4{,}143 tokens. Every arm lies below its target $1-\alpha$ and above its lower limit $1-\alpha-h$.
+
+\begin{table}[t]
+\centering
+\caption{Conformal arms on the test side (270 tasks) and the cold-start subset (28 tasks): calibration size, threshold, recall with 95\,\% bootstrap interval, the lower limit of prediction P1, mean tokens and units. The window arm calibrates on the 201 tasks of the last 180 days before the cutoff.}
+\label{tab:conformal}
+\small
+\resizebox{\textwidth}{!}{\input{figures/generated/tab-conformal.tex}}
+\end{table}
+
+\subsection{Comparison at matched tokens}
+
+Table~\ref{tab:retrieval} gives the compared methods under the harness's token limits, and Figure~\ref{fig:recall-tokens} places the conformal sets on the recall and token curves of the rankings. Without the scope layer, hybrid retrieval reaches 0.314 [0.293, 0.337] at 4{,}000 tokens and BM25 0.257 [0.233, 0.281]; with it, the same retrievers reach 0.801 [0.782, 0.821] and 0.624 [0.601, 0.648]. The scope table alone reaches 0.791 [0.766, 0.816], and the static set 0.565 [0.547, 0.583] whatever the limit.
+
+\begin{table}[t]
+\centering
+\caption{Compared retrieval methods on the test side at the harness's token limits of 4{,}000 and 8{,}000 tokens, with 95\,\% bootstrap intervals, mean tokens at 4{,}000 and the reciprocal rank of the first trigger-applicable unit. The listwise reranker did not run and has no row.}
+\label{tab:retrieval}
+\small
+\resizebox{\textwidth}{!}{\input{figures/generated/tab-retrieval.tex}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-recall-tokens.pdf}
+\caption{Held-out recall against mean tokens on the test side. Lines are rankings cut at a global depth $k$ from 0 to 160; markers are the conformal sets with 95\,\% bootstrap intervals on both axes. The sets lie on the curve of the scope-gated hybrid ranking, far above the ranking without the scope layer.}
+\label{fig:recall-tokens}
+\end{figure}
+
+Table~\ref{tab:matched} gives the matched comparisons \eqref{eq:matched}. Against hybrid retrieval without the scope layer, cut at $k^\ast=77$ to the same 5{,}780 mean tokens, the conformal set at $\alpha=0.1$ gains 0.524 [0.503, 0.544]. Prediction P2 asks for at least 0.10 with an interval that excludes zero and \textbf{held}; the gain is of the same size at every $\alpha$ and with both weightings. Against the scope-gated hybrid ranking cut at $k^\ast=74$, the difference is $-0.0060$ [$-0.0119$, $+0.0001$]: the threshold does not improve recall over a fixed depth that spends the same tokens, and the point estimate favours the fixed depth. Question Q1 is answered with \textbf{no gain}. The same comparison gives $-0.0056$ [$-0.0110$, $-0.0002$] at $\alpha=0.05$, $-0.0082$ [$-0.0180$, $+0.0016$] at $\alpha=0.2$, and $-0.0081$ and $-0.0075$ with recency and window weights, both with intervals below zero. Over the 32 targets of experiment E1 the difference is negative at 31, its interval excludes zero on the negative side at 13 (the largest gap is $-0.0286$ [$-0.0450$, $-0.0132$] at $\alpha=0.35$), and it is positive only at $\alpha=0.5$, $+0.0140$ [$+0.0074$, $+0.0203$], where the fixed depth is three candidates.
+
+\begin{table}[t]
+\centering
+\caption{Recall of each conformal arm against the hybrid ranking with and without the scope layer, each cut at the deepest global depth $k^\ast$ whose mean tokens stay within the arm's mean tokens; paired bootstrap 95\,\% interval of the recall difference (conformal minus ranking).}
+\label{tab:matched}
+\small
+\resizebox{\textwidth}{!}{\input{figures/generated/tab-matched.tex}}
+\end{table}
+
+\subsection{Sensitivity to the target and to the calibration size}
+
+Experiment E1 runs 32 values of $\alpha$, and Figure~\ref{fig:alpha-sweep} plots the 29 of them from 0.02 to 0.30; the other three are 0.35, 0.40 and 0.50. The recall follows $1-\alpha$ closely: at every one of the 32 levels it lies below the target by 0.005 to 0.018 and above the lower limit $1-\alpha-h$. The 28 cold-start tasks lie above the test curve at every level except $\alpha=0.03$, with intervals more than twice as wide (0.865 to 0.939 at $\alpha=0.1$, against 0.870 to 0.902 for the test side); on this corpus the rules created after the cutoff are not harder to select than the older ones.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-alpha-sweep.pdf}
+\caption{Held-out recall against the target $1-\alpha$ for the 29 values of $\alpha$ from 0.02 to 0.30 in steps of 0.01, with 95\,\% bootstrap intervals on the 270 test tasks. The shaded band runs from the lower limit $1-\alpha-h$ of prediction P1 to the target; crosses are the 28 cold-start tasks.}
+\label{fig:alpha-sweep}
+\end{figure}
+
+Figure~\ref{fig:calibration-size} and Table~\ref{tab:calsize} show the effect of calibration size (E2). Below $n_{\min}=9$ the method returns the full pool (recall 1.000, 8{,}613 tokens). At $n=9$ the mean recall is 0.978 (standard deviation 0.019 over 500 draws) for 7{,}695 tokens; it falls to 0.902 (0.016) at $n=50$, 0.893 (0.011) at $n=100$ and 0.886 (0.003) at $n=300$, where the token cost has settled at 5{,}790. Small calibrations are conservative: the corrected risk adds $1/(n+1)$ to the empirical risk, so the set is larger than needed and the recall overshoots the target. As $n$ grows the overshoot disappears and the recall converges to the value of the full calibration side, 0.886, which is below the target. Calibration size does not explain the shortfall. The random grouped splits (E2b, question Q2) do: with the same test size and tasks drawn without regard to time, the mean recall over 200 splits is 0.9036 with standard deviation 0.0107 and standard error 0.0008, and 36\,\% of the splits fall below 0.9. Under exchangeability the guarantee holds on average, as Theorem~\ref{thm:crc} says; on the temporal split the recall is 0.017 lower, which is the measured cost of drift on this corpus.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-calibration-size.pdf}
+\caption{Held-out recall (left) and mean tokens (right) at $\alpha=0.1$ against the calibration size, over 500 random calibration subsets of each size drawn from the 370 calibration tasks. Bands are percentile ranges over draws. The dotted line marks the mean recall over 200 random grouped splits, and the dashed line on the right the full pool used below $n=9$.}
+\label{fig:calibration-size}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Calibration size at $\alpha=0.1$: threshold outcome, mean recall with standard deviation and 5th to 95th percentiles over draws, share of draws with recall at least 0.9, and mean tokens. Below $n=9$ no threshold is feasible and the full pool is returned.}
+\label{tab:calsize}
+\small
+\input{figures/generated/tab-calsize.tex}
+\end{table}
+
+\subsection{Per-task behaviour}
+
+The guarantee is marginal, and Figure~\ref{fig:per-task} shows what that means per task (E3). At $\alpha=0.1$, 40.4\,\% of the test tasks lose no applicable rule, 41.5\,\% lose more than 10\,\% of them, 14.4\,\% more than a quarter and 1.1\,\% more than half. The fixed-depth cut at $k^\ast=74$ has nearly the same distribution. The set size varies from 70 to 167 units across tasks, but the size is unrelated to the task's recall (correlation 0.019). By tag, the threshold and the fixed depth differ significantly only on bilingual tasks, $-0.016$ [$-0.027$, $-0.005$], and on tasks with a lexical mismatch, $-0.017$ [$-0.027$, $-0.007$]; every other tag's interval contains zero. By reason, the semantic-trigger units are found least often, 0.834 [0.769, 0.901] against 0.858 [0.795, 0.919] for the fixed depth, and the lexical-trigger units most often, 0.974 [0.956, 0.989].
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-per-task.pdf}
+\caption{Empirical distribution of the missed fraction of the applicable rules of each test task at $\alpha=0.1$, for the conformal set and for the scope-gated ranking cut at the same mean tokens. Under exchangeability the guarantee would bound the mean, here 0.114, not the loss of each task; four in ten tasks miss more than $\alpha$.}
+\label{fig:per-task}
+\end{figure}
+
+\subsection{Drift and weighting}
+
+Figure~\ref{fig:drift} gives the recall by month after the cutoff (E7) and, for reference, the in-sample recall of the calibration side by quarter. Before the cutoff the recall per quarter lies between 0.895 [0.862, 0.927] and 0.914 [0.887, 0.938]. After it, the monthly recall without weights ranges from 0.873 [0.830, 0.914] in February 2026 to 0.912 [0.870, 0.948] in April 2026, with no trend over the seven months; every monthly interval contains 0.9. Recency weights raise the recall in every month, by 0.004 to 0.024, and the window by at most 0.006. Paired over the test side, recency weights add 0.0106 [0.0069, 0.0145] recall for 175 [168, 182] more tokens, and the window adds 0.0022 [0.0008, 0.0041] for 58 [55, 62] tokens. At matched tokens neither weighting beats the fixed depth (Table~\ref{tab:matched}): the weights buy recall by enlarging the set, at the rate of the ranking curve.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-drift.pdf}
+\caption{Recall at $\alpha=0.1$ by month on the test side under three calibration weightings, with 95\,\% bootstrap intervals, and the in-sample recall of the calibration side by quarter before the cutoff. The dashed line is the target 0.9; no monthly trend is visible after the cutoff.}
+\label{fig:drift}
+\end{figure}
+
+\subsection{Preflight}
+
+Figure~\ref{fig:preflight} shows the preflight outcomes of each conformal arm at the two limits of the harness. At 8{,}000 tokens the set at $\alpha=0.1$ fits in 257 of 270 tasks, needs a split in 11 and is compressed in 2. At 4{,}000 tokens it fits in none, is compressed in 257 and needs a split in 13; no task escalates at either limit. Figure~\ref{fig:truncation} compares the preflight with truncation (E6), which delivers $M(x)$ and then the members in score order while they fit. Truncation silently drops at least one applicable rule of the set in 158 of 270 tasks at 4{,}000 tokens and in 11 at 6{,}000, and its recall at 4{,}000 tokens is 0.800 [0.781, 0.820]. The preflight delivers fewer rules in full text at that limit, 0.392, because it compresses instead of cutting, but 0.872 [0.852, 0.892] of the applicable rules are present in full text or as a statement line, and every shortfall carries a recorded outcome. The comparison is not one-sided. At 1{,}000 tokens no compressed form fits, the preflight escalates all 270 tasks and delivers only $M(x)$ (recall 0.392), while truncation still delivers 0.583; and at 6{,}000 tokens, where 30 tasks need a split and receive $M(x)$ alone, truncation's 0.881 exceeds the preflight's 0.839. In both cases the preflight trades delivered recall for an explicit outcome.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-preflight.pdf}
+\caption{Preflight outcomes of the 270 test tasks for each conformal arm at the token limits of 4{,}000 and 8{,}000. Hatching marks the tasks that need a split; no task escalates at these limits. Counts below ten are not printed.}
+\label{fig:preflight}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig-truncation.pdf}
+\caption{Truncation against the preflight at $\alpha=0.1$ for token limits from 1{,}000 to 8{,}000. Left: recall delivered by truncation, recall present in the preflight's output in full text or as statement lines, and recall in full text only. Right: test tasks in which truncation drops an applicable rule of the set without a record.}
+\label{fig:truncation}
+\end{figure}
+
+\subsection{Choice of base scorer}
+
+The threshold needs a base score that ranks applicable units high. Table~\ref{tab:base} calibrates it on four base scorers with the scope layer (E5). On the hybrid score it is calibrated at every target. On BM25 and on the static set it is infeasible at every target: their scores leave applicable units unranked, the corrected risk never reaches $\alpha$ at a finite score, and the method returns the full pool, recall 1.000 at 8{,}613 tokens. The scope table's reciprocal-rank score is infeasible at $\alpha=0.05$ and 0.1 and calibrated at 0.2, where it gives 0.783 [0.758, 0.807] at 3{,}469 tokens. The infeasible outcome is the guarantee doing its job, since a full pool meets any target, but it is also a warning: a weak base scorer turns the threshold into the whole pool.
+
+\begin{table}[t]
+\centering
+\caption{The threshold calibrated on four base scorers, each with the scope layer: score read, target, threshold outcome, threshold, test recall with 95\,\% bootstrap interval and mean tokens. Infeasible outcomes return the full pool of 8{,}613 mean tokens.}
+\label{tab:base}
+\small
+\resizebox{\textwidth}{!}{\input{figures/generated/tab-base.tex}}
+\end{table}

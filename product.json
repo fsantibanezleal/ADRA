@@ -10,7 +10,9 @@
   "license": "Apache-2.0",
   "holder": "Felipe Santibáñez-Leal",
   "year": 2026,
-  "method_packages": ["adra"],
+  "method_packages": [
+    "adra"
+  ],
   "pipeline_stage_sources": {
     "intake": "adra/run.py",
     "plan": "adra/run.py",
@@ -61,5 +63,32 @@
     "adra.context.plan_gate.arms.run_post_draft_critic",
     "adra.context.plan_gate.arms.render_trajectory",
     "adra.context.plan_gate.scenarios.load_scenarios"
+  ],
+  "manuscripts": [
+    {
+      "kind": "technical-report",
+      "concept_doi": "10.5281/zenodo.25509740",
+      "title": "ADRA: grounded review runs and rule assembly for engineering agents, with conformal rule selection meeting its held-out recall floor and a plan-first rule gate that cuts violations but exceeds its false-block limit",
+      "version": "0.09.000",
+      "covers": []
+    },
+    {
+      "kind": "manuscript",
+      "concept_doi": "10.5281/zenodo.25509747",
+      "title": "Scope-gated conformal rule selection with a fail-closed budget preflight: the scope layer carries the recall gain and the calibrated threshold sets the operating point",
+      "version": "0.01",
+      "covers": [
+        "BS-1"
+      ]
+    },
+    {
+      "kind": "manuscript",
+      "concept_doi": "10.5281/zenodo.25509768",
+      "title": "A plan-first rule gate with order provenance for coding agents: 86 % fewer executed violations than per-call runtime rules on a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit, caused by plan declaration errors",
+      "version": "0.01",
+      "covers": [
+        "BS-2"
+      ]
+    }
   ]
 }

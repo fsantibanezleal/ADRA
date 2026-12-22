@@ -1,0 +1,40 @@
+\documentclass[11pt]{article}
+\newcommand{\doctype}{Preprint}
+\newcommand{\docversion}{v0.01}
+\newcommand{\docdate}{21 December 2026}
+\newcommand{\versiondoi}{10.5281/zenodo.25509748}
+\newcommand{\conceptdoi}{10.5281/zenodo.25509747}
+\newcommand{\docrepo}{github.com/fsantibanezleal/ADRA}
+\newcommand{\docscope}{ADRA: rule context assembly for coding agents}
+\newcommand{\shorttitle}{Scope-gated conformal rule selection}
+\input{../shared/base.tex}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Tok}{T}
+\newcommand{\hatt}{\hat{t}}
+\newcommand{\Lfull}{L^{\mathrm{full}}}
+\title{Scope-gated conformal rule selection with a fail-closed budget preflight: the scope layer carries the recall gain and the calibrated threshold sets the operating point}
+\author{Felipe Santib\'a\~nez-Leal\,\orcidlink{0000-0002-0150-3246}}
+\date{\docdate}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\headerblock
+\input{sections/00-abstract.tex}
+
+\input{sections/01-introduction.tex}
+\input{sections/02-related-work.tex}
+\input{sections/03-problem.tex}
+\input{sections/04-method.tex}
+\input{sections/05-theory.tex}
+\input{sections/06-design.tex}
+\input{sections/07-results.tex}
+\input{sections/08-ablation.tex}
+\input{sections/09-discussion.tex}
+\input{sections/10-limitations.tex}
+\input{sections/11-reproducibility.tex}
+\input{sections/12-conclusions.tex}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

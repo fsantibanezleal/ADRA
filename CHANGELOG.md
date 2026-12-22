@@ -6,6 +6,21 @@ Stays `0.x` while connectors are partly untested-live.
 
 ## [Unreleased]
 
+### Added
+- **Manuscripts** (issue 53), in LaTeX at the CAOS manuscript content bar, each with its
+  bibliography, `coverage.json` and the committed scripts that generate every figure and table
+  from the public corpus and the committed results: the technical report
+  (`manuscripts/adra-technical-report/`, every method and contract of the product), the paper
+  on scope-gated conformal rule selection (`manuscripts/conformal-rule-selection/`) and the
+  paper on the plan-first rule gate (`manuscripts/plan-first-rule-gate/`). The shared LaTeX
+  base and the manuscript gates (`scripts/check_manuscripts.py`,
+  `scripts/check_manuscript_depth.py`) come from the CAOS product template; `product.json`
+  declares the three documents and the README gains a "Manuscripts" section. After an
+  independent review in three rounds, all three are published on Zenodo: the technical report
+  v0.09.000 (concept DOI 10.5281/zenodo.25509740) and the two papers v0.01 (10.5281/zenodo.25509747
+  and 10.5281/zenodo.25509768). The papers state the false-block rate with the harness caveat of
+  issue 60.
+
 ## [0.09.000] · 2026-12-21
 
 ### Added

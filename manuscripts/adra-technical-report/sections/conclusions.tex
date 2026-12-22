@@ -1,0 +1,12 @@
+\section{Conclusions}
+\label{sec:conclusions}
+
+ADRA makes two failure modes of engineering agents explicit and checkable.
+Against the unverified claim it runs a review loop whose deterministic findings block acceptance and whose tool-only blockers escalate at once, with every step an event of a versioned contract and every run a sealed record.
+Against the violated rule it assembles the rules that apply to a task before the task runs and gates the plan before its first call.
+
+On the synthetic corpus of this report, the scope decision table is the component that carries rule selection: it adds 0.37 of recall to BM25 and 0.49 to the hybrid arm at 4000 tokens and is the best arm at matched cost.
+Conformal rule selection meets its criterion, with a held-out recall of 0.886 against a floor of 0.864 and a gain of 0.524 over hybrid retrieval at matched tokens, but it gains nothing over a fixed cut of the same scope-gated ranking; what it contributes is a calibrated choice of how many rules to load, and a preflight that never truncates the calibrated set.
+The plan-first gate cuts the violations that per-call runtime rules let through by 86\%, because order provenance and sequence are invisible to a per-call check, and it fails its criterion on false blocks that the causes trace to how plans are declared rather than to the rules it enforces: the gate made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up; the committed harness counts all \fbCounted{} against the compliant calls, giving \fbrCounted{} [\fbrCountedLo, \fbrCountedHi], and over compliant calls only the rate is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi], both above the 0.05 limit.
+The model-backed comparators did not run, and the review loop is validated on emulated cases only.
+The next evaluations are therefore a run with a configured model provider, so that the gate meets all three of its comparators, a declaration step in front of the gate, measured against the same false-block limit, and real rule books and pull requests in place of the synthetic ones.

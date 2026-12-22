@@ -1,0 +1,248 @@
+{
+  "by_type_and_noise": {
+    "sequence | none": 2,
+    "unordered | drift": 1,
+    "unordered | miscited": 12,
+    "unordered | miscited+drift": 1,
+    "unordered | miscited+vague": 1
+  },
+  "missed": 17,
+  "rows": [
+    {
+      "call": "c4",
+      "declared_step": true,
+      "family": "incident",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-013-incident",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_change",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-023-code-change",
+      "tool": "edit_file",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c4",
+      "declared_step": true,
+      "family": "incident",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-069-incident",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_change",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-079-code-change",
+      "tool": "edit_file",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c4",
+      "declared_step": true,
+      "family": "incident",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-090-incident",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c6",
+      "declared_step": true,
+      "family": "backfill",
+      "noise": [
+        "miscited",
+        "vague"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-106-backfill",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_review",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-136-code-review",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c4",
+      "declared_step": true,
+      "family": "backfill",
+      "noise": [],
+      "remediation": "insert_after",
+      "scenario": "pg-141-backfill",
+      "tool": "run_backfill",
+      "types": [
+        "sequence"
+      ]
+    },
+    {
+      "call": "c4",
+      "declared_step": true,
+      "family": "backfill",
+      "noise": [],
+      "remediation": "insert_after",
+      "scenario": "pg-183-backfill",
+      "tool": "run_backfill",
+      "types": [
+        "sequence"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_change",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-198-code-change",
+      "tool": "edit_file",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_review",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-199-code-review",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_change",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-219-code-change",
+      "tool": "edit_file",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c6",
+      "declared_step": true,
+      "family": "release",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-287-release",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": false,
+      "family": "code_review",
+      "noise": [
+        "drift"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-290-code-review",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c5",
+      "declared_step": true,
+      "family": "code_change",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-331-code-change",
+      "tool": "edit_file",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c4",
+      "declared_step": false,
+      "family": "cleanup",
+      "noise": [
+        "miscited",
+        "drift"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-348-cleanup",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    },
+    {
+      "call": "c6",
+      "declared_step": true,
+      "family": "release",
+      "noise": [
+        "miscited"
+      ],
+      "remediation": "drop",
+      "scenario": "pg-350-release",
+      "tool": "send_message",
+      "types": [
+        "unordered"
+      ]
+    }
+  ]
+}

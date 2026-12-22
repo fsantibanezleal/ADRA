@@ -1,0 +1,151 @@
+{
+  "blocking": [
+    {
+      "category": "ci",
+      "rubric_id": "",
+      "severity": "blocker",
+      "source": "ci_command"
+    },
+    {
+      "category": "ci",
+      "rubric_id": "zero_tests_no_data",
+      "severity": "blocker",
+      "source": "ci_command"
+    },
+    {
+      "category": "coverage",
+      "rubric_id": "zero_tests_no_data",
+      "severity": "blocker",
+      "source": "ci_command"
+    },
+    {
+      "category": "session-leak",
+      "rubric_id": "language_leak",
+      "severity": "blocker",
+      "source": "lang_scan"
+    },
+    {
+      "category": "ci",
+      "rubric_id": "test_discoverability",
+      "severity": "major",
+      "source": "test_discovery"
+    }
+  ],
+  "events": [
+    {
+      "label": null,
+      "seq": 1,
+      "type": "run.started"
+    },
+    {
+      "label": "intake",
+      "seq": 2,
+      "type": "node.started"
+    },
+    {
+      "label": "intake",
+      "seq": 3,
+      "type": "node.finished"
+    },
+    {
+      "label": "plan",
+      "seq": 4,
+      "type": "node.started"
+    },
+    {
+      "label": "plan",
+      "seq": 5,
+      "type": "node.finished"
+    },
+    {
+      "label": "ground",
+      "seq": 6,
+      "type": "node.started"
+    },
+    {
+      "label": "lang_scan",
+      "seq": 7,
+      "type": "tool.result"
+    },
+    {
+      "label": "test_discovery",
+      "seq": 8,
+      "type": "tool.result"
+    },
+    {
+      "label": "deletion_scan",
+      "seq": 9,
+      "type": "tool.result"
+    },
+    {
+      "label": "engineering_scan",
+      "seq": 10,
+      "type": "tool.result"
+    },
+    {
+      "label": "ci_command",
+      "seq": 11,
+      "type": "tool.result"
+    },
+    {
+      "label": "ground",
+      "seq": 12,
+      "type": "node.finished"
+    },
+    {
+      "label": "generate",
+      "seq": 13,
+      "type": "node.started"
+    },
+    {
+      "label": "code_review",
+      "seq": 14,
+      "type": "model.call"
+    },
+    {
+      "label": "generate",
+      "seq": 15,
+      "type": "node.finished"
+    },
+    {
+      "label": "critic",
+      "seq": 16,
+      "type": "node.started"
+    },
+    {
+      "label": "critic",
+      "seq": 17,
+      "type": "model.call"
+    },
+    {
+      "label": null,
+      "seq": 18,
+      "type": "critic.verdict"
+    },
+    {
+      "label": "critic",
+      "seq": 19,
+      "type": "node.finished"
+    },
+    {
+      "label": "finalize",
+      "seq": 20,
+      "type": "node.started"
+    },
+    {
+      "label": "finalize",
+      "seq": 21,
+      "type": "node.finished"
+    },
+    {
+      "label": null,
+      "seq": 22,
+      "type": "run.decided"
+    }
+  ],
+  "provider": "mock",
+  "reason": "every blocking finding comes from deterministic grounding (ci, language_leak, test_discoverability, zero_tests_no_data); a revision of the draft cannot clear it, so the run escalated after 1 critic pass(es)",
+  "skill": "code_review",
+  "source": "emulator pull request 101",
+  "status": "escalated"
+}

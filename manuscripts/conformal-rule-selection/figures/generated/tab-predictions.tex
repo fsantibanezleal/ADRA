@@ -1,0 +1,11 @@
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{4.3cm}l@{}}
+\toprule
+Id & Prediction or question & Measured & Outcome \\
+\midrule
+P1 & recall at $\alpha=0.1$ at least $0.9-h$ & 0.886 [0.870, 0.902]; $0.9-h=0.864$ & held \\
+P2a & gain over hybrid RRF at matched tokens at least 0.10 & 0.524 & held \\
+P2b & its 95 \% interval excludes 0 & [0.503, 0.544] & held \\
+Q1 & gain over the scope-gated ranking at matched tokens & $-$0.0060 [$-$0.0119, +0.0001] & no gain resolved \\
+Q2 & mean recall over 200 random grouped splits & 0.9036 $\pm$ 0.0008 (s.e.) & at least 0.9 \\
+\bottomrule
+\end{tabular}

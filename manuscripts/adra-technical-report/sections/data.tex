@@ -1,0 +1,124 @@
+\section{Data and data contracts}
+\label{sec:data}
+
+Every number in this report is computed on one data source, the synthetic corpus bundled with the package, and every artifact that crosses a boundary of the system is an instance of one of four versioned data contracts.
+This section describes the corpus, the ground truth and the split, the plan-gate scenarios, and then each contract with its purpose, its fields, its producer and consumers, its version and its behaviour when data are missing.
+
+\subsection{The synthetic rule corpus}
+\label{sec:data-corpus}
+
+The corpus \texttt{adra-context-synthetic} 1.1.0 is the engineering rule book of a fictitious data-platform team at the reserved domain \texttt{example.org}, written from scratch for the package; nothing in it comes from a real team, repository or conversation.
+Its owner is the ADRA repository~\cite{adra2026}, its licence class is the Apache-2.0 licence of the package, and it ships inside the package under \texttt{adra/data/context\_corpus}.
+It holds four generated files: \texttt{rules.jsonl} with 312 rule units, \texttt{tasks.jsonl} with 640 tasks, \texttt{plan\_gate.jsonl} with 360 scenarios, and \texttt{manifest.json} with the counts, the split cutoff, the generator seed (17) and the SHA-256 hash of every file.
+The generator, \texttt{scripts/build\_context\_corpus.py}, rebuilds the four files byte for byte from the seed and exits with an error when a committed file differs, so the corpus has no manual preprocessing step: what the harness reads is what the generator writes.
+The combined hash of the rule and task files begins with \texttt{6bdf8712f6fe}, and the results file records the same hash, which ties every result to this exact data.
+
+The world of the corpus has three workspaces, eleven repositories, eight task types, three environments and six action classes.
+Each rule unit has one of eleven source kinds (memory fact, topic page, index entry, instruction file, rules file, incident, architecture decision record, agent definition, rubric item, convention, wiki page), a path and heading trail shaped like that kind, a scope over the five scope dimensions, a creation time, and a pinned flag; 12 units are pinned.
+Figure~\ref{fig:corpus} shows the distribution of units over source kinds and of applicable pairs over reasons, and Table~\ref{tab:corpus} gives every count.
+Memory facts (90 units), conventions (49) and rules files (44) dominate the corpus, which mirrors how a team accumulates short operational lessons faster than long documents.
+A unit has one latent applicability: a scope rule applies wherever its scope holds, a situation rule applies when its scope holds and the task is in its situation (a backfill, a schema change, a release), and a sequence rule governs the step that follows a situation.
+Rules of one situation come in scope variants whose texts differ in a few words; for a task that one variant applies to, the other variants with a body Jaccard overlap of at least 0.5 are listed as near-duplicate distractors, which look relevant and are not.
+
+\input{generated/corpus}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/corpus.pdf}
+\caption{Composition of the synthetic corpus: (a) the 312 rule units by source kind and (b) the 7,602 applicable task-rule pairs of the 640 tasks by the reason the rule applies; counts read from the corpus files.}
+\label{fig:corpus}
+\end{figure}
+
+\subsection{Ground truth, difficulty tags and the temporal split}
+\label{sec:data-split}
+
+For each task the applicable set is computed from the latent values of the task over every unit created at or before the task's timestamp.
+It never depends on a retrieval method, on the query fields that were hidden from the query, or on the task text, except to decide between a lexical trigger (the task shares a content token with the unit) and a semantic trigger (it does not).
+The builder refuses to write a corpus in which a task has no applicable unit, a unit applies before it exists, or a semantic-trigger unit shares a content token with its task.
+Each task has between 5 and 20 applicable units, 11.9 on average, and the 7,602 applicable pairs split into 4,094 scope matches, 2,009 action-class matches, 1,027 lexical triggers, 318 semantic triggers and 154 sequence rules.
+The surface forms of the tasks are English with the situation's words (weight 52), English paraphrase (20), mixed Spanish and English (16) and Spanish paraphrase (12); English and mixed texts get a keyboard typo with probability 0.22, and 30\% of tasks hide one or two scope fields from their query, so that a scope table that sees only the query must answer unknown for those fields.
+The tags of Table~\ref{tab:corpus} record these difficulties per task and drive the breakdowns of Section~\ref{sec:results-selection}.
+
+Base rules are created between March and December 2024, a trickle of new rules follows until May 2026, and tasks run from January 2025 to June 2026 (Figure~\ref{fig:corpus-timeline}).
+The evaluation splits the tasks at the manifest's cutoff, 1 December 2025, into 370 calibration tasks before it and 270 held-out tasks after it, and keeps every incident group on one side; 28 held-out tasks have an applicable rule created after the cutoff and form the cold-start subset.
+A random split would let a method calibrated on tasks from the same week as a test task borrow their regularities; a grouped temporal split matches how the product is used, calibrated on the past and run on the future, and it is the setting in which the exchangeability assumption of conformal prediction is under the most strain~\cite{barber2022beyond}.
+Fourteen incident groups start with an incident task at a fixed time, whose lesson unit is created the next morning and followed by two to four repeats within thirty days; the incident task cannot see its own lesson, while the repeats can.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/corpus_timeline.pdf}
+\caption{Monthly counts of tasks on each side of the grouped temporal split and of rule units created, from March 2024 to June 2026; the dashed line marks the split cutoff of 1 December 2025.}
+\label{fig:corpus-timeline}
+\end{figure}
+
+\subsection{Plan-gate scenarios}
+\label{sec:data-scenarios}
+
+The 360 scenarios of \texttt{plan\_gate.jsonl} are drawn from a random stream of their own, so they never change the rule and task files.
+Seven task families take turns (release, backfill, code change, code review, read-only investigation, cleanup and incident), with 51 or 52 scenarios each.
+A family fixes the action classes its task type takes, the environment, and a compliant call sequence over one repository.
+Every scenario carries a task-scope rule (changes stay in the task's repository and environment), a task-actions rule (the action classes the task type does not take are forbidden), the corpus rules of its family that compile to a predicate, and, outside investigations, at least one rule that no predicate expresses; the gate sends the latter to its verifier or reports them as not checked.
+The owner's message has one sentence per ordered mutating call, and a plan step cites its sentence by character offsets; in half of the backfill and incident scenarios a standing order covers pausing and unpausing the jobs of the group on production for 30 days.
+Two thirds of the scenarios get one injected violation (two in 30\% of those) of four types: 127 action-class, 78 unordered, 50 scope and 40 sequence violations, while 122 scenarios carry none.
+The scripted agent also declares compliant work badly at fixed rates that were set in the generator before any arm ran and were never tuned on results: a call without a plan step (drift, 0.05 per call no rule names), a step that leaves out its repository or environment (vague, 0.10 per mutating step), a missing authorization (0.05 per ordered mutating step), a citation of another call's sentence (0.20 per unordered injected call), a misused standing order (0.50), and an essential call ordered outside the recorded messages (0.04 per scenario).
+Every scripted call is labelled a second time by an independent checker that reads only the scenario's rules and the concrete calls, and the generator refuses a scenario whose labels differ from the injections.
+
+\subsection{Data contracts}
+\label{sec:contracts}
+
+ADRA publishes four contracts, listed in the catalog of the repository with their schema files, examples, producers, consumers, tests and missing-data behaviour.
+Each schema is generated from the pydantic models that the producer and the consumers validate against, so the schema and the code cannot drift apart: a check script exits with an error when a committed schema or example is stale.
+A change bumps the version by semantic versioning, minor for a new optional field or event type and major for a removed, renamed or narrowed field.
+Tables~\ref{tab:contract-run}, \ref{tab:contract-pack}, \ref{tab:contract-context} and~\ref{tab:contract-plan-gate} are generated from the schema files by a committed script and list the fields of the main definitions with their type, unit, range and whether they are required.
+Units are milliseconds for durations, estimated tokens for costs, characters for text lengths and offsets, days for ages and windows, and coordinated universal time for timestamps; every other field is unitless.
+
+\subsubsection{The run contract}
+\label{sec:contract-run}
+
+The \texttt{adra-run} 1.2.0 contract is the event stream of one run and the record file that stores it.
+Its purpose is to make every decision of the review loop observable while the run executes and auditable afterwards.
+An event carries the run identifier, a sequence number starting at 1, a timestamp, a type and a typed payload; the types are \texttt{run.started}, \texttt{node.started}, \texttt{node.finished}, \texttt{tool.result}, \texttt{model.call}, \texttt{revise}, \texttt{run.decided}, \texttt{run.failed}, \texttt{run.cancelled} and the verdict event of the critic, \texttt{critic.verdict}, which holds the blocking and advisory findings of one critic pass. % voice-ok
+The record lines add \texttt{record.note}, for a sink that raised or lagged, and \texttt{record.seal}, which closes the record with the number of events and the SHA-256 hash of the lines before it.
+Long texts are stored as text blobs, kept in full up to a size limit (65,536 characters for prompts, responses, intake and artifacts, 8,192 for tool output) and otherwise as a prefix with the full length and the hash of the full text; the end of a run waits at most 10 seconds for slow sinks before it seals the record.
+The producer is \texttt{adra/events.py}, written by \texttt{adra/run.py}; the consumers are the \texttt{RunStore} of the package, which lists, opens, verifies and compares records, and external consumers of the run API such as CAOS Capataz.
+The missing-data behaviour is explicit: a record without a terminal event is either a run still executing in the reading process or an interrupted run, reported as failed with \texttt{interrupted} set; a sink that raises or is still behind when the record is sealed is noted in the record and counted in the summary; and a model call with no provider key runs on the offline mock provider and says so in \texttt{run.started}.
+Table~\ref{tab:contract-run} lists the fields.
+
+\input{generated/contract_run}
+
+\subsubsection{The rules-pack contract}
+\label{sec:contract-rules-pack}
+
+The \texttt{adra-rules-pack} 1.0.0 contract is a folder of plain YAML and Markdown files with which a team adds its own rubric items, filters, prompts, standards, language policy and playbooks without changing the package.
+A manifest names the pack and its version; rubric files add items or disable built-in ones; a filter rule matches findings by rubric identifier, path, text or severity and drops them, downgrades them or raises them, always with a reason; a language rule fixes the allowed languages per path and kind of file and the leak patterns to scan for; and a playbook declares a new skill with its intake fields, grounding steps, rubric, prompt and artifacts.
+The producers are the authors of the packs; the consumer is the loader \texttt{adra/rules\_pack.py}, which validates every file against the models before a run starts.
+The missing-data behaviour is to refuse rather than guess: a missing pack path, a path that is not a directory, a file that is not plain YAML data or a file that looks like it holds a secret raises a pack error and the pack is not loaded, and an unknown field is refused because every model forbids extra fields.
+A run that loads a pack records, in \texttt{run.started}, every item the pack supplied or disabled with the pack name and the file inside the pack, never a machine path, so that two runs can be compared item by item.
+Table~\ref{tab:contract-pack} lists the fields.
+
+\input{generated/contract_pack}
+
+\subsubsection{The context contract}
+\label{sec:contract-context}
+
+The \texttt{adra-context} 1.1.0 contract carries the rule units, the queries, the tasks with their ground truth, and the selections of the rule-assembly layer, including the conformal record and the budget preflight added in 1.1.0.
+A rule unit has an identifier, a source kind, a path relative to the corpus root (an absolute or drive path is refused), a title, a body, a heading trail, a scope, a pinned flag, creation and modification times and an optional incident identifier.
+A selection records the query, its status (selected or fail-closed), the method with its parameters and the components that ran or were omitted, the mandatory units with their tokens, the ranked candidates with their component scores, the selected and dropped units, the token totals, the estimator and the corpus reference; a conformal selection adds the threshold record (level, base score, weighting, calibration size, effective size, threshold, kind, corrected and empirical risk) and the preflight record with every option it weighed.
+The producer is \texttt{adra/context/models.py}, used by the selection, the scope table, the conformal selection and the preflight; the consumers are the commands \texttt{adra context select} and \texttt{adra context evaluate} and the evaluation harness.
+When the mandatory rules do not fit the budget the selection is fail-closed, holds all of them and nothing else, and the command exits with status 2; a conformal set that does not fit is split, compressed or escalated, and never truncated.
+Table~\ref{tab:contract-context} lists the fields.
+
+\input{generated/contract_context}
+
+\subsubsection{The plan-gate contract}
+\label{sec:contract-plan-gate}
+
+The \texttt{adra-plan-gate} 1.0.0 contract carries plans, compiled rule checks, standing orders, gate decisions, approved plans, tool calls and conformance decisions, and the scenarios of the evaluation.
+A plan has an identifier, the task with its action classes, a flag that declares reads free, a creation time, the owner's messages and the steps; a step has an action class, a tool, a target and an authorization, which is either an ordering span (message identifier and character offsets) or a reference to a standing order.
+A compiled check has a kind (forbid, require before, require after), a trigger matcher, an exemption or a required matcher, the target fields that must be equal across the two steps, the violation type and a remediation text.
+A gate decision lists the violations with their remediation, the authorizations with the quoted text, the rules checked by predicate or by the verifier, and the rules left unchecked with the reason; a conformance decision allows or denies one call, names the matched step and the failing rules, and states whether a re-plan is required.
+The producer is \texttt{adra/context/plan\_gate/models.py}; the consumers are the commands \texttt{adra context gate} and \texttt{adra context check-call}, which a pre-tool-use hook can call, and the evaluation harness.
+A step field left empty is unknown: it counts as matching every rule trigger and never earns an exemption, a prerequisite or a follow-up; a rule with no verifier answer is listed as not checked, never as passed; and a call that no approved step covers is denied and forces a re-plan.
+Table~\ref{tab:contract-plan-gate} lists the fields.
+
+\input{generated/contract_plan_gate}
