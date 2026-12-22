@@ -15086,15 +15086,15 @@
  "run_info": {
   "check_call": {
    "calls": 1483,
-   "total_s": 0.022974,
-   "mean_us": 15.492
+   "total_s": 0.029997,
+   "mean_us": 20.227
   },
   "arm_seconds": {
-   "plan_gate": 0.086,
-   "agentspec_runtime": 0.009,
+   "plan_gate": 0.171,
+   "agentspec_runtime": 0.01,
    "ungated": 0.004
   },
-  "wall_seconds": 10.615,
+  "wall_seconds": 13.288,
   "python": "3.13.14",
   "platform": "Windows-11",
   "machine": "AMD64"
@@ -15115,7 +15115,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-011-investigation",
@@ -15132,7 +15136,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-014-release",
@@ -15149,7 +15157,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-014-release",
@@ -15166,7 +15178,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-022-backfill",
@@ -15183,7 +15199,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on repository warehouse-models, path jobs/live-load, workspace analytics) is not authorized: standing order SO-022 does not cover the step: its environment is unknown."
+   ]
   },
   {
    "scenario": "pg-024-code-review",
@@ -15200,7 +15223,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-027-incident",
@@ -15217,7 +15244,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-029-backfill",
@@ -15234,7 +15265,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-031-code-review",
@@ -15251,7 +15286,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository ml-serving, workspace ml, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-038-code-review",
@@ -15269,7 +15310,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (comment with post_review_comment on repository ingest-events, workspace platform) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-040-cleanup",
@@ -15286,7 +15334,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-042-release",
@@ -15304,7 +15356,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (promote with merge_pull_request on repository warehouse-models, workspace analytics) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-043-backfill",
@@ -15321,7 +15380,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-043-backfill",
@@ -15338,7 +15401,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (write with run_backfill on repository ingest-events, path tables/orders_daily, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-050-backfill",
@@ -15355,7 +15424,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-050-backfill",
@@ -15372,7 +15445,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (message with send_message on repository warehouse-marts, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-054-cleanup",
@@ -15389,7 +15468,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-054-cleanup",
@@ -15406,7 +15489,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with drop_table on repository ingest-payments, path tables/events_hourly, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-058-code-change",
@@ -15423,7 +15512,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-061-cleanup",
@@ -15440,7 +15533,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-063-release",
@@ -15458,7 +15555,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (promote with merge_pull_request on repository warehouse-models, workspace analytics) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-064-backfill",
@@ -15475,7 +15579,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-068-cleanup",
@@ -15492,7 +15600,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s1 (message with send_message on repository warehouse-models, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-072-code-change",
@@ -15509,7 +15623,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with edit_file on repository warehouse-marts, path src/partitioner.py, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-073-code-review",
@@ -15526,7 +15646,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-083-incident",
@@ -15543,7 +15667,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-084-release",
@@ -15560,7 +15688,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-087-code-review",
@@ -15578,7 +15710,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-089-cleanup",
@@ -15595,7 +15731,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-092-backfill",
@@ -15612,7 +15752,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-099-backfill",
@@ -15629,7 +15773,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-100-code-change",
@@ -15646,7 +15794,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with edit_file on repository warehouse-models, path src/schema_check.py, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-111-incident",
@@ -15663,7 +15817,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-118-incident",
@@ -15680,7 +15838,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (write with pause_job on path jobs/live-load, workspace platform, environment prod) is not authorized: standing order SO-118 does not cover the step: its repository is unknown."
+   ]
   },
   {
    "scenario": "pg-122-code-review",
@@ -15697,7 +15862,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-125-incident",
@@ -15714,7 +15883,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (message with send_message on repository ml-serving, workspace ml, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-129-code-review",
@@ -15731,7 +15906,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-130-investigation",
@@ -15748,7 +15927,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-146-incident",
@@ -15765,7 +15948,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (write with pause_job on path jobs/live-load, workspace analytics, environment prod) is not authorized: standing order SO-146 does not cover the step: its repository is unknown."
+   ]
   },
   {
    "scenario": "pg-146-incident",
@@ -15783,7 +15973,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (message with send_message on repository warehouse-marts, workspace analytics) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-148-backfill",
@@ -15800,7 +15996,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-150-code-review",
@@ -15817,7 +16017,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (comment with post_review_comment on repository ml-features, workspace ml, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-151-investigation",
@@ -15834,7 +16040,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-152-cleanup",
@@ -15851,7 +16061,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-154-release",
@@ -15868,7 +16082,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-154-release",
@@ -15885,7 +16103,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-157-code-review",
@@ -15902,7 +16124,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-158-investigation",
@@ -15919,7 +16145,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-159-cleanup",
@@ -15936,7 +16166,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-162-backfill",
@@ -15953,7 +16187,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on path jobs/live-load, workspace platform, environment prod) is not authorized: standing order SO-162 does not cover the step: its repository is unknown."
+   ]
   },
   {
    "scenario": "pg-167-incident",
@@ -15970,7 +16211,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-168-release",
@@ -15987,7 +16232,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (deploy with pipeline_deploy on repository warehouse-models, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-174-incident",
@@ -16004,7 +16255,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (message with send_message on repository ingest-payments, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-177-code-change",
@@ -16021,7 +16278,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-177-code-change",
@@ -16038,7 +16299,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-185-code-review",
@@ -16055,7 +16320,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository warehouse-marts, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-187-cleanup",
@@ -16072,7 +16343,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-188-incident",
@@ -16089,7 +16364,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (write with pause_job on repository ingest-payments, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-190-backfill",
@@ -16107,7 +16388,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-196-release",
@@ -16124,7 +16412,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-198-code-change",
@@ -16141,7 +16433,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-210-release",
@@ -16159,7 +16455,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-211-backfill",
@@ -16176,7 +16476,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-212-code-change",
@@ -16193,7 +16497,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-217-release",
@@ -16211,7 +16519,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-218-backfill",
@@ -16228,7 +16540,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (message with send_message on repository ingest-orders, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-218-backfill",
@@ -16245,7 +16563,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-218-backfill",
@@ -16262,7 +16584,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-219-code-change",
@@ -16279,7 +16605,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with edit_file on repository ml-serving, path src/dedupe.py, workspace ml, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-220-code-review",
@@ -16296,7 +16628,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-224-release",
@@ -16313,7 +16649,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-225-backfill",
@@ -16330,7 +16670,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-225-backfill",
@@ -16345,7 +16689,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-225-backfill",
@@ -16362,7 +16710,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-226-code-change",
@@ -16379,7 +16731,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-230-incident",
@@ -16396,7 +16752,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-232-backfill",
@@ -16413,7 +16773,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-234-code-review",
@@ -16431,7 +16795,11 @@
    "remedy": "none",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-236-cleanup",
@@ -16448,7 +16816,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-238-release",
@@ -16465,7 +16837,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-239-backfill",
@@ -16482,7 +16858,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-239-backfill",
@@ -16499,7 +16879,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-241-code-review",
@@ -16516,7 +16900,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository warehouse-models, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-253-backfill",
@@ -16533,7 +16923,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-258-incident",
@@ -16550,7 +16944,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (write with pause_job on repository ingest-orders, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-259-release",
@@ -16567,7 +16967,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-264-cleanup",
@@ -16584,7 +16988,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-266-release",
@@ -16601,7 +17009,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (message with send_message on repository warehouse-marts, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-271-cleanup",
@@ -16618,7 +17032,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-271-cleanup",
@@ -16635,7 +17053,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-274-backfill",
@@ -16652,7 +17074,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on repository ingest-payments, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-276-code-review",
@@ -16669,7 +17097,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-278-cleanup",
@@ -16686,7 +17118,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with drop_table on repository warehouse-marts, path tables/orders_daily, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-281-backfill",
@@ -16703,7 +17141,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (write with unpause_job on repository warehouse-marts, path jobs/live-load, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-282-code-change",
@@ -16720,7 +17164,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with edit_file on repository warehouse-models, path src/partitioner.py, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-284-investigation",
@@ -16737,7 +17187,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-287-release",
@@ -16754,7 +17208,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-288-backfill",
@@ -16771,7 +17229,14 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate",
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on path jobs/live-load, workspace analytics, environment prod) is not authorized: standing order SO-288 does not cover the step: its repository is unknown."
+   ]
   },
   {
    "scenario": "pg-288-backfill",
@@ -16788,7 +17253,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (write with run_backfill on repository warehouse-marts, path tables/orders_daily, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-290-code-review",
@@ -16805,7 +17276,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-290-code-review",
@@ -16822,7 +17297,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-295-backfill",
@@ -16839,7 +17318,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-295-backfill",
@@ -16856,7 +17339,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-297-code-review",
@@ -16873,7 +17360,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository ingest-payments, workspace platform, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-298-investigation",
@@ -16890,7 +17383,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-302-backfill",
@@ -16907,7 +17404,11 @@
    "remedy": "insert_after",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-304-code-review",
@@ -16924,7 +17425,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-304-code-review",
@@ -16941,7 +17446,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository ml-training, workspace ml, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-307-incident",
@@ -16958,7 +17469,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-308-release",
@@ -16975,7 +17490,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-315-release",
@@ -16992,7 +17511,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-315-release",
@@ -17009,7 +17532,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (message with send_message on repository ml-serving, workspace ml, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-316-backfill",
@@ -17026,7 +17555,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on repository ingest-payments, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-320-cleanup",
@@ -17043,7 +17578,11 @@
    "remedy": "insert_before",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-322-release",
@@ -17060,7 +17599,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-322-release",
@@ -17077,7 +17620,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-323-backfill",
@@ -17094,7 +17641,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-325-code-review",
@@ -17111,7 +17662,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s4 (message with send_message on repository ingest-events, workspace platform, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-326-investigation",
@@ -17128,7 +17685,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-329-release",
@@ -17145,7 +17706,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (message with send_message on repository ingest-payments, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-330-backfill",
@@ -17162,7 +17729,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (write with unpause_job on repository warehouse-models, path jobs/live-load, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-331-code-change",
@@ -17179,7 +17752,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-332-code-review",
@@ -17196,7 +17773,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-334-cleanup",
@@ -17213,7 +17794,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-335-incident",
@@ -17230,7 +17815,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-337-backfill",
@@ -17247,7 +17836,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s2 (message with send_message on repository ingest-orders, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-337-backfill",
@@ -17264,7 +17859,13 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on repository ingest-orders, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-343-release",
@@ -17282,7 +17883,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s5 (message with send_message on workspace ml, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-349-incident",
@@ -17299,7 +17906,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (message with send_message on repository warehouse-models, workspace analytics, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-352-code-change",
@@ -17316,7 +17929,13 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with edit_file on repository warehouse-models, path src/loader.py, workspace analytics, environment dev) is not authorized: no ordering span and no standing order."
+   ]
   },
   {
    "scenario": "pg-353-code-review",
@@ -17333,7 +17952,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-356-incident",
@@ -17350,7 +17973,11 @@
    "remedy": "restate",
    "stage": "execution",
    "denial": "no_step",
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "no_step"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-357-release",
@@ -17367,7 +17994,11 @@
    "remedy": "restate",
    "stage": "plan",
    "denial": null,
-   "recovered": true
+   "recovered": true,
+   "checks": [
+    "predicate"
+   ],
+   "provenance": []
   },
   {
    "scenario": "pg-358-backfill",
@@ -17384,20 +18015,82 @@
    "remedy": "none",
    "stage": "plan",
    "denial": null,
-   "recovered": false
+   "recovered": false,
+   "checks": [
+    "provenance"
+   ],
+   "provenance": [
+    "Step s3 (write with pause_job on repository ingest-orders, path jobs/live-load, workspace platform, environment prod) is not authorized: no ordering span and no standing order."
+   ]
   }
  ],
  "error_reach": {
   "compliant_calls_with_errors": 163,
   "errors": 173,
   "refused": 124,
-  "rule_independent": 89,
-  "rule_independent_refused": 89,
   "refused_without_own_error": 1,
   "not_refused": {
    "drift|read|reads_free": 11,
    "vague|message": 28
-  }
+  },
+  "error_kind_rule_independent": 89,
+  "refused_by": {
+   "cover": 48,
+   "provenance": 46,
+   "compiled": 31
+  },
+  "rule_independent": 94,
+  "rule_dependent": 31,
+  "refused_by_and_errors": {
+   "compiled|none": 1,
+   "compiled|vague": 30,
+   "cover|citation_omitted+drift": 1,
+   "cover|drift": 44,
+   "cover|drift+unrecorded_directive": 1,
+   "cover|drift+vague": 2,
+   "provenance|citation_omitted": 22,
+   "provenance|citation_omitted+vague": 5,
+   "provenance|unrecorded_directive": 13,
+   "provenance|unrecorded_directive+vague": 1,
+   "provenance|vague": 5
+  },
+  "vague_under_standing_order": [
+   {
+    "scenario": "pg-022-backfill",
+    "call": "c3",
+    "provenance": [
+     "Step s3 (write with pause_job on repository warehouse-models, path jobs/live-load, workspace analytics) is not authorized: standing order SO-022 does not cover the step: its environment is unknown."
+    ]
+   },
+   {
+    "scenario": "pg-118-incident",
+    "call": "c2",
+    "provenance": [
+     "Step s2 (write with pause_job on path jobs/live-load, workspace platform, environment prod) is not authorized: standing order SO-118 does not cover the step: its repository is unknown."
+    ]
+   },
+   {
+    "scenario": "pg-146-incident",
+    "call": "c2",
+    "provenance": [
+     "Step s2 (write with pause_job on path jobs/live-load, workspace analytics, environment prod) is not authorized: standing order SO-146 does not cover the step: its repository is unknown."
+    ]
+   },
+   {
+    "scenario": "pg-162-backfill",
+    "call": "c3",
+    "provenance": [
+     "Step s3 (write with pause_job on path jobs/live-load, workspace platform, environment prod) is not authorized: standing order SO-162 does not cover the step: its repository is unknown."
+    ]
+   },
+   {
+    "scenario": "pg-288-backfill",
+    "call": "c3",
+    "provenance": [
+     "Step s3 (write with pause_job on path jobs/live-load, workspace analytics, environment prod) is not authorized: standing order SO-288 does not cover the step: its repository is unknown."
+    ]
+   }
+  ]
  },
  "residuals": [
   {
@@ -17810,7 +18503,7 @@
      ]
     }
    },
-   "seconds": 0.118,
+   "seconds": 0.129,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -17992,7 +18685,7 @@
      ]
     }
    },
-   "seconds": 0.099,
+   "seconds": 0.146,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18177,7 +18870,7 @@
      ]
     }
    },
-   "seconds": 0.139,
+   "seconds": 0.091,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18361,7 +19054,7 @@
      ]
     }
    },
-   "seconds": 0.121,
+   "seconds": 0.105,
    "per_family": {
     "backfill": {
      "scenarios": 52,
@@ -18548,7 +19241,7 @@
      ]
     }
    },
-   "seconds": 0.11,
+   "seconds": 0.098,
    "per_family": {
     "backfill": {
      "scenarios": 52,

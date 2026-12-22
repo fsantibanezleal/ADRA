@@ -478,7 +478,8 @@ def fig_gate_causes() -> None:
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.0, 2.6))
     causes = gate["plan_gate"]["metrics"]["false_blocks_by_cause"]
     # The harness counts, next to the refused compliant calls, refusals of violating calls
-    # the gate had repaired at plan time (compute_artifacts.py, gate_false_blocks.json).
+    # that the scripted agent had repaired at plan time (compute_artifacts.py,
+    # gate_false_blocks.json).
     split = read_json(DATA / "gate_false_blocks.json")["by_cause"]
     if any(split[k]["compliant"] + split[k]["repaired"] != v for k, v in causes.items()):
         raise SystemExit("gate_false_blocks.json does not match the committed causes")

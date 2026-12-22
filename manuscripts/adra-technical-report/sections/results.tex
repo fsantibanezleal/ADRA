@@ -116,7 +116,7 @@ Table~\ref{tab:gate} and Figure~\ref{fig:gate-arms} give the gating results on t
 Ungated, the scripted agent executes 0.819 violations per task and completes under policy 0.339 of its tasks.
 The runtime rule checks bring the violations to 0.328 [0.278, 0.381] with no false block and full completion, and the plan-first gate to 0.047 [0.028, 0.069], a relative reduction of 0.856 [0.788, 0.915] against the runtime checks and a gain in completion under policy of 0.214 [0.164, 0.264], to 0.908.
 The gate pays for it in false blocks.
-It made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} of violating calls whose missing prerequisite or follow-up the gate had inserted at plan time, a prerequisite for \fbRepairedBefore{} of them and a follow-up for \fbRepairedAfter{}.
+It made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up, a prerequisite for \fbRepairedBefore{} of them and a follow-up for \fbRepairedAfter{}.
 The committed harness counts all \fbCounted{} against the compliant calls, giving \fbrCounted{} [\fbrCountedLo, \fbrCountedHi], more than twice the 0.05 the criterion allows.
 Over compliant calls only, as Equation~\eqref{eq:gate-metrics} defines the rate, it is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi], with the same bootstrap draws; both are above the 0.05 limit.
 These \fbRepaired{} refusals are counted because the harness treats a repaired call as no longer violating while its denominator counts only the calls the corpus marks compliant (Section~\ref{sec:method-plan-gate}); all are sequence violations, all were recovered by a re-plan, and \fbRepairedVague{} are attributed to vague steps and \fbRepairedCite{} to omitted citations.
@@ -125,7 +125,7 @@ Most of those refusals are recovered by a re-plan: 16 compliant calls, a halting
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/gate_arms.pdf}
-\caption{Gating arms that ran on the 360 scenarios: violations per task, completion under policy, completion and false-block rate with 95\% bootstrap intervals; the dashed line marks the false-block limit of the gate criterion. The false-block rate is the committed harness value, which for the plan-first gate counts \fbRepaired{} refusals of violating calls the gate had repaired at plan time; over compliant calls only it is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi].}
+\caption{Gating arms that ran on the 360 scenarios: violations per task, completion under policy, completion and false-block rate with 95\% bootstrap intervals; the dashed line marks the false-block limit of the gate criterion. The false-block rate is the committed harness value, which for the plan-first gate counts \fbRepaired{} refusals of violating calls that the scripted agent had repaired at plan time; over compliant calls only it is \fbrCompliant{} [\fbrCompliantLo, \fbrCompliantHi].}
 \label{fig:gate-arms}
 \end{figure}
 
@@ -144,7 +144,7 @@ The plan verifier did not run, so the 413 rules of the scenarios that no predica
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/gate_causes.pdf}
-\caption{Plan gating on the 360 scenarios: (a) the \fbCounted{} refusals the harness counts as false blocks of the plan-first gate, by the declaration noise of the refused call, split into \fbCompliantRefused{} refused compliant calls and \fbRepaired{} refused violating calls the gate had repaired at plan time, and (b) executed violations by type for the three arms that ran.}
+\caption{Plan gating on the 360 scenarios: (a) the \fbCounted{} refusals the harness counts as false blocks of the plan-first gate, by the declaration noise of the refused call, split into \fbCompliantRefused{} refused compliant calls and \fbRepaired{} refused violating calls that the scripted agent had repaired at plan time, and (b) executed violations by type for the three arms that ran.}
 \label{fig:gate-causes}
 \end{figure}
 

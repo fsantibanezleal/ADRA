@@ -25,13 +25,13 @@
 \headerblock
 
 \begin{abstract}
-Engineering agents fail in two recurrent ways: they state conclusions no tool has checked, and break written rules that never reached their context or were never checked before acting.
+Engineering agents fail in two ways: they state conclusions no tool has checked, and break written rules that never reached their context or were never checked before acting.
 ADRA, an open-source Python package, addresses both.
 Its review loop grounds each task in read-only tool results and hands the draft to a blocking critic whose deterministic checks run before any model; a run is accepted only with no blocker left, is revised at most three times, escalates at once when every blocker comes from a tool, and leaves a sealed record.
 Rule assembly takes pinned rules from a scope decision table, ranks the rest by fused BM25 and dense retrieval, keeps units above a threshold calibrated by conformal risk control, and fails closed when the set exceeds the budget.
 A plan-first gate checks a typed plan against compiled rule predicates and the provenance of each mutating step in the owner's messages, then each tool call against that plan.
 On a synthetic corpus of 312 rules and 640 tasks, conformal selection at risk level 0.1 reaches held-out recall 0.886 (95\% interval 0.870 to 0.902) against a floor of 0.864, and 0.524 above hybrid retrieval at matched mean tokens; against hybrid retrieval with the scope layer it is $-0.006$ ($-0.012$ to $0.000$), so the scope layer carries the gain.
-On 360 scripted scenarios the gate executes 0.047 violations per task against 0.328 for runtime rule checks, but fails its 0.05 false-block limit: it made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} of violating calls whose missing prerequisite or follow-up the gate had inserted at plan time; the harness counts all \fbCounted{} against the compliant calls, \fbrCounted{} (\fbrCountedLo{} to \fbrCountedHi{}), and over compliant calls only the rate is \fbrCompliant{} (\fbrCompliantLo{} to \fbrCompliantHi{}).
+On 360 scripted scenarios the gate executes 0.047 violations per task against 0.328 for runtime rule checks, but fails its 0.05 false-block limit: it made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up; the harness counts all \fbCounted{} against the compliant calls, \fbrCounted{} (\fbrCountedLo{} to \fbrCountedHi{}), and over compliant calls only it is \fbrCompliant{} (\fbrCompliantLo{} to \fbrCompliantHi{}).
 The model-backed comparators did not run.
 \end{abstract}
 

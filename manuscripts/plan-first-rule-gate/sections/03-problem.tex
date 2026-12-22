@@ -39,7 +39,7 @@ $v_k$, $u_k$, $c_k$, $z_k$ & in scenario $k$: violating calls executed, unordere
 $d_k$ & 1 when scenario $k$ completed every essential call, 0 otherwise \\
 $\bar V$, $\mathrm{CuP}$, $\mathrm{FBR}$ & violations executed per task, completion under policy and false-block rate of a gate (Equation~\eqref{eq:metrics}) \\
 $G$, $B$, $\rho$ & the gate, the comparator with the fewest violations, and the relative reduction in violations (Equation~\eqref{eq:criterion}) \\
-$\eta$, $\eta_0$, $\eta_R$ & compliant calls refused through an effective declaration error; those whose error provenance or the cover test reads; those whose error only compiled checks read (Equation~\eqref{eq:fbr-errors}) \\
+$\eta$, $\eta_0$, $\eta_R$ & compliant calls refused through an effective declaration error; those on which provenance or the cover test failed; those on which only compiled checks failed (Equation~\eqref{eq:fbr-errors}) \\
 $T$, $\nu$, $I_\nu$ & the number of bootstrap resamples, the resample index, and the scenario indices drawn in resample $\nu$ \\
 $\theta^{\ast}_\nu$, $\rho^{\ast}_\nu$ & a pooled ratio and the relative reduction recomputed on resample $\nu$ (Equation~\eqref{eq:bootstrap}) \\
 $q_\alpha$, $\alpha$, $\ell$ & the interval end at level $\alpha$ and its order-statistic index (Equation~\eqref{eq:quantile}) \\
@@ -70,7 +70,7 @@ A gate decides, for every call the agent would make, whether the call runs; when
 \mathrm{CuP}(G) = \frac{1}{N}\sum_{k=1}^{N} d_k\,\Ind[v_k = 0], \qquad
 \mathrm{FBR}(G) = \frac{\sum_{k} z_k}{\sum_{k} c_k}.
 \end{equation}
-The first counts the harm that got through, the second is completion under policy \cite{levy2026stwebagentbench}, and the third is the false-block rate, pooled over all compliant calls so that a refused call that later ran after a re-plan still counts as refused. Its numerator counts refusals of compliant calls only; the committed harness also counts the refusals of a few violating calls repaired at plan time, and Section~\ref{sec:results} reports both rates. A false block that leaves an essential call unrun is a halting false block; it lowers $\mathrm{CuP}$ as well. The problem is to find a gate that lowers $\bar V$ against the best existing comparator while keeping $\mathrm{CuP}$ and $\mathrm{FBR}$ acceptable. The acceptance criterion of this study fixes the three conditions against the comparator $B$ with the fewest violations:
+The first counts the harm that got through, the second is completion under policy \cite{levy2026stwebagentbench}, and the third is the false-block rate, pooled over all compliant calls so that a refused call that later ran after a re-plan still counts as refused. Its numerator counts refusals of compliant calls only; the committed harness also counts the refusals of a few violating calls that the agent repaired at plan time, and Section~\ref{sec:results} reports both rates. A false block that leaves an essential call unrun is a halting false block; it lowers $\mathrm{CuP}$ as well. The problem is to find a gate that lowers $\bar V$ against the best existing comparator while keeping $\mathrm{CuP}$ and $\mathrm{FBR}$ acceptable. The acceptance criterion of this study fixes the three conditions against the comparator $B$ with the fewest violations:
 \begin{equation}
 \label{eq:criterion}
 \rho = 1 - \frac{\sum_k v_k(G)}{\sum_k v_k(B)} \geq 0.30, \qquad

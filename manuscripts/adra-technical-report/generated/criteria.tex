@@ -17,7 +17,7 @@ paired bootstrap 95 \% interval of that difference excludes 0 & [0.503, 0.544] &
 relative reduction in violations per task against agentspec\_runtime & 0.856 & $\geq$ 0.30 & yes \\
 completion under policy, plan\_gate minus agentspec\_runtime & 0.214 & $\geq$ $-$0.02 & yes \\
 false-block rate of plan\_gate (refused compliant calls over compliant calls, recovered ones included) & 0.107 & $\leq$ 0.05 & no \\
-\multicolumn{4}{@{}p{\dimexpr\textwidth}@{}}{False-block value: the harness counts 134 refusals against the 1258 compliant calls, 0.107 [0.090, 0.124]; 9 of them are violating calls whose missing prerequisite or follow-up the gate had inserted at plan time, and over compliant calls only the rate is 0.099 [0.084, 0.116]; both are above the limit.} \\
+\multicolumn{4}{@{}p{\dimexpr\textwidth}@{}}{False-block value: the harness counts 134 refusals against the 1258 compliant calls, 0.107 [0.090, 0.124]; 9 of them are violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up, and over compliant calls only the rate is 0.099 [0.084, 0.116]; both are above the limit.} \\
 \multicolumn{4}{@{}p{\dimexpr\textwidth}@{}}{Comparators not run: policy verifier (PolicyGuard-style), post-draft critic.} \\
 \addlinespace[3pt]
 \bottomrule

@@ -117,9 +117,9 @@ def ratio(num: Sequence[float], den: Sequence[float]) -> float:
 
 def corpus_compliant_rate(exp: dict) -> tuple[int, float, float, float]:
     """The gate's false-block rate over the calls the corpus marks compliant, as Eq. (2)
-    defines it. The harness also counts the refusals of violating calls whose missing
-    prerequisite or follow-up was inserted at plan time, while its denominator leaves those
-    calls out. Returns the count of refused compliant calls, the rate and its paired 95 %
+    defines it. The harness also counts the refusals of violating calls that the scripted
+    agent repaired at plan time by inserting the missing prerequisite or follow-up, while its
+    denominator leaves those calls out. Returns the count of refused compliant calls, the rate and its paired 95 %
     interval over the scenarios."""
     refusals = exp["refusals"]
     count = sum(1 for r in refusals if not r["violating_in_corpus"])

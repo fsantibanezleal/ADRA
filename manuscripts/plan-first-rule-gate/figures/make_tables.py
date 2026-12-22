@@ -190,12 +190,28 @@ def numbers(results: dict, exp: dict) -> None:
                                        if k.endswith("|read|reads_free")))
     mac.add("ncUnrefusedVagueMessage", sum(v for k, v in reach["not_refused"].items()
                                            if k == "vague|message"))
+    # The split of the refused compliant calls by the check that refused them (Equation 14):
+    # provenance or the cover test (rule-independent) against compiled rules only.
+    if reach["rule_independent"] + reach["rule_dependent"] != compliant_refused:
+        raise SystemExit("the refusals split by check do not add up to the refused compliant calls")
+    by_errors = reach["refused_by_and_errors"]
+    kind_refused = sum(v for k, v in by_errors.items()
+                       if k.split("|")[0] in ("cover", "provenance")
+                       and any(e in k.split("|")[1] for e in ("citation", "unrecorded", "drift")))
+    if kind_refused != reach["error_kind_rule_independent"]:
+        raise SystemExit("a call with a rule-independent error kind was not refused by its check")
+    if kind_refused + len(reach["vague_under_standing_order"]) != reach["rule_independent"]:
+        raise SystemExit("the rule-independent refusals are not the error kinds plus the "
+                         "vague steps under standing orders")
     mac.add("ncIndependent", reach["rule_independent"])
-    mac.add("ncIndependentRefused", reach["rule_independent_refused"])
+    mac.add("ncIndependentCover", reach["refused_by"]["cover"])
+    mac.add("ncIndependentProvenance", reach["refused_by"]["provenance"])
+    mac.add("ncIndependentKind", reach["error_kind_rule_independent"])
+    mac.add("ncOrderVague", len(reach["vague_under_standing_order"]))
     mac.add("fbrIndependent", num(reach["rule_independent"] / exp["composition"]["compliant_calls"]))
-    rule_only = compliant_refused - reach["rule_independent_refused"]
-    mac.add("ncRuleOnly", rule_only)
-    mac.add("fbrRuleOnly", num(rule_only / exp["composition"]["compliant_calls"]))
+    mac.add("ncRuleOnly", reach["rule_dependent"])
+    mac.add("ncRuleOnlyVague", by_errors.get("compiled|vague", 0))
+    mac.add("fbrRuleOnly", num(reach["rule_dependent"] / exp["composition"]["compliant_calls"]))
     mac.add("fbNoOwnError", reach["refused_without_own_error"])
     decisions = exp["conformance_decisions"]
     mac.add("cdMatched", decisions.get("allow:matched_step", 0))

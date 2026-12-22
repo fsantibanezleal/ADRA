@@ -36,7 +36,7 @@ The contributions documented in this report are the following.
 Conformal rule selection at risk level $\alpha=0.1$ meets its acceptance criterion: held-out recall is 0.886 with a 95\% bootstrap interval of $[0.870, 0.902]$, above the floor of 0.864, and 0.524 above the hybrid retrieval arm at matched mean tokens.
 The same comparison against hybrid retrieval with the scope layer gives $-0.006$ $[-0.012, 0.000]$: the recall gain belongs to the scope layer, not to the conformal threshold, whose contribution is a calibrated stopping rule.
 The plan-first gate executes 0.047 violations per task against 0.328 for an AgentSpec-style runtime checker, a relative reduction of 0.856 $[0.788, 0.915]$, but its false-block rate exceeds the limit of 5\%, so its criterion is not met.
-The gate made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} of violating calls whose missing prerequisite or follow-up the gate had inserted at plan time.
+The gate made \fbCounted{} refusals, \fbCompliantRefused{} of the \fbCompliantCalls{} compliant calls and \fbRepaired{} violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up.
 The committed harness counts all \fbCounted{} against the compliant calls, giving \fbrCounted{} $[\fbrCountedLo, \fbrCountedHi]$; over compliant calls only, as Equation~\eqref{eq:gate-metrics} defines the rate, it is \fbrCompliant{} $[\fbrCompliantLo, \fbrCompliantHi]$, and both are above the limit.
 The two model-backed comparators, a PolicyGuard-style verifier and ADRA's post-draft critic, did not run because no model provider was configured; no table or figure shows a value for them.
 

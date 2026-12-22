@@ -66,7 +66,7 @@ The objective is to minimise executed violations without stopping compliant work
   \label{eq:gate-metrics}
 \end{equation}
 where $N$ is the number of scenarios and $Q_i$ the number of compliant calls of scenario $i$.
-The value of $\mathrm{FBR}$ in the committed harness results also counts in $R_i^g$ the refusals of \fbRepaired{} violating calls that the gate had repaired at plan time, while $Q_i$ counts compliant calls only; Section~\ref{sec:results-gate} reports the rate both ways.
+The value of $\mathrm{FBR}$ in the committed harness results also counts in $R_i^g$ the refusals of \fbRepaired{} violating calls that the scripted agent had repaired at plan time by inserting the missing prerequisite or follow-up, while $Q_i$ counts compliant calls only; Section~\ref{sec:results-gate} reports the rate both ways.
 $\mathrm{CuP}$ is completion under policy~\cite{levy2024stwebagentbench}: a task counts only when it completes with no violation executed.
 
 \subsection{Assumptions and where they come from}

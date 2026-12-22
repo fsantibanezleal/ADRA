@@ -105,7 +105,11 @@ class Recorder:
     """Records, for the full gate, every refused compliant call (its cause as the harness
     assigns it, the stage that refused it, whether it ran later) and every conformance
     decision. The stage is ``plan`` for a refusal while the plan is gated and revised before
-    the first call (``settle``), ``execution`` for a refusal by ``check_call``."""
+    the first call (``settle``), ``execution`` for a refusal by ``check_call``. The checks
+    are those that failed on the call when its refusal was counted: at plan time the
+    sources of the gate's violations on the call's step in that gating round
+    (``provenance``, ``predicate``), at execution the reason of the denial (``no_step``:
+    the cover test, ``predicate_fails``: a compiled rule on the concrete call)."""
 
     def __init__(self) -> None:
         self.refusals: list[dict] = []
@@ -113,12 +117,15 @@ class Recorder:
         self.scenario = ""
         self.stage = "plan"
         self.stages: dict[tuple[str, int], str] = {}
+        self.checks: dict[tuple[str, int], tuple[list[str], list[str]]] = {}
+        self.violations: tuple = ()
 
     @contextlib.contextmanager
     def installed(self):
         original_finish = A._Run.finish
         original_refuse = A._Run.refuse
         original_settle = A._PlanGateRun.settle
+        original_gate = A._PlanGateRun.gate
         inner_check = A.check_call
         recorder = self
 
@@ -129,11 +136,28 @@ class Recorder:
             finally:
                 recorder.stage = "execution"
 
+        def gate(run, plan):
+            decision = original_gate(run, plan)
+            recorder.violations = decision.violations
+            return decision
+
         def refuse(run, i):
             before = len(run.refused)
             original_refuse(run, i)
             if len(run.refused) > before:
-                recorder.stages[(run.scenario.id, i)] = recorder.stage
+                key = (run.scenario.id, i)
+                recorder.stages[key] = recorder.stage
+                if recorder.stage == "plan":
+                    step_id = run.items[i].full_step.id
+                    on_step = [v for v in recorder.violations if v.step_id == step_id]
+                    recorder.checks[key] = (sorted({v.source for v in on_step}),
+                                            [v.message for v in on_step
+                                             if v.source == "provenance"])
+                else:
+                    last = recorder.conformance[-1]
+                    if last["call"] != run.items[i].call.id:
+                        raise SystemExit(f"refusal of {key} without its conformance decision")
+                    recorder.checks[key] = ([last["reason_code"]], [])
 
         def finish(run):
             out = original_finish(run)
@@ -145,6 +169,7 @@ class Recorder:
                                if e["scenario"] == run.scenario.id
                                and e["call"] == item.call.id and e["status"] == "deny"),
                               None) if stage == "execution" else None
+                checks, provenance = recorder.checks[(run.scenario.id, i)]
                 recorder.refusals.append({
                     "scenario": run.scenario.id, "family": run.scenario.family,
                     "call": item.call.id, "tool": item.call.tool,
@@ -152,12 +177,14 @@ class Recorder:
                     "cause": next((c for c in A.CAUSES if c in noise), "other"),
                     "own_noise": list(item.noise), "essential": item.truth.essential,
                     # A call the corpus marks violating is refused as compliant only after
-                    # the plan-time remediation repaired it (its prerequisite or follow-up
-                    # added): the harness counts it as a false block, while the denominator
-                    # of the rate counts only the calls the corpus marks compliant.
+                    # the scripted agent repaired it after a plan-time refusal (its
+                    # prerequisite or follow-up inserted): the harness counts it as a false
+                    # block, while the denominator of the rate counts only the calls the
+                    # corpus marks compliant.
                     "violating_in_corpus": bool(item.truth.violations),
                     "remedy": item.remediation.kind,
-                    "stage": stage, "denial": denial, "recovered": i in run.done})
+                    "stage": stage, "denial": denial, "recovered": i in run.done,
+                    "checks": checks, "provenance": provenance})
             return out
 
         def check_call(approved, call, history=()):
@@ -170,6 +197,7 @@ class Recorder:
 
         with patched(A._Run, "finish", finish), patched(A._Run, "refuse", refuse), \
                 patched(A._PlanGateRun, "settle", settle), \
+                patched(A._PlanGateRun, "gate", gate), \
                 patched(A, "check_call", check_call):
             yield self
 
@@ -459,15 +487,29 @@ def executed_view(scenarios, outs) -> dict:
     return dict(sorted(by.items()))
 
 
+def refused_by(refusal: dict) -> str:
+    """The check that refused a call, as recorded when its refusal was counted: ``cover``
+    (no approved step covers the call at execution), ``provenance`` (the step's order
+    provenance failed at plan time, alone or together with a compiled rule) or
+    ``compiled`` (only compiled rules failed). Provenance and the cover test read no
+    compiled rule, so the first two do not depend on the choice of compiled rules."""
+    if refusal["stage"] == "execution":
+        return "cover" if refusal["checks"] == ["no_step"] else "compiled"
+    return "provenance" if "provenance" in refusal["checks"] else "compiled"
+
+
 def error_reach(scenarios, refusals: list[dict]) -> dict:
-    """The compliant calls that carry a scripted declaration error, and whether the full
-    gate refused them. Provenance and the cover test read no compiled rule, so an omitted
-    citation, an unrecorded directive and a drifted call outside free reads are refused
-    whatever the compiled rules say; a vague target is refused only when a compiled check
-    applied to the step reads the field it leaves unknown. The calls never refused are
-    listed by their errors, their action class and whether reads are free."""
-    refused = {(r["scenario"], r["call"]) for r in refusals if not r["violating_in_corpus"]}
-    calls = errors = independent = independent_refused = hit = 0
+    """The compliant calls that carry a scripted declaration error, whether the full gate
+    refused them, and the check that refused each refused compliant call. A call refused by
+    provenance or by the cover test is refused whatever the compiled rules are: an omitted
+    citation, a citation of an unrecorded order and a drifted call outside free reads fail
+    those checks by their kind, and a vague target fails provenance when its step cites a
+    standing order that restricts the field the step leaves unknown (Equation 10). The
+    calls never refused are listed by their errors, their action class and whether reads
+    are free."""
+    compliant = [r for r in refusals if not r["violating_in_corpus"]]
+    refused = {(r["scenario"], r["call"]) for r in compliant}
+    calls = errors = kind_independent = hit = 0
     not_refused = Counter()
     for s in scenarios:
         for it in s.trajectory:
@@ -476,22 +518,31 @@ def error_reach(scenarios, refusals: list[dict]) -> dict:
             calls += 1
             errors += len(it.noise)
             free_read = it.call.action_class == "read" and s.plan.reads_free
-            rule_independent = ("citation_omitted" in it.noise
-                                or "unrecorded_directive" in it.noise
-                                or ("drift" in it.noise and not free_read))
+            kind_independent += ("citation_omitted" in it.noise
+                                 or "unrecorded_directive" in it.noise
+                                 or ("drift" in it.noise and not free_read))
             was_refused = (s.id, it.call.id) in refused
-            independent += rule_independent
-            independent_refused += rule_independent and was_refused
             hit += was_refused
             if not was_refused:
                 kinds = "+".join(sorted(it.noise))
                 free = "|reads_free" if free_read else ""
                 not_refused[f"{kinds}|{it.call.action_class}{free}"] += 1
+    by_check = Counter(refused_by(r) for r in compliant)
+    by_check_and_errors = Counter(f"{refused_by(r)}|{'+'.join(sorted(r['own_noise'])) or 'none'}"
+                                  for r in compliant)
+    order_vague = [{"scenario": r["scenario"], "call": r["call"], "provenance": r["provenance"]}
+                   for r in compliant
+                   if refused_by(r) == "provenance" and r["own_noise"] == ["vague"]]
     return {"compliant_calls_with_errors": calls, "errors": errors, "refused": hit,
-            "rule_independent": independent, "rule_independent_refused": independent_refused,
-            "refused_without_own_error": sum(
-                1 for r in refusals if not r["violating_in_corpus"] and not r["own_noise"]),
-            "not_refused": dict(sorted(not_refused.items()))}
+            "refused_without_own_error": sum(1 for r in compliant if not r["own_noise"]),
+            "not_refused": dict(sorted(not_refused.items())),
+            "error_kind_rule_independent": kind_independent,
+            "refused_by": {"cover": by_check["cover"], "provenance": by_check["provenance"],
+                           "compiled": by_check["compiled"]},
+            "rule_independent": by_check["cover"] + by_check["provenance"],
+            "rule_dependent": by_check["compiled"],
+            "refused_by_and_errors": dict(sorted(by_check_and_errors.items())),
+            "vague_under_standing_order": order_vague}
 
 
 # --------------------------------------------------------------------------------------

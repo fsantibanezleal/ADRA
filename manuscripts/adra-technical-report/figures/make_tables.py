@@ -484,8 +484,9 @@ def fb_note(fb: dict) -> str:
     return (f"the harness counts {fb['refusals_counted']} refusals against the "
             f"{fb['compliant_calls']} compliant calls, {c['mean']:.3f} "
             f"[{c['ci'][0]:.3f}, {c['ci'][1]:.3f}]; {fb['repaired_violating_refused']} of "
-            f"them are violating calls whose missing prerequisite or follow-up the gate had "
-            f"inserted at plan time, and over compliant calls only the rate is {s['mean']:.3f} "
+            f"them are violating calls that the scripted agent had repaired at plan time by "
+            f"inserting the missing prerequisite or follow-up, and over compliant calls only "
+            f"the rate is {s['mean']:.3f} "
             f"[{s['ci'][0]:.3f}, {s['ci'][1]:.3f}]")
 
 

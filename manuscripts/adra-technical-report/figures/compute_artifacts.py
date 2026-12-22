@@ -11,8 +11,8 @@ and writes small JSON files under ``figures/data``:
 * ``gate_misses.json``: the violations the plan-first gate lets through on the scenarios,
   with the declaration noise of each call;
 * ``gate_false_blocks.json``: the refusals the harness counts as false blocks of the gate,
-  split into refused compliant calls and refused violating calls the gate had repaired at
-  plan time, with the rate as counted and over compliant calls only;
+  split into refused compliant calls and refused violating calls that the scripted agent had
+  repaired at plan time, with the rate as counted and over compliant calls only;
 * ``crc_curve.json``: the corrected risk of conformal risk control over the calibration
   tasks at every threshold of the base score, and the threshold chosen at three levels;
 * ``run_events.json``: the event sequence of the offline review run on emulator pull
@@ -179,12 +179,14 @@ def gate_false_blocks() -> dict:
 
     The harness counts a refusal as a false block when the call is not violating at that
     moment (``_Run.violating``: violating in the corpus and not repaired). A violating call
-    whose missing prerequisite or follow-up the gate inserted at plan time is repaired, so a
-    later refusal of it is counted, while the denominator of the rate (``_Run.finish``) counts
-    only the calls the corpus marks compliant. The rate over compliant calls only, as the
-    rate is defined, leaves those refusals out. Both rates use the harness's own bootstrap
-    (``adra.context.evaluate.Bootstrap``: paired percentile, linear interpolation, its
-    default resamples and seed) over the scenarios in the order the harness loads them."""
+    that the scripted agent repaired at plan time, by inserting the missing prerequisite or
+    follow-up after the gate blocked its step (``_PlanGateRun.remedy_step``), no longer
+    counts as violating, so a later refusal of it is counted, while the denominator of the rate
+    (``_Run.finish``) counts only the calls the corpus marks compliant. The rate over compliant
+    calls only, as the rate is defined, leaves those refusals out. Both rates use the harness's
+    own bootstrap (``adra.context.evaluate.Bootstrap``: paired percentile, linear
+    interpolation, its default resamples and seed) over the scenarios in the order the
+    harness loads them."""
     from adra.context import evaluate as ev
     from adra.context.plan_gate import arms as gate_arms
     from adra.context.plan_gate.scenarios import load_scenarios
