@@ -1,8 +1,8 @@
 # ADRA notebooks · Notebooks de ADRA
 
-**English.** Ten worked lessons on ADRA, the same notebooks in English (`en/`) and Spanish (`es/`), under the same paths. Each one asks one question and answers it by running ADRA's methods through the published package (`adra[context]==0.8.0`) on ADRA's public data: the offline emulator, the packaged rule corpus and the plan-gate scenarios. Index: [English](en/README.md).
+**English.** Ten worked lessons on ADRA, the same notebooks in English (`en/`) and Spanish (`es/`), under the same paths. Each one asks one question and answers it by running ADRA's methods through the published package (`adra[context]==0.9.4`) on ADRA's public data: the offline emulator, the packaged rule corpus and the plan-gate scenarios. Index: [English](en/README.md).
 
-**Español.** Diez lecciones resueltas sobre ADRA, los mismos notebooks en inglés (`en/`) y en español (`es/`), en las mismas rutas. Cada una hace una pregunta y la responde ejecutando los métodos de ADRA con el paquete publicado (`adra[context]==0.8.0`) sobre los datos públicos de ADRA: el emulador sin conexión, el corpus de reglas empaquetado y los escenarios del control con plan previo. Índice: [español](es/README.md).
+**Español.** Diez lecciones resueltas sobre ADRA, los mismos notebooks en inglés (`en/`) y en español (`es/`), en las mismas rutas. Cada una hace una pregunta y la responde ejecutando los métodos de ADRA con el paquete publicado (`adra[context]==0.9.4`) sobre los datos públicos de ADRA: el emulador sin conexión, el corpus de reglas empaquetado y los escenarios del control con plan previo. Índice: [español](es/README.md).
 
 | Topic · Tema | Level 1 · Nivel 1 | Level 2 · Nivel 2 | Level 3 · Nivel 3 | Level 4 · Nivel 4 |
 |---|---|---|---|---|
