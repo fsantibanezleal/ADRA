@@ -4,6 +4,16 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
+## [0.09.002] · 2027-01-01
+
+### Changed
+- **Model table** (issue 65): the verified catalog (`adra/data/models.json`) gains Claude Opus 5.6
+  (`claude-opus-5-6`) and Claude Sonnet 5.6 (`claude-sonnet-5-6`), each with a 1M context window and 128K max
+  output, at USD 4 and 20 and USD 2 and 10 per million input and output tokens, from the models overview and
+  pricing pages read on 2027-01-01. Fable 5.2 and Haiku 5.5 are re-read on that date with unchanged values;
+  Opus 5.5 and Sonnet 5.5 keep the ids read on 2026-12-17, as the 2027-01-01 pages list them without an id.
+  The role defaults do not change. The model catalog guide shows the date each row was read.
+
 ## [0.09.001] · 2027-01-01
 
 ### Changed

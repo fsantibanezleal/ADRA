@@ -10,7 +10,7 @@
 > a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit. It escalates to
 > a human where a senior engineer would, and runs **offline with no API key**.
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.001`
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.002`
 
 ---
 

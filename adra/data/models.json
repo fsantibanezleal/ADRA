@@ -11,6 +11,16 @@
       "title": "Pricing",
       "url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "read_on": "2026-12-17"
+    },
+    "anthropic-models-overview-2027-01-01": {
+      "title": "Models overview",
+      "url": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "read_on": "2027-01-01"
+    },
+    "anthropic-pricing-2027-01-01": {
+      "title": "Pricing",
+      "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "read_on": "2027-01-01"
     }
   },
   "providers": {
@@ -27,6 +37,42 @@
   },
   "models": [
     {
+      "id": "claude-opus-5-6",
+      "alias": "claude-opus-5-6",
+      "display_name": "Claude Opus 5.6",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 4.0,
+      "price_out_per_mtok": 20.0,
+      "source": "verified-doc",
+      "checked_at": "2027-01-01",
+      "sources": [
+        {"ref": "anthropic-models-overview-2027-01-01", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing-2027-01-01", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "alias": "claude-sonnet-5-6",
+      "display_name": "Claude Sonnet 5.6",
+      "provider": "anthropic",
+      "line": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "price_in_per_mtok": 2.0,
+      "price_out_per_mtok": 10.0,
+      "source": "verified-doc",
+      "checked_at": "2027-01-01",
+      "sources": [
+        {"ref": "anthropic-models-overview-2027-01-01", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing-2027-01-01", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+      ],
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+    },
+    {
       "id": "claude-fable-5-2",
       "alias": "claude-fable-5-2",
       "display_name": "Claude Fable 5.2",
@@ -37,10 +83,10 @@
       "price_in_per_mtok": 8.0,
       "price_out_per_mtok": 40.0,
       "source": "verified-doc",
-      "checked_at": "2026-12-17",
+      "checked_at": "2027-01-01",
       "sources": [
-        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
-        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
+        {"ref": "anthropic-models-overview-2027-01-01", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing-2027-01-01", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
       ],
       "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
     },
@@ -60,7 +106,7 @@
         {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
         {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
       ],
-      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id. The pages read on 2027-01-01 list this model only in the All models table, with no id; the id is from the 2026-12-17 read."
     },
     {
       "id": "claude-sonnet-5-5",
@@ -78,7 +124,7 @@
         {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
         {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"]}
       ],
-      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
+      "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id. The pages read on 2027-01-01 list this model only in the All models table, with no id; the id is from the 2026-12-17 read."
     },
     {
       "id": "claude-haiku-5-5",
@@ -91,10 +137,10 @@
       "price_in_per_mtok": 0.1,
       "price_out_per_mtok": 0.5,
       "source": "verified-doc",
-      "checked_at": "2026-12-17",
+      "checked_at": "2027-01-01",
       "sources": [
-        {"ref": "anthropic-models-overview", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
-        {"ref": "anthropic-pricing", "fields": ["price_in_per_mtok", "price_out_per_mtok"], "note": "the prices of prompts up to 100,000 tokens; the pricing page lists 0.50 in and 2.50 out per MTok for prompts over 100,000 tokens"}
+        {"ref": "anthropic-models-overview-2027-01-01", "fields": ["id", "alias", "display_name", "context_window", "max_output"]},
+        {"ref": "anthropic-pricing-2027-01-01", "fields": ["price_in_per_mtok", "price_out_per_mtok"], "note": "the prices of prompts up to 100,000 tokens; the pricing page lists 0.50 in and 2.50 out per MTok for prompts over 100,000 tokens"}
       ],
       "notes": "line is null: the models page says to read it from the Models API, never to infer it from the id."
     },

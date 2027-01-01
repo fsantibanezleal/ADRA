@@ -33,8 +33,8 @@ def _mock_client(status: int = 200, body: dict | None = None) -> httpx.Client:
 def test_every_verified_fact_cites_a_primary_page_with_the_date_read():
     data = load_data()
     verified = [m for m in data.models if m.source == "verified-doc"]
-    assert {m.id for m in verified} >= {"claude-opus-5-5", "claude-sonnet-5-5",
-                                         "claude-haiku-5-5", "claude-fable-5-2"}
+    assert {m.id for m in verified} >= {"claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5",
+                                         "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"}
     for model in verified:
         covered: set[str] = set()
         for ref in model.sources:
@@ -54,6 +54,13 @@ def test_verified_values_match_the_pages_read():
     assert (opus.price_in_per_mtok, opus.price_out_per_mtok) == (4.0, 20.0)
     haiku = by_id["claude-haiku-5-5"]
     assert (haiku.price_in_per_mtok, haiku.price_out_per_mtok) == (0.10, 0.50)
+    # Read on 2027-01-01: the two 5.6 models, each with a 1M context window and 128K max output.
+    opus56, sonnet56 = by_id["claude-opus-5-6"], by_id["claude-sonnet-5-6"]
+    assert (opus56.context_window, opus56.max_output) == (1_000_000, 128_000)
+    assert (opus56.price_in_per_mtok, opus56.price_out_per_mtok) == (4.0, 20.0)
+    assert (sonnet56.context_window, sonnet56.max_output) == (1_000_000, 128_000)
+    assert (sonnet56.price_in_per_mtok, sonnet56.price_out_per_mtok) == (2.0, 10.0)
+    assert opus56.checked_at == sonnet56.checked_at == "2027-01-01"
     # The models page says to read the line from the Models API, never to infer it.
     assert all(m.line is None for m in by_id.values() if m.source != "api")
 
