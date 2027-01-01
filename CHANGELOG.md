@@ -4,6 +4,26 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
+## [0.09.005] · 2027-01-01
+
+### Changed
+- **Notebooks on `adra[context]==0.9.4`** (issue 73): the twenty notebooks (the ten lessons in
+  `notebooks/en/` and `notebooks/es/`) pin the published 0.9.4 in their Setup text and their
+  `caos.packages`, as do `notebooks/requirements.txt`, the notebook READMEs and the README's
+  Notebooks section, and `scripts/run_notebooks.py` re-executed all of them top to bottom in fresh
+  kernels. Besides the version line, the only outputs that moved are the plan gate's false blocks in
+  `03-plan-gate/02-predicates-and-conformance`, `03-runtime-rules-and-verifiers-compared` and
+  `04-plan-gate-measured`, from the count corrected in 0.09.004 (issue 60): 125 of 1258 compliant
+  calls, 0.0994 [0.0835, 0.1159], where the 0.8.0 run showed 134 and 0.1065; by cause, undeclared
+  calls 44, vague steps 38, omitted citations 28 and unrecorded orders 15 (110 from declarations,
+  119 before); 0.2016 on the noisy scenarios (0.2161 before); by family 0.138 for backfills, 0.102
+  for cleanups and 0.099 for releases (0.151, 0.126 and 0.113 before). The prose of both languages
+  states the new figures, and `04-plan-gate-measured` compares its run with both committed runs:
+  it reproduces the run of record `synthetic-1.1.0-r2` in all three checks of the criterion, and
+  it reads the 9-call difference against `synthetic-1.1.0`, measured before the correction. Violations, completion under
+  policy, re-plans and the false blocks that halt a task do not change. The manuscripts keep their
+  0.8.0 reproduction environment.
+
 ## [0.09.004] · 2027-01-01
 
 ### Fixed
