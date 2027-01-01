@@ -10,7 +10,7 @@
 > a synthetic corpus, with a false-block rate of 9.9 %, above its 5 % limit. It escalates to
 > a human where a senior engineer would, and runs **offline with no API key**.
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.004`
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.005`
 
 ---
 
@@ -363,7 +363,7 @@ can run anywhere with your own tokens; the console is the connected instance.
 
 [`notebooks/`](notebooks/README.md) holds ten worked lessons, the same notebooks in English
 (`notebooks/en/`) and Spanish (`notebooks/es/`). Each asks one question and answers it by
-running ADRA's methods through the published package (`adra[context]==0.8.0`) on ADRA's public
+running ADRA's methods through the published package (`adra[context]==0.9.4`) on ADRA's public
 data, with executed and seeded outputs:
 
 | Topic | Levels | What it teaches |

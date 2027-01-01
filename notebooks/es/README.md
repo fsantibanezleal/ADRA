@@ -1,6 +1,6 @@
 # Notebooks de ADRA (español)
 
-Diez lecciones resueltas, una pregunta cada una. Cada notebook ejecuta los métodos de ADRA con el paquete publicado (`adra[context]==0.8.0`) sobre los datos públicos de ADRA y lee sus propias figuras y números. El árbol en inglés (`../en/`) tiene los mismos notebooks en las mismas rutas.
+Diez lecciones resueltas, una pregunta cada una. Cada notebook ejecuta los métodos de ADRA con el paquete publicado (`adra[context]==0.9.4`) sobre los datos públicos de ADRA y lee sus propias figuras y números. El árbol en inglés (`../en/`) tiene los mismos notebooks en las mismas rutas.
 
 Niveles: 1 es un primer contacto con una parte de la herramienta; 2 ejecuta un método paso a paso; 3 pone un método frente a sus alternativas con los mismos datos; 4 mide el método propio de ADRA contra su criterio de aceptación.
 

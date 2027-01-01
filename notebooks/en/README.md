@@ -1,6 +1,6 @@
 # ADRA notebooks (English)
 
-Ten worked lessons, one question each. Every notebook runs ADRA's methods through the published package (`adra[context]==0.8.0`) on ADRA's public data and reads its own figures and numbers. The Spanish tree (`../es/`) holds the same notebooks under the same paths.
+Ten worked lessons, one question each. Every notebook runs ADRA's methods through the published package (`adra[context]==0.9.4`) on ADRA's public data and reads its own figures and numbers. The Spanish tree (`../es/`) holds the same notebooks under the same paths.
 
 Levels: 1 is a first contact with a part of the tool; 2 runs one method step by step; 3 sets a method against its alternatives on the same data; 4 measures ADRA's own method against its acceptance criterion.
 
