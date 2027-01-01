@@ -18,17 +18,20 @@ entry carries `source`:
 | `config` | a model ADRA can route to (a provider default); its facts are all `null` |
 | `api` | added by a live listing; facts are those the listing returns, prices stay `null` |
 
-The Anthropic entries were read on 2026-12-17 from
+The Anthropic entries were read from
 <https://platform.claude.com/docs/en/about-claude/models/overview> (ids, context windows,
 output limits) and <https://platform.claude.com/docs/en/about-claude/pricing> (prices per
-million tokens):
+million tokens), on the date in the Read column. The pages read on 2027-01-01 list Opus 5.5 and
+Sonnet 5.5 only in their All models table, with no id, so those two rows keep the ids read on 2026-12-17:
 
-| Id | Context | Max output | In / out per MTok |
-|---|---|---|---|
-| `claude-fable-5-2` | 1,000,000 | 128,000 | 8.00 / 40.00 |
-| `claude-opus-5-5` | 1,000,000 | 128,000 | 4.00 / 20.00 |
-| `claude-sonnet-5-5` | 1,000,000 | 128,000 | 2.00 / 10.00 |
-| `claude-haiku-5-5` | 1,000,000 | 128,000 | 0.10 / 0.50 (prompts up to 100,000 tokens; 0.50 / 2.50 above) |
+| Id | Context | Max output | In / out per MTok | Read |
+|---|---|---|---|---|
+| `claude-opus-5-6` | 1,000,000 | 128,000 | 4.00 / 20.00 | 2027-01-01 |
+| `claude-sonnet-5-6` | 1,000,000 | 128,000 | 2.00 / 10.00 | 2027-01-01 |
+| `claude-fable-5-2` | 1,000,000 | 128,000 | 8.00 / 40.00 | 2027-01-01 |
+| `claude-opus-5-5` | 1,000,000 | 128,000 | 4.00 / 20.00 | 2026-12-17 |
+| `claude-sonnet-5-5` | 1,000,000 | 128,000 | 2.00 / 10.00 | 2026-12-17 |
+| `claude-haiku-5-5` | 1,000,000 | 128,000 | 0.10 / 0.50 (prompts up to 100,000 tokens; 0.50 / 2.50 above) | 2027-01-01 |
 
 `line` (the model family) stays `null` in the data because the overview page directs readers
 to the Models API for it; a live listing fills it. Older models are not in the data because
