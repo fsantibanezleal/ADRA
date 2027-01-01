@@ -1,0 +1,14 @@
+{
+  "kind": "manuscript",
+  "title_support": [
+    "tab:matched",
+    "tab:ablation",
+    "tab:conformal",
+    "fig:recall-tokens"
+  ],
+  "methods": {},
+  "contracts": {},
+  "claims": {
+    "BS-1": "sec:proposed-method"
+  }
+}

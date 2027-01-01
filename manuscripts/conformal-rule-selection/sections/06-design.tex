@@ -1,0 +1,54 @@
+\section{Experimental design}\label{sec:design}
+
+The evaluation answers two questions fixed before any run, adds two questions that the first results raised, and runs eight further experiments to explain the results. Everything runs offline on ADRA's bundled synthetic corpus with the product's own evaluation harness and a script committed next to the paper.
+
+\subsection{Corpus and split}
+
+The corpus (Table~\ref{tab:corpus}) is the synthetic rule corpus 1.1.0 shipped with ADRA. It simulates one organization with three workspaces, eleven repositories, eight task types, three environments and the six action classes. Its 312 rule units come from eleven source kinds (memory facts, topic pages, instruction files, incident lessons, decision records, conventions and others); each has a scope, a pinned flag and a creation time. A unit applies to a task for one of five reasons: a scope rule applies wherever its scope holds (reason \emph{action class} or \emph{scope match}), a situation rule applies when the task is in its situation and names it with the rule's words (\emph{lexical trigger}) or only by paraphrase (\emph{semantic trigger}), and a sequence rule governs the step after a situation. The 640 tasks run from January 2025 to June 2026 in four surface forms: English with the situation's words, English paraphrase, mixed Spanish and English, and Spanish paraphrase. Thirty percent of tasks hide one or two scope fields from the query while the ground truth still uses them; fourteen incident groups add a lesson the morning after each incident and two to four repeats of the situation within thirty days; and every task with near-duplicate scope variants lists them as distractors. The applicable set of a task is computed from its latent values over the units created at or before it, independently of any retrieval method.
+
+The split is the harness's grouped temporal split at 1 December 2025: 370 tasks before the cutoff calibrate the threshold and 270 after it are the test side, with every incident group kept whole on the side of its first task. The 28 cold-start test tasks have an applicable rule created after the cutoff. Each task is answered over the rules that existed at its timestamp, so no method sees a rule from the future, and the calibration code refuses a calibration that shares a task or an incident group with the test side.
+
+\begin{table}[t]
+\centering
+\caption{Corpus, split and fixed settings of the evaluation. The missed fractions of the mandatory set alone and of the full pool bound what any threshold can achieve; a full-pool value of zero means the scope table never excludes an applicable unit on this corpus.}
+\label{tab:corpus}
+\small
+\input{figures/generated/tab-corpus.tex}
+\end{table}
+
+\subsection{Compared methods}
+
+The compared methods are the product's own runs of published retrieval methods and of the simple baselines that rule loading uses today. The \emph{static set} is what an agent loads at start regardless of the task text: the pinned units and the instruction files whose workspace and repository hold, in load order. The \emph{scope table alone} returns $M(x)$ followed by the non-pinned units that hold with a restricted dimension, ordered by specificity; units whose scope is unknown are not in its list. \emph{BM25} ranks the corpus lexically~\cite{robertson2009bm25,lu2024bm25s}. \emph{Hybrid RRF} fuses BM25 and the dense ranking~\cite{cormack2009rrf,reimers2020multilingual}. Each ranked method also runs with the scope layer in front (the suffix ``scope layer''), which delivers $M(x)$ first and ranks only $P(x)$. A ranked method meets a token limit the way the harness defines: $M(x)$, then the candidates in rank order, each kept whole when it fits and skipped when it does not. The conformal arms threshold the scope-gated hybrid score at $\alpha\in\{0.05,0.1,0.2\}$, and at $\alpha=0.1$ also with recency weights (half-life 90 days) and with a window (180 days). The listwise reranker of the hybrid retriever needs a model provider; none was configured, the harness recorded it as omitted, and no number in this paper comes from it.
+
+\subsection{Predictions and questions}
+
+The predictions were written in ADRA's design record on 17 December 2026, before the first run of the method, and the harness evaluates them verbatim on every run.
+\begin{description}
+\item[P1] At $\alpha=0.1$ the held-out recall of the conformal set on the test side is at least $0.9-h$, where $h$ is the binomial 95\,\% half-width at $p=0.9$ and $n=270$.
+\item[P2] At $\alpha=0.1$ the recall is at least 10 points higher than hybrid retrieval at matched mean tokens, with a paired bootstrap 95\,\% interval of the difference that excludes zero.
+\end{description}
+The design record also stated, before the run, that the threshold should be compared with the scope-gated ranking cut at matched tokens, without a predicted direction. That comparison is question Q1. After the first results, two more questions were added and are reported as exploratory: Q2, whether the recall shortfall on the temporal split comes from drift or from calibration size, answered with random grouped splits; and Q3, why Q1 came out as it did, answered by the experiments below.
+
+\subsection{Metrics and intervals}
+
+Recall is the mean over test tasks of $1-L$ from \eqref{eq:loss}, and tokens are the mean of $T(C)$. Intervals are paired percentile bootstrap intervals over tasks~\cite{efron1994bootstrap,sakai2006bootstrap} with 2{,}000 resamples and seed 17; every arm of a subset uses the same resampled task indices, so differences are paired. For resample $b$ with task indices $I_b$,
+\begin{equation}\label{eq:bootstrap}
+\bar\Delta^{(b)}=\frac{1}{\lvert I_b\rvert}\sum_{i\in I_b}\bigl(\mathrm{recall}_A(x_i)-\mathrm{recall}_C(x_i)\bigr),\qquad \mathrm{CI}_{95}=\bigl[q_{0.025}(\bar\Delta^{(b)}),\,q_{0.975}(\bar\Delta^{(b)})\bigr].
+\end{equation}
+The half-width of P1 is the normal-approximation binomial half-width at the target,
+\begin{equation}\label{eq:halfwidth}
+h=z_{0.975}\sqrt{\frac{p(1-p)}{n}},\qquad p=1-\alpha,\ n=270,
+\end{equation}
+which is 0.0358 at $\alpha=0.1$. Matched tokens compare a set with a ranking cut at the deepest global depth whose mean tokens stay within the set's mean tokens,
+\begin{equation}\label{eq:matched}
+k^\ast=\max\Bigl\{k:\ \frac{1}{\lvert\mathcal T\rvert}\sum_{i\in\mathcal T}T\bigl(M(x_i)\cup R_k(x_i)\bigr)\le\bar T_{\mathrm{set}}\Bigr\},
+\end{equation}
+where $R_k(x_i)$ is the first $k$ candidates of task $i$ and $\mathcal T$ the test tasks. The cut is global, the same $k$ for every task, which is how a fixed depth is used in practice; because $k^\ast$ is the deepest depth within the set's tokens, the ranking never receives more tokens than the set, and the comparison errs in the set's favour when the token curves do not meet exactly. The recall of a ranking at a token limit (Table~\ref{tab:retrieval}) is a different quantity: there each task fills its own limit, so tasks with short units receive more of them. Recall per reason class and per tag uses the same bootstrap restricted to the tasks that carry the class or the tag, so its intervals are wider where those tasks are few.
+
+\subsection{Further experiments}
+
+Eight experiments, all on the same split and the same rankings, explain the main results; their seeds are fixed and their outputs are committed. E1 sweeps $\alpha$ from 0.02 to 0.50. E2 draws 500 calibration subsets of each size $n$ from 5 to 300 (seed 2026) and records the test recall and tokens; E2b draws 200 random grouped splits with the same test size (seed 2027), which are exchangeable by construction. E3 compares the conformal set and the fixed-depth cut task by task, by tag and by reason. E4 removes the scope layer and thresholds the hybrid score over the whole corpus. E5 calibrates the threshold on four base scorers. E6 compares truncation to the token limit with the preflight at limits from 1{,}000 to 8{,}000 tokens. E7 reports recall by month after the cutoff under the three weightings. E8 records the corrected risk curve and which component ranks place each member above the threshold. All eight reuse one ranking of every task under each base scorer, computed once per run, so that differences between experiments come from the threshold and never from a second retrieval run.
+
+\subsection{Software and runs}
+
+The committed harness results (\texttt{docs/results/context/synthetic-1.1.0}) were produced by ADRA commit \texttt{4604e67} of 20 December 2026, which is contained in the release tag of ADRA 0.8.0. Their run section reads \texttt{adra 0.6.0} because the editable install of the checkout still carried the metadata of an earlier package build; the code that ran is that commit. The experiments of this paper ran on the published ADRA 0.8.0, whose evaluation harness reproduces every committed conformal number exactly: the thresholds, recalls, intervals, matched differences and the evaluation of P1 and P2 agree to the last recorded digit. All runs used Python 3.13.14, bm25s 0.3.17, fastembed 0.10.0, onnxruntime 1.32.0, NumPy 2.5.5 and pydantic 2.14.4 on CPU. In the paper's own runs the embedding model was read from a local copy with network access to the model hub disabled, so a rerun cannot pick up a changed model silently. Every component that needs a language model was left without a provider, and the harness records each such component as omitted with its reason rather than substituting a mock result; no generated header and no reranker score enters any number. Each output file records the package versions and the wall time of the run that wrote it.

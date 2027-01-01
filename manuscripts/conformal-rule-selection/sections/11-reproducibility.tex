@@ -1,0 +1,12 @@
+\section{Reproducibility and availability}\label{sec:reproducibility}
+
+All code, data and results are in the ADRA repository, \url{https://github.com/fsantibanezleal/ADRA}, under the Apache License 2.0. The method is implemented in \nolinkurl{adra/context/conformal.py} (calibration and threshold), \nolinkurl{adra/context/preflight.py} (preflight), \nolinkurl{adra/context/scope.py} (scope table) and \nolinkurl{adra/context/retrieval.py} (base scorer). The evaluation protocol is documented in \nolinkurl{docs/methodologies/08_context-evaluation-protocol.md}, and the corpus and its builder are in \nolinkurl{adra/data/context_corpus/}.
+
+\paragraph{Committed results.} The harness results \nolinkurl{docs/results/context/synthetic-1.1.0.json} and their summary were written by \texttt{python -m adra context evaluate} at commit \texttt{4604e67} (20 December 2026), contained in the release tag of ADRA 0.8.0. Their run section names \texttt{adra 0.6.0}, the stale metadata of the editable install; the code is that commit. The run took 308.4 seconds.
+
+\paragraph{Experiments of this paper.} The folder \nolinkurl{manuscripts/conformal-rule-selection/figures/} holds \nolinkurl{run_experiments.py}, which runs every experiment of Section~\ref{sec:design} on the published ADRA 0.8.0 and writes \nolinkurl{data/experiments.json}, and \nolinkurl{make_figures.py}, which reads that file and the committed harness results and writes every figure as vector PDF and every result table under \nolinkurl{generated/}. No number in a table or a figure is typed by hand, and the numbers in the text are transcribed from the same two files. The two commands are
+\begin{verbatim}
+python figures/run_experiments.py --model-cache <embedding model folder>
+python figures/make_figures.py
+\end{verbatim}
+run from the paper's folder with ADRA 0.8.0, Matplotlib and the package versions of Section~\ref{sec:design}. The first downloads nothing: it runs offline with a local copy of the embedding model, ranks every task under five base scorers, reruns the harness's conformal arms to check that they reproduce the committed numbers, and records the package versions and run times in the output. A run from a clean state, without cached rankings, took 184.3 seconds on CPU, of which 113.4 seconds were the rankings, and the figures and tables took 13 seconds more. The seeds are 17 for the bootstrap, 2026 for calibration subsets and 2027 for random splits, and a rerun reproduces \nolinkurl{data/experiments.json} except for its run information.

@@ -1,0 +1,19 @@
+{
+  "kind": "technical-report",
+  "title_support": ["tab:criteria", "tab:conformal", "tab:gate", "fig:matched", "fig:gate-arms"],
+  "methods": {
+    "M-1": "sec:method-scope",
+    "M-2": "sec:method-hybrid",
+    "M-3": "sec:method-conformal",
+    "M-4": "sec:method-plan-gate",
+    "M-5": "sec:method-post-draft-critic",
+    "M-6": "sec:method-runtime-rules",
+    "M-7": "sec:method-policy-verifier"
+  },
+  "contracts": {
+    "adra-run": "sec:contract-run",
+    "adra-rules-pack": "sec:contract-rules-pack",
+    "adra-context": "sec:contract-context",
+    "adra-plan-gate": "sec:contract-plan-gate"
+  }
+}

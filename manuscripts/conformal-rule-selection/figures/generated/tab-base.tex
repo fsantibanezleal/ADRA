@@ -1,0 +1,18 @@
+\begin{tabular}{@{}llrllll@{}}
+\toprule
+Base scorer & Score read & $\alpha$ & Threshold kind & $\hat t$ & Recall [95 \% CI] & Tokens \\
+\midrule
+Hybrid RRF & \texttt{fused\_rrf\_score} & 0.05 & calibrated & 0.006803 & 0.941 [0.928, 0.953] & 6{,}765 \\
+Hybrid RRF & \texttt{fused\_rrf\_score} & 0.10 & calibrated & 0.007812 & 0.886 [0.870, 0.902] & 5{,}780 \\
+Hybrid RRF & \texttt{fused\_rrf\_score} & 0.20 & calibrated & 0.010204 & 0.792 [0.773, 0.811] & 4{,}143 \\
+BM25 & \texttt{bm25\_score} & 0.05 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+BM25 & \texttt{bm25\_score} & 0.10 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+BM25 & \texttt{bm25\_score} & 0.20 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+Scope table & \texttt{reciprocal\_rank} & 0.05 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+Scope table & \texttt{reciprocal\_rank} & 0.10 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+Scope table & \texttt{reciprocal\_rank} & 0.20 & calibrated & 0.021739 & 0.783 [0.758, 0.807] & 3{,}469 \\
+Static set & \texttt{reciprocal\_rank} & 0.05 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+Static set & \texttt{reciprocal\_rank} & 0.10 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+Static set & \texttt{reciprocal\_rank} & 0.20 & full pool (infeasible) & none & 1.000 [1.000, 1.000] & 8{,}613 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,84 @@
+\section{Methods}
+\label{sec:methods}
+
+This section documents every method ADRA implements or measures itself against, in the order in which its design document lists them.
+The first three subsections cover the review machinery that every run uses: the loop, the deterministic-first critic with its rubric, and the judge of finished runs.
+The next seven cover rule assembly and rule enforcement: the scope decision table with pinned rules (Section~\ref{sec:method-scope}), hybrid lexical and dense retrieval (Section~\ref{sec:method-hybrid}), the conformal rule selection with its budget preflight (Section~\ref{sec:method-conformal}), the plan-first rule gate (Section~\ref{sec:method-plan-gate}), and the three gating methods the gate is compared with: ADRA's post-draft critic used as a gate (Section~\ref{sec:method-post-draft-critic}), runtime rule checks in the style of AgentSpec (Section~\ref{sec:method-runtime-rules}) and a policy verifier in the style of PolicyGuard (Section~\ref{sec:method-policy-verifier}).
+The scope table and the plan gate are ADRA's own; hybrid retrieval, conformal risk control, runtime enforcement and model verifiers are published methods, and the conformal selection combines a published guarantee with ADRA's scope layer and preflight.
+For each method the subsection gives the theory, the governing equations, the pseudocode where the method is a procedure, the parameters with their values and their source, the computational complexity and the implementation, by module of the package.
+Every parameter value quoted here is collected with its source in Table~\ref{tab:parameters} of Appendix~\ref{sec:appendix-parameters}.
+
+\subsection{The draft-and-refute review loop}
+\label{sec:method-loop}
+
+The loop is the procedure that turns an intake into an accepted or escalated run, following Algorithm~\ref{alg:loop}.
+It rests on one premise taken from the literature on self-correction: a model that critiques its own draft without external evidence improves some outputs and degrades others~\cite{madaan2023selfrefine,pan2024spontaneous}, while a critique that can call tools catches errors the model cannot see by introspection~\cite{gou2024critic}.
+ADRA therefore runs the tools first and makes their findings binding.
+The plan node fixes what the run will check; the ground node runs the read-only tools of the skill and stores their records; the generate node writes the draft with the grounding in its prompt; and the critic node produces the findings of Equation~\eqref{eq:critic} below.
+The decision follows Equation~\eqref{eq:decision}: a clean critic pass accepts the run, a pass whose blockers all come from grounding tools escalates it at once, and otherwise the revise node rewrites the draft against the unresolved findings and the critic runs again, at most $K = 3$ times.
+Interleaving reasoning and tool calls in this way follows ReAct~\cite{yao2023react}; storing the findings of each pass and feeding them to the next revision follows Reflexion~\cite{shinn2023reflexion}; the difference is that acceptance is decided by a blocking rule, never by the generator's own assessment.
+
+The cost of a run is bounded by the loop: at most $K+1$ critic passes and $K$ revisions, so at most $2K+2$ model calls for generate, critic and revise together (8 with the default), plus $r$ semantic passes per critic call when $r$ independent critic runs are requested and one refutation call per surviving semantic candidate when the refutation gate is on.
+The grounding tools run once per run, and their cost is that of the commands they reproduce.
+The implementation is \texttt{adra/run.py} (the run handle and its nodes), \texttt{adra/critic.py} and \texttt{adra/state.py}; the parameters are \texttt{max\_rounds} = 3, \texttt{critic\_runs} = 1 and \texttt{refute} off, read from the run settings.
+
+\begin{algorithm}[t]
+\caption{The draft-and-refute review loop of one run, with grounded escalation and at most $K$ revision rounds.}
+\label{alg:loop}
+\begin{algorithmic}[1]
+\Require skill $s$, intake $x$, settings with $K$
+\State emit \texttt{run.started}; \textsc{Intake}$(x)$; \textsc{Plan}$(s, x)$
+\State $G \gets$ \textsc{Ground}$(s, x)$ \Comment{read-only tools; one \texttt{tool.result} each}
+\State $d_0 \gets$ \textsc{Generate}$(s, x, G)$; $k \gets 0$
+\Loop
+  \State $\mathcal{F}_k \gets$ \textsc{Critic}$(d_k, G)$; $\mathcal{B}_k \gets$ blocking findings of $\mathcal{F}_k$
+  \If{$\mathcal{B}_k = \emptyset$} \State $\delta \gets$ accepted; \textbf{break} \EndIf
+  \If{every $f \in \mathcal{B}_k$ comes from grounding} \State $\delta \gets$ escalated; \textbf{break} \EndIf
+  \If{$k = K$} \State $\delta \gets$ escalated; \textbf{break} \EndIf
+  \State $k \gets k + 1$; $d_k \gets$ \textsc{Revise}$(d_{k-1}, \mathcal{B}_{k-1})$
+\EndLoop
+\State \textsc{Finalize}; emit \texttt{run.decided} with $\delta$; seal the record
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{The deterministic-first critic and the rubric}
+\label{sec:method-critic}
+
+The critic combines two sources of findings and one filter.
+The deterministic pass $\mathcal{D}(d, G)$ collects the blocking findings already raised by the grounding tools and adds the critic-level checks that need the draft text: a hedging phrase that asserts a cause or an outcome without evidence (``probably'', ``I assume'', ``should be fine'', ``seems to'', ``must be because'') becomes an unverified-claim finding; a skill that grounds continuous integration, or an intake that declares a command, requires the exact command to have been reproduced; a claim of missing access is checked against the probes that ran; and the draft itself is scanned for language and leak violations.
+The semantic pass $\mathcal{S}(d, G)$ asks the critic model to break the draft against the rubric items of the skill and maps every answer to a rubric item, or to a generic semantic finding of severity \textsc{major} when the model names no known item.
+The findings of round $k$ are
+\begin{equation}
+  \mathcal{F}_k = \Psi\big(\,\mathrm{dedup}\big(\mathcal{D}(d_k, G) \cup \Gamma(\mathcal{S}_1(d_k, G) \cup \dots \cup \mathcal{S}_r(d_k, G))\big)\big),
+  \label{eq:critic}
+\end{equation}
+where $r$ is the number of independent semantic passes, $\Gamma$ the refutation gate that keeps a semantic candidate only when a refuter model cannot disprove it (the identity when the gate is off or the provider is the mock), $\mathrm{dedup}$ removes duplicates by category, message and location, and $\Psi$ is the finding filter of the rules packs, which may drop, downgrade or raise findings and records every change.
+Deterministic findings never reach the refuter: the hard floor of the critic is ground truth and is never argued away, a choice motivated by the evidence that model judges are biased by position, verbosity and their own outputs~\cite{zheng2023judging,xu2026position}.
+Constitutional critique~\cite{bai2022constitutional} and debate between model instances~\cite{du2023debate} supply the idea of a critic distinct from the generator; ADRA adds that the critic and the refuter can be routed to different model families.
+
+The rubric is the list of what the critic checks.
+Release 0.8.0 ships 44 built-in items (Table~\ref{tab:rubric}), each with an identifier, a title, a severity, a category, a kind (deterministic or semantic) and the skills it applies to; 22 are deterministic and 22 semantic, and 9 carry the severity \textsc{blocker}, 29 \textsc{major} and 6 \textsc{minor}.
+Items encode incidents of engineering work in a client-agnostic form: hidden deletions in a pull request, a merge base that is stale, a test file that continuous integration never collects, a schema change by \texttt{ALTER}, a timezone-naive timestamp, a temporal split that leaks the future into training, a warm cache taken as evidence.
+A rules pack adds items, disables built-in ones or changes their severity, and the run records which pack supplied each item.
+The deterministic share of the rubric is what makes the escalation rule useful: when only deterministic findings block, a revision cannot clear them, and the run stops without spending model calls.
+
+\subsection{The judge of finished runs}
+\label{sec:method-judge}
+
+The judge scores and compares finished work and is deliberately outside the loop, because a judge that decides acceptance inherits the biases documented for model judges~\cite{zheng2023judging,xu2026position}.
+It scores a draft $d$ on five criteria with fixed weights, correctness $0.30$, evidence grounding $0.25$, conformance $0.20$, minimum functional change $0.15$ and clarity $0.10$:
+\begin{equation}
+  J(d) = \sum_{c} w_c\, \sigma_c(d), \qquad \sum_c w_c = 1, \qquad \sigma_c(d) \in [0, 1],
+  \label{eq:judge}
+\end{equation}
+where $\sigma_c(d)$ is the model's score on criterion $c$, anchored to a reference (the exact command, the convention, the data contract) when one is given.
+A pairwise comparison of drafts $a$ and $b$ presents both in one prompt twice, once in each order, and averages each draft's two totals:
+\begin{equation}
+  \bar J(a) = \tfrac{1}{2}\big(J^{(1)}(a) + J^{(2)}(a)\big), \qquad
+  \text{consistent} = \mathbf{1}\big[\arg\max^{(1)} = \arg\max^{(2)}\big],
+  \label{eq:swap}
+\end{equation}
+where the superscript marks the order of presentation; the winner is the draft with the higher average, and the comparison reports whether the winner was the same in both orders, the position-consistency check of the swap-and-average mitigation.
+The judge serves \texttt{RunStore.compare}, the command \texttt{adra runs compare} and the ranking of candidate drafts; it costs two model calls per pair.
+A criterion the model leaves out is scored $0.7$ so that the mock provider returns a total, a default that inflates totals when a real model omits a criterion; Section~\ref{sec:limitations} returns to it.
+The implementation is \texttt{adra/judge.py}.

@@ -1,0 +1,28 @@
+\section{Reproducibility and data availability}
+\label{sec:reproducibility}
+
+The source code, the synthetic corpus, the committed results and the sources of this report are in the public repository at \url{https://github.com/fsantibanezleal/ADRA} under the Apache License 2.0, and the package is published on the Python Package Index as \texttt{adra}.
+The corpus ships inside the package, in \texttt{adra/data/context\_corpus}, with its manifest of hashes, and its builder, \texttt{scripts/build\_context\_corpus.py}, rebuilds it byte for byte from its seed.
+The committed results are \texttt{docs/results/context/synthetic-1.1.0.json} with a markdown summary next to it; they were produced by the package code at commit \texttt{4604e67a1a9231be2271914d6132c5043fff05f5} of 20 December 2026.
+The run information of that file records the package version as 0.6.0, because the editable installation that ran it carried stale package metadata; the code was that of the commit, and the recomputation of Section~\ref{sec:validation-recompute} with the published adra 0.8.0 reproduces every compared value.
+
+Every figure and every generated table of this report is written by a script under \texttt{manuscripts/adra-technical-report/figures}, from the committed results, the committed contract schemas and the artifacts of the published package; no number in a table is typed by hand.
+The scripts run with Python 3.13 and the packages \texttt{adra[context]} 0.8.0 and \texttt{matplotlib}, offline once the embedding model is in a local cache, and with no provider key: \texttt{compute\_artifacts.py} removes any key from its environment so that every model role stays on the mock provider, as in the committed run.
+Their outputs are deterministic, so a second run from a clean state writes the same bytes, which is how the outputs committed with the report were checked.
+The sequence that rebuilds everything, from the repository root, is the following; the environment variable names the folder of the embedding model cache.
+
+\begin{verbatim}
+pip install "adra[context]==0.8.0" matplotlib
+export ADRA_CONTEXT_MODEL_CACHE=<model-cache-folder>
+export HF_HUB_OFFLINE=1
+python -m adra context evaluate --out <folder>/synthetic-1.1.0.json
+cd manuscripts/adra-technical-report
+python figures/compute_artifacts.py --runs-dir <scratch-folder>
+python figures/recompute_results.py
+python figures/make_figures.py
+python figures/make_tables.py
+latexmk -pdf main.tex
+\end{verbatim}
+
+The first command after the installation recomputes the results file on its own; the script \texttt{recompute\_\allowbreak{}results.py} does the same and compares the result with the committed file leaf by leaf.
+The offline review run of Figure~\ref{fig:run-timeline} needs no model and no network, and the command \texttt{python -m adra run code\_review -{}-emulator-pr 101 -{}-events} reproduces it from the command line with its exit code 2 for an escalated run.

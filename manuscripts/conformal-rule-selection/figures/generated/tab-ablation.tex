@@ -1,0 +1,17 @@
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.3cm}lrl@{}}
+\toprule
+Component & Variant & Recall [95 \% CI] & Tokens & Difference to the full method \\
+\midrule
+Full method & scope layer, threshold, no weights & 0.886 [0.870, 0.902] & 5{,}780 & reference \\
+Scope layer & threshold over all units, no scope layer & 0.853 [0.839, 0.866] & 19{,}950 & $-$0.0332 [$-$0.0473, $-$0.0179] \\
+Scope layer & scope table alone, 8{,}000-token limit & 0.826 [0.801, 0.851] & 4{,}739 & not paired \\
+Threshold & first 74 candidates of the scope-gated ranking & 0.892 & 5{,}729 & +0.0060 [$-$0.0001, +0.0119] \\
+Both & first 77 candidates of the ranking without scope layer & 0.362 & 5{,}722 & $-$0.5238 [$-$0.5443, $-$0.5027] \\
+Weighting & recency weights, half-life 90 days & 0.897 [0.881, 0.912] & 5{,}955 & +0.0106 [+0.0069, +0.0145] \\
+Weighting & window of 180 days & 0.888 [0.873, 0.904] & 5{,}839 & +0.0022 [+0.0008, +0.0041] \\
+Preflight & truncation at 4{,}000 tokens (delivered) & 0.800 [0.781, 0.820] & 4{,}000 at most & 158 tasks lose rules \\
+Preflight & preflight at 4{,}000 tokens (present) & 0.872 [0.852, 0.892] & 4{,}000 at most & none lost unrecorded \\
+Preflight & truncation at 8{,}000 tokens (delivered) & 0.884 [0.868, 0.900] & 8{,}000 at most & 2 tasks lose rules \\
+Preflight & preflight at 8{,}000 tokens (present) & 0.867 [0.848, 0.886] & 8{,}000 at most & none lost unrecorded \\
+\bottomrule
+\end{tabular}

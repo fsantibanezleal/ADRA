@@ -1,0 +1,473 @@
+[
+  {
+    "applies_to": [
+      "pr_eval"
+    ],
+    "category": "merge-base",
+    "id": "stale_merge_base",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Stale merge-base"
+  },
+  {
+    "applies_to": [
+      "pr_eval",
+      "code_review"
+    ],
+    "category": "destructive",
+    "id": "destructive_deletions",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Hidden deletions"
+  },
+  {
+    "applies_to": [
+      "pr_eval"
+    ],
+    "category": "bundle",
+    "id": "dropped_bundle_resource",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Dropped bundle resource"
+  },
+  {
+    "applies_to": [
+      "pr_eval"
+    ],
+    "category": "bundle",
+    "id": "bundle_validate",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Bundle validation"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "ci",
+    "id": "exact_ci_repro",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Exact CI command reproduced"
+  },
+  {
+    "applies_to": [
+      "code_review"
+    ],
+    "category": "coverage",
+    "id": "zero_tests_no_data",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Zero tests / no coverage data"
+  },
+  {
+    "applies_to": [
+      "code_review"
+    ],
+    "category": "ci",
+    "id": "test_discoverability",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Test discoverability"
+  },
+  {
+    "applies_to": [],
+    "category": "unverified",
+    "id": "unverified_claim",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Claim without a second method"
+  },
+  {
+    "applies_to": [
+      "experiment"
+    ],
+    "category": "access",
+    "id": "unverifiable_no_access",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Unverifiable 'no access'"
+  },
+  {
+    "applies_to": [
+      "experiment"
+    ],
+    "category": "evidence",
+    "id": "conclusion_beyond_evidence",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Conclusion beyond the evidence"
+  },
+  {
+    "applies_to": [
+      "pr_eval",
+      "improve"
+    ],
+    "category": "conformance",
+    "id": "convention_conformance",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Convention conformance"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "contract",
+    "id": "contract_drift",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Contract drift"
+  },
+  {
+    "applies_to": [
+      "code_review"
+    ],
+    "category": "error-handling",
+    "id": "swallowed_error",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Swallowed error"
+  },
+  {
+    "applies_to": [
+      "improve",
+      "code_review"
+    ],
+    "category": "minimum-functional",
+    "id": "minimum_functional",
+    "kind": "semantic",
+    "severity": "minor",
+    "title": "Filler beyond minimum-functional"
+  },
+  {
+    "applies_to": [
+      "decide",
+      "pr_eval"
+    ],
+    "category": "risk",
+    "id": "blast_radius",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Blast radius / reversibility"
+  },
+  {
+    "applies_to": [],
+    "category": "session-leak",
+    "id": "language_leak",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Language / AI-session leak"
+  },
+  {
+    "applies_to": [
+      "document",
+      "code_review",
+      "experiment"
+    ],
+    "category": "framing",
+    "id": "overclaim_language",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Overclaiming decision-support output"
+  },
+  {
+    "applies_to": [
+      "pr_eval",
+      "code_review"
+    ],
+    "category": "destructive",
+    "id": "fixed_by_deletion",
+    "kind": "semantic",
+    "severity": "blocker",
+    "title": "Fixed by deletion"
+  },
+  {
+    "applies_to": [
+      "pr_eval"
+    ],
+    "category": "destructive",
+    "id": "over_deletion_regression",
+    "kind": "deterministic",
+    "severity": "blocker",
+    "title": "Over-deletion regression"
+  },
+  {
+    "applies_to": [
+      "pr_eval",
+      "code_review"
+    ],
+    "category": "risk",
+    "id": "feature_self_activates",
+    "kind": "semantic",
+    "severity": "blocker",
+    "title": "Feature self-activates in prod"
+  },
+  {
+    "applies_to": [
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "evidence",
+    "id": "validated_config_mismatch",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Validated config is not the shipped config"
+  },
+  {
+    "applies_to": [
+      "experiment",
+      "pr_eval"
+    ],
+    "category": "evidence",
+    "id": "premise_vs_prod",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Validate premises, not just output"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "risk",
+    "id": "aggressive_threshold_no_fallback",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Aggressive threshold, no fallback"
+  },
+  {
+    "applies_to": [
+      "code_review"
+    ],
+    "category": "efficiency",
+    "id": "driver_collect_oom",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Full-table collect / toPandas"
+  },
+  {
+    "applies_to": [
+      "decide",
+      "pr_eval"
+    ],
+    "category": "risk",
+    "id": "temporary_exception_not_fix",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Temporary exception is not a fix"
+  },
+  {
+    "applies_to": [
+      "experiment"
+    ],
+    "category": "access",
+    "id": "warm_cache_not_evidence",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Warm-cache 'it worked' is not evidence"
+  },
+  {
+    "applies_to": [
+      "decide",
+      "experiment",
+      "document"
+    ],
+    "category": "evidence",
+    "id": "conflicting_reference_values",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Conflicting references for one value"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "schema",
+    "id": "schema_change_by_alter",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Schema change by ALTER"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "time",
+    "id": "timezone_naive_datetime",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Timezone-naive timestamp"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "orchestration",
+    "id": "job_dependency_order",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Job dependency order"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "orchestration",
+    "id": "schedule_change",
+    "kind": "deterministic",
+    "severity": "minor",
+    "title": "Schedule change"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "data-integrity",
+    "id": "idempotent_write_key",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Idempotent write key"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "operations",
+    "id": "personal_notification_recipient",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Personal notification recipient"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "hygiene",
+    "id": "ignored_path_committed",
+    "kind": "deterministic",
+    "severity": "minor",
+    "title": "Path the ignore rules must exclude"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "ci",
+    "id": "ci_time_margin",
+    "kind": "deterministic",
+    "severity": "minor",
+    "title": "CI time margin"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval"
+    ],
+    "category": "access",
+    "id": "source_read_grant",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Read grant of a new source"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "model",
+    "id": "model_leakage",
+    "kind": "semantic",
+    "severity": "blocker",
+    "title": "Target leakage"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "model",
+    "id": "temporal_split",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Temporal split"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "model",
+    "id": "champion_gate",
+    "kind": "semantic",
+    "severity": "major",
+    "title": "Champion gate"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "model",
+    "id": "drift_monitoring",
+    "kind": "semantic",
+    "severity": "minor",
+    "title": "Drift monitoring"
+  },
+  {
+    "applies_to": [
+      "code_review",
+      "pr_eval",
+      "experiment"
+    ],
+    "category": "model",
+    "id": "reproducibility_seed",
+    "kind": "deterministic",
+    "severity": "minor",
+    "title": "Reproducible randomness"
+  },
+  {
+    "applies_to": [
+      "data_validation"
+    ],
+    "category": "data-quality",
+    "id": "data_check_failed",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Data check failed"
+  },
+  {
+    "applies_to": [
+      "production_health"
+    ],
+    "category": "operations",
+    "id": "job_run_failures",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Job run failures"
+  },
+  {
+    "applies_to": [
+      "cost_review"
+    ],
+    "category": "cost",
+    "id": "cost_threshold_exceeded",
+    "kind": "deterministic",
+    "severity": "major",
+    "title": "Cost above threshold"
+  }
+]

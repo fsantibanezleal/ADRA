@@ -1,0 +1,52 @@
+\section{Problem formulation}\label{sec:problem}
+
+A rule corpus is a finite set $U$ of rule units. Each unit $u$ has a text, a creation time, a pinned flag and a scope over five dimensions: workspaces, repositories, task types, environments and action classes (read, write, deploy, promote, comment and message). An empty dimension places no restriction. A query $x$ carries the task text, the values of the scope fields it knows (any of them may be missing), the action classes it will take and a token limit $B_x$. The ground truth of a labelled task is its applicable set $A(x)\subseteq U$: the units, created no later than the task, that apply to it. Table~\ref{tab:notation} collects the notation used in the rest of the paper.
+
+\paragraph{Scope decision.} For every unit the scope layer answers \emph{holds}, \emph{unknown} or \emph{fails}: a dimension fails when the query states a value that the unit's scope excludes, is unknown when the query leaves a restricted dimension open, and holds otherwise; a unit holds when all its dimensions hold and fails when one fails. The mandatory set and the pool are
+\begin{equation}\label{eq:mandatory-pool}
+M(x)=\{u\in U:\ u\ \text{pinned},\ d(x,u)=\text{holds}\},\qquad P(x)=\{u\in U\setminus M(x):\ d(x,u)\neq\text{fails}\},
+\end{equation}
+where $d(x,u)$ is the decision. $M(x)$ is delivered in every case; the selection question concerns only $P(x)$.
+
+\paragraph{Selection and loss.} A selection returns a set $C(x)$ with $M(x)\subseteq C(x)\subseteq M(x)\cup P(x)$. Its loss is the missed fraction of the applicable units,
+\begin{equation}\label{eq:loss}
+L\bigl(x,C\bigr)=\frac{\lvert A(x)\setminus C\rvert}{\lvert A(x)\rvert},\qquad L\bigl(x,C\bigr)=0\ \text{when}\ A(x)=\emptyset,
+\end{equation}
+and its recall is $1-L$. This is the false negative rate of conformal risk control~\cite{angelopoulos2022crc}, bounded by $B=1$. The tokens of a set are $T(C)=\sum_{u\in C}\tau(u)$, where $\tau(u)$ counts the tokens of the unit's rendered text with a fixed estimator of four characters per token.
+
+\paragraph{Objective.} Given $n$ labelled calibration tasks $(x_i,A(x_i))$, the selection should meet a target $\alpha$ on the expected loss of a new task while spending as few tokens as possible:
+\begin{equation}\label{eq:objective}
+\E\bigl[L\bigl(X_{n+1},C(X_{n+1})\bigr)\bigr]\le\alpha,\qquad \E\bigl[T\bigl(C(X_{n+1})\bigr)\bigr]\ \text{small}.
+\end{equation}
+The expectation is over the calibration tasks and the new task together. It is a marginal statement: it bounds the average loss over tasks, not the loss of each task, and Section~\ref{sec:results} shows how the loss spreads across tasks.
+
+\paragraph{Token limit.} Independently of the recall target, the delivered context of task $x$ must not exceed $B_x$ tokens. A selection that meets the target can still exceed the limit, and the two requirements conflict. The problem statement fixes how the conflict is resolved: an applicable unit may be left out of the full-text context only through an outcome that is recorded with its numbers, never by cutting the set silently, and the units of $M(x)$ are never dropped.
+
+\paragraph{Exchangeability and time.} The guarantee of conformal risk control needs the losses of the calibration tasks and the new task to be exchangeable. Rule corpora violate this in a known direction: calibration tasks precede the new task, rules are created after the calibration was taken, and the mix of repositories and situations shifts. The evaluation therefore calibrates on tasks before a cutoff date and tests on tasks after it, so that the measured recall includes the effect of drift, and it compares the result with random splits that are exchangeable by construction.
+
+\begin{table}[t]
+\centering
+\caption{Notation. Scores, sets and losses are those of one task; subscripts $i$ index calibration tasks and $n+1$ the new task. The threshold $t$ is on the base score, and $\lambda=-t$ is the parameter of conformal risk control.}
+\label{tab:notation}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$U$, $u$ & rule corpus and one rule unit \\
+$x$, $B_x$ & query (task text and scope fields) and its token limit \\
+$A(x)$ & applicable units of task $x$ (ground truth) \\
+$d(x,u)$ & scope decision: holds, unknown or fails \\
+$M(x)$, $P(x)$ & mandatory set (pinned units that hold) and pool (other units whose scope does not fail) \\
+$s(x,u)$ & base score of a pool unit (fused rank score); undefined when the unit is unranked \\
+$C_t(x)$ & selected set at score threshold $t$ \\
+$L_i(t)$ & missed fraction of the applicable units of calibration task $i$ with the set $C_t(x_i)$ \\
+$\hat R_n(t)$, $\tilde R_n(t)$ & empirical risk and corrected risk over $n$ calibration tasks \\
+$\alpha$, $\hat t$ & target expected loss and calibrated threshold \\
+$S$ & candidate thresholds: $+\infty$ and the scores of applicable pool units in calibration \\
+$w_i$ & calibration weight (uniform, recency or window) \\
+$\tau(u)$, $T(C)$ & tokens of a unit and of a set \\
+$k^\ast$ & depth of a ranking whose mean tokens match a set \\
+\bottomrule
+\end{tabularx}
+\end{table}

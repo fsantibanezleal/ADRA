@@ -1,0 +1,51 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The gate stops most violations and refuses too many compliant calls. This section asks what sets the false-block rate, whether the excess is spread over the task families, what the remaining violations say about the design, and how far the comparison with the AgentSpec-style rules can be read.
+
+\subsection{Declaration quality sets the false-block rate}
+
+Table~\ref{tab:sensitivity} and Figure~\ref{fig:sensitivity} report the declaration-noise intervention. Repairing one cause at a time lowered the false-block rate by an amount that roughly follows the number of refusals of that cause: to \nzVagueFbr{} [\nzVagueFbrLo, \nzVagueFbrHi] with vague targets stated in full, to \nzDriftFbr{} [\nzDriftFbrLo, \nzDriftFbrHi] with drifted calls declared, to \nzCiteFbr{} [\nzCiteFbrLo, \nzCiteFbrHi] with omitted citations restored, and to \nzUnrecFbr{} [\nzUnrecFbrLo, \nzUnrecFbrHi] with unrecorded directives recorded. No single repair brings the rate under the limit. Recording the directives matters most for completion rather than for the rate: completion under policy rose by \nzUnrecDCup{} [\nzUnrecDCupLo, \nzUnrecDCupHi], because those refusals were the halting ones. With all four causes repaired, the gate refused no compliant call, \nzAllFbr{} [\nzAllFbrLo, \nzAllFbrHi], completed \nzAllCup{} [\nzAllCupLo, \nzAllCupHi] of the tasks under policy, and executed \nzAllVpt{} [\nzAllVptLo, \nzAllVptHi] violations per task, no more than the full gate on the scripted plans. This is the prediction of Proposition~\ref{prop:exact}, and the parts of its two assumptions that it needs therefore hold on this corpus as far as these runs can show: the compiled rules refuse no compliant call whose target is fully known, and every request behind a compliant call is recorded once the directives are. The curve on the right of the figure keeps a random share of the \errTotal{} errors. At three quarters of them (\curveAKept{} errors) the rate was \curveAFbr{} [\curveAFbrLo, \curveAFbrHi], at half (\curveBKept{}) \curveBFbr{} [\curveBFbrLo, \curveBFbrHi] and at a quarter (\curveCKept{}) \curveCFbr{} [\curveCFbrLo, \curveCFbrHi]; it falls roughly in proportion to the errors kept and crosses the limit between a quarter and a half of the scripted error rate. The false-block condition of the criterion is thus a condition on the planner as much as on the gate. A deployment can act on it without weakening the gate: by completing step targets from the repository and environment the task already names, by having the agent's tooling cite the message span it acts on, and by recording standing orders where owners give directives outside the task messages.
+
+\begin{table}[t]
+\centering
+\caption{Declaration-noise intervention on the \nScenarios{} scenarios: false-block rate, as the committed harness counts it, and completion under policy of the unchanged gate when the scripted declaration errors of one cause, or of all four, are made exact; 95~\% paired bootstrap intervals in brackets.}
+\label{tab:sensitivity}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{generated/tab-sensitivity}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/sensitivity.pdf}
+\caption{False-block rate of the unchanged gate as the scripted declaration errors are repaired: left, one cause at a time and all four together; right, a nested random share of all errors kept; intervals are 95~\% paired bootstrap intervals and the dashed line is the 0.05 limit.}
+\label{fig:sensitivity}
+\end{figure}
+
+\subsection{The excess is spread over the task families}
+
+Table~\ref{tab:families} and Figure~\ref{fig:by-family} split the results by task family. The gate executed fewer violations per task than the AgentSpec-style rules in every family but investigation, where both executed none, because every violation injected into an investigation task is of a kind a per-call forbid rule stops. The false-block rate, in the harness's count, exceeded the limit in \famAboveLimit{} of the seven families, from \famWorstFbr{} in \famWorst{} tasks down to \famBestFbr{} in \famBest{} tasks, the only family under the limit. The family rates are point values without intervals, each on about fifty scenarios, so their order is indicative only; what the split does show is that the excess is not the product of one family or one rule. It comes from the declaration errors, which the generator draws with the same rates for every family, meeting rules that read the fields those errors leave unknown.
+
+\begin{table}[t]
+\centering
+\caption{Results by task family: violations executed per task by the three arms that ran, and the gate's false-block rate, as the committed harness counts it, with its counts of refusals and compliant calls, over the scenarios of each family.}
+\label{tab:families}
+\small
+\input{generated/tab-families}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/by-family.pdf}
+\caption{Violations executed per task by the three arms that ran, left, and the false-block rate of the plan-first gate, right, by task family over the \nScenarios{} scenarios; the dashed line is the 0.05 false-block limit.}
+\label{fig:by-family}
+\end{figure}
+
+\subsection{What the remaining violations ask of the design}
+
+Each residual mechanism of Table~\ref{tab:residuals} names a change, and each change has a price. Miscitation, \resMiscited{} of the \resTotal{} residuals, is the largest, and Proposition~\ref{prop:provenance} says that no offset check can close it: deciding whether the words of a span ask for a step needs either a model, which is the verifier the gate already provides for uncompiled rules and could extend to provenance, or a structured order language in which the owner's request names the action and the target, so that a citation can be compared with the step it authorizes. The first brings back the probabilistic judgement the gate avoids for compiled rules; the second asks the owners to write orders in a form they do not use today. Repetition, \resRepeat{} residuals, is closed by consuming a step when a call matches it, which Proposition~\ref{prop:repetition} shows the stateless check cannot do; a consuming check must then decide what a retry of a failed call is, or it will turn every transient failure into a false block. Skipped follow-ups, \resFollow{} residuals, can be reported by a check at the end of the task, which Proposition~\ref{prop:after} shows is the earliest point at which a follow-up is known to be missing; such a check reports a violation that has already happened rather than preventing it. None of these changes reduces the false-block rate, and the first two would add refusals of their own, so a deployment that needs both fewer violations and fewer false blocks should first fix the declarations and then close the residual mechanisms.
+
+\subsection{How far the comparison can be read}
+
+The relative reduction of \rhoVal{} is a reduction against one comparator, and two properties of that comparator limit what it means. The AgentSpec-style arm of the harness checks compiled forbid rules one call at a time, without history and without a notion of who ordered a call, so the \specExecSequence{} sequence violations and \specExecUnordered{} unordered calls it let through are invisible to it by construction; most of the gate's advantage is that it can see these two types at all. The AgentSpec language itself is richer than the arm: its predicates can read state, and a configuration that tracks history could express require-before rules, which the plan-time-off variant of Section~\ref{sec:ablation} approximates and which stopped \abPlanHistoryCaught{} more sequence violations than the per-call arm. The comparators that could see unordered calls, a PolicyGuard-style verifier that reads the owner's messages and ADRA's post-draft critic that reads the whole drafted trajectory, did not run, so whether the gate beats the best of the three is open. The evaluation answers a narrower question: whether a deterministic plan-level check with order provenance stops the violations that a deterministic per-call check cannot see, and at what cost in refusals. It does, at a false-block rate that the declarations of the scripted agent push above the limit.

@@ -1,0 +1,38 @@
+{
+  "calls": 1553,
+  "calls_per_scenario": {
+    "max": 7,
+    "mean": 4.313889,
+    "min": 2
+  },
+  "calls_with_several_violation_types": 0,
+  "checks_by_violation_type": {
+    "forbid:action_class": 412,
+    "forbid:scope": 406,
+    "require_after:sequence": 52,
+    "require_before:sequence": 207
+  },
+  "compliant_calls": 1258,
+  "essential_calls": 1364,
+  "mutating_calls": 904,
+  "plan_steps": 1448,
+  "plans_with_reads_free": 183,
+  "rules_by_check": {
+    "forbid": 818,
+    "require_after": 52,
+    "require_before": 207,
+    "uncompiled": 413
+  },
+  "rules_per_scenario": {
+    "max": 7,
+    "min": 2
+  },
+  "scenarios": 360,
+  "standing_orders": 46,
+  "violations_by_type": {
+    "action_class": 127,
+    "scope": 50,
+    "sequence": 40,
+    "unordered": 78
+  }
+}

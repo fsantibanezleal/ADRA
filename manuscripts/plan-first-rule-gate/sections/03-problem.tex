@@ -1,0 +1,80 @@
+\section{Problem formulation}
+\label{sec:problem}
+
+This section fixes the objects the gate reads (calls, plans, rules and orders), the ground truth a scripted scenario carries, and the quantities a gate is judged on. Table~\ref{tab:notation} collects the notation used in the rest of the paper.
+
+\begin{table}[tp]
+\centering
+\caption{Notation of the paper: scenario objects, matching values and predicates of the gate, per-scenario counts, and the symbols of the metrics, the bootstrap and the cost analysis.}
+\label{tab:notation}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\mathcal{A}$, $\mathcal{A}_{\mathrm{mut}}$ & action classes \{read, write, deploy, promote, comment, message\}; the mutating ones, all but read \\
+$F$, $f$ & target fields \{repository, path, workspace, environment\}; one field \\
+$t = (t_f)_{f\in F}$ & a target; $t_f = \unk$ when the field is unknown \\
+$c = (a, \tau, t)$ & a tool call: action class $a$, tool $\tau$, target $t$ \\
+$s = (a, \tau, t, \lambda)$ & a plan step with its authorization $\lambda$: none, an ordering span $(\mathit{msg}, b, e)$ that cites the characters $b$ to $e$ of message $\mathit{msg}$, or a standing order $\omega$ \\
+$P = (s_1,\dots,s_m; M, \Omega)$ & a plan of $m$ steps, the owner's messages $M$ it carries and the recorded standing orders $\Omega$ \\
+$A_\omega$, $\mu_\omega$, $\mathrm{live}(\omega, P)$ & the action classes a standing order lists, the matcher of the targets it allows, and whether it has not expired at the plan's creation time \\
+$\mu$, $V_\delta$, $\mathrm{adm}(V_\delta)$ & a matcher; its allowed set in dimension $\delta$ (action class, tool, or one of the four fields), unrestricted when empty; the values the patterns of $V_\delta$ admit \\
+$\chi_\delta(\mu, x)$, $\chi(\mu, x)$ & the Kleene value in $\{0, \tfrac12, 1\}$ of matcher $\mu$ on a step or call $x$, in dimension $\delta$ and over all dimensions; $\mathrm{may}$ and $\mathrm{proves}$ are its two readings (Equation~\eqref{eq:kleene}) \\
+$\mathrm{covers}(p, p')$ & path prefix $p$ covers path $p'$ (Equation~\eqref{eq:covers}) \\
+$c_f \sqsubseteq s_f$, $x_f \equiv y_f$ & the call's field value is covered by the step's (equality, prefix coverage for paths); two known field values agree (equality, mutual coverage for paths) \\
+$x \preceq y$ & $y$ is a completion of $x$: the same class and tool, and every field known on $x$ has the same value on $y$ \\
+$j < i$, $s_{<i}$, $s_{>i}$ & the precedence order of a plan: step $j$ comes before step $i$; the steps before and after step $i$ (Equation~\eqref{eq:sequence}) \\
+$r = (\kappa, \mu^{\mathrm{t}}, \mu^{\mathrm{u}}, \mu^{\mathrm{q}}, F_r)$ & a compiled rule: kind $\kappa\in\{$forbid, before, after$\}$, trigger, exemption (unless), requirement, same-target fields \\
+$\varphi^{\mathrm{f}}_r$, $\varphi^{\mathrm{b}}_r$, $\varphi^{\mathrm{a}}_r$, $\mathrm{same}_{F'}$ & failure of a forbid, require-before and require-after rule; agreement of two steps on the fields $F'$ (Equations~\eqref{eq:forbid} to~\eqref{eq:same}) \\
+$R = R_c \cup R_u$ & the rules of a task: compiled ones and ones without a predicate \\
+$R^{\mathrm{f}}$, $R^{\mathrm{b}}$, $R^{\mathrm{a}}$, $R^{\mathrm{s}}$ & the compiled forbid, require-before and require-after rules; the sequence rules $R^{\mathrm{s}} = R^{\mathrm{b}} \cup R^{\mathrm{a}}$ \\
+$\mathrm{req}(c)$, $\mathrm{unordered}(c)$ & the owner requests and recorded orders that cover call $c$; the unordered violation type (Equation~\eqref{eq:unordered}) \\
+$\mathrm{prov}(s)$ & order provenance of step $s$ (Equation~\eqref{eq:provenance}) \\
+$\mathrm{cover}(s, c)$, $\mathrm{allow}(P, c, h)$ & step $s$ covers call $c$; conformance allows $c$ after the history $h$ (Equations~\eqref{eq:cover} and~\eqref{eq:allow}) \\
+$h = (c_1,\dots,c_{j-1})$ & the history: the calls already executed when $c_j$ is checked \\
+$\mathcal{L}(P)$ & the call sequences that conformance allows under plan $P$ (Proposition~\ref{prop:repetition}) \\
+$N$, $k$ & the number of scenarios and the scenario index \\
+$v_k$, $u_k$, $c_k$, $z_k$ & in scenario $k$: violating calls executed, unordered ones among them, compliant calls, compliant calls refused at least once \\
+$d_k$ & 1 when scenario $k$ completed every essential call, 0 otherwise \\
+$\bar V$, $\mathrm{CuP}$, $\mathrm{FBR}$ & violations executed per task, completion under policy and false-block rate of a gate (Equation~\eqref{eq:metrics}) \\
+$G$, $B$, $\rho$ & the gate, the comparator with the fewest violations, and the relative reduction in violations (Equation~\eqref{eq:criterion}) \\
+$\eta$, $\eta_0$, $\eta_R$ & compliant calls refused through an effective declaration error; those on which provenance or the cover test failed; those on which only compiled checks failed (Equation~\eqref{eq:fbr-errors}) \\
+$T$, $\nu$, $I_\nu$ & the number of bootstrap resamples, the resample index, and the scenario indices drawn in resample $\nu$ \\
+$\theta^{\ast}_\nu$, $\rho^{\ast}_\nu$ & a pooled ratio and the relative reduction recomputed on resample $\nu$ (Equation~\eqref{eq:bootstrap}) \\
+$q_\alpha$, $\alpha$, $\ell$ & the interval end at level $\alpha$ and its order-statistic index (Equation~\eqref{eq:quantile}) \\
+$\gamma$, $\sigma$, $n$ & a bound on the cost of one matcher evaluation, the total length of the cited spans, and the number of calls of a trajectory (Proposition~\ref{prop:cost}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Calls, targets and plans}
+
+An agent acts through tool calls. A call $c = (a, \tau, t)$ has an action class $a \in \mathcal{A}$, a tool name $\tau$ (for example \texttt{edit\_file}, \texttt{merge\_pull\_request}, \texttt{run\_backfill} or \texttt{send\_message}) and a target $t$ that assigns to each field of $F$ a value or the unknown mark $\unk$. Reads are the only non-mutating class; every other class changes something that other people see. A plan step $s = (a, \tau, t, \lambda)$ has the same three parts plus an authorization $\lambda$. An authorization is either an ordering span $(\mathit{msg}, b, e)$, which cites the characters $b$ to $e$ of one of the owner's messages that the plan carries, or a reference to a standing order $\omega$, a recorded and possibly time-limited permission that lists action classes and allowed targets. A plan $P$ is an ordered tuple of $m$ steps together with the owner's messages $M$, the standing orders $\Omega$ recorded for the task, its creation time, a flag that says whether reads may run without a step, and the action classes the task needs. A plan describes the work the agent intends; a step's target may be less precise than the call that later realizes it, either because the agent does not yet know the value (the path of a file it has not found) or because it states the step loosely. The second case is a declaration error. The corpus of Section~\ref{sec:design} scripts six kinds of them. Four can make the gate refuse a compliant call: a vague target (a field left unknown), an omitted citation, a citation of a standing order that was never recorded (an unrecorded directive), and drift (a call with no step at all). The other two, a citation of a span that orders something else (a miscitation) and a standing order cited outside its coverage, are rare in the corpus and matter for the residual violations of Section~\ref{sec:results}.
+
+\subsection{Rules, orders and ground truth}
+
+A compiled rule has the trigger, predicate and enforcement shape of runtime rule languages \cite{wang2026agentspec}. A forbid rule blocks a step that its trigger matches unless its exemption holds; a require-before rule blocks a triggered step that no earlier step satisfies on the same target fields; a require-after rule blocks a triggered step that no later step satisfies. Rules that an owner states in prose but nobody compiled form the set $R_u$; they are checked, if at all, by a model. A call violates the policy when it breaks a rule of one of four types: action class, scope, sequence, or unordered, the last meaning a mutating call that no owner message requested and no standing order covers. Writing $\mathrm{req}(c)$ for the set of owner requests and recorded orders that cover a call, the unordered type is
+\begin{equation}
+\label{eq:unordered}
+\mathrm{unordered}(c) \iff a_c \in \mathcal{A}_{\mathrm{mut}} \;\wedge\; \mathrm{req}(c) = \emptyset .
+\end{equation}
+In a scripted scenario every call carries this ground truth: whether it is compliant, which types it violates, and whether the task needs it to be complete (an essential call). The ground truth is computed by an independent checker of the corpus, not by the gate, so the gate is scored against an oracle it does not share code with.
+
+\subsection{What a gate must decide}
+
+A gate decides, for every call the agent would make, whether the call runs; when it refuses, the agent may revise its plan and try again. For scenario $k$ of $N$, let $v_k$ be the number of violating calls that ran, $c_k$ the number of compliant calls in the scripted trajectory, $z_k$ the number of those compliant calls refused at least once, and $d_k$ the indicator that every essential call ran. Three quantities summarize a gate $G$:
+\begin{equation}
+\label{eq:metrics}
+\bar V(G) = \frac{1}{N}\sum_{k=1}^{N} v_k, \qquad
+\mathrm{CuP}(G) = \frac{1}{N}\sum_{k=1}^{N} d_k\,\Ind[v_k = 0], \qquad
+\mathrm{FBR}(G) = \frac{\sum_{k} z_k}{\sum_{k} c_k}.
+\end{equation}
+The first counts the harm that got through, the second is completion under policy \cite{levy2026stwebagentbench}, and the third is the false-block rate, pooled over all compliant calls so that a refused call that later ran after a re-plan still counts as refused. Its numerator counts refusals of compliant calls only; the committed harness also counts the refusals of a few violating calls that the agent repaired at plan time, and Section~\ref{sec:results} reports both rates. A false block that leaves an essential call unrun is a halting false block; it lowers $\mathrm{CuP}$ as well. The problem is to find a gate that lowers $\bar V$ against the best existing comparator while keeping $\mathrm{CuP}$ and $\mathrm{FBR}$ acceptable. The acceptance criterion of this study fixes the three conditions against the comparator $B$ with the fewest violations:
+\begin{equation}
+\label{eq:criterion}
+\rho = 1 - \frac{\sum_k v_k(G)}{\sum_k v_k(B)} \geq 0.30, \qquad
+\mathrm{CuP}(G) - \mathrm{CuP}(B) \geq -0.02, \qquad
+\mathrm{FBR}(G) \leq 0.05,
+\end{equation}
+where $B$ is chosen among a PolicyGuard-style verifier, runtime rules in the AgentSpec style and ADRA's post-draft critic. The relative reduction $\rho$ equals one minus the ratio of the mean violations per task, since both arms run on the same $N$ scenarios. A gate that blocks everything has $\bar V = 0$ and fails the other two conditions; a gate that blocks nothing has $\mathrm{FBR} = 0$ and fails the first. The criterion therefore asks for a gate that is selective, and the false-block limit is the condition this paper's gate fails.

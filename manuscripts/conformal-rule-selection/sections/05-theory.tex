@@ -1,0 +1,82 @@
+\section{Theoretical analysis}\label{sec:theory}
+
+This section states what the calibrated threshold guarantees, under which conditions, and where the conditions fail on rule corpora. Conformal risk control is written for a parameter $\lambda$ that grows the set; the method thresholds a score, so the first two results translate between the two forms. The guarantee itself is Theorem~1 of Angelopoulos et al.~\cite{angelopoulos2022crc}, restated here; Proposition~\ref{prop:incomplete} extends it to a pool that may miss applicable units, and Proposition~\ref{prop:preflight} collects the properties of the preflight.
+
+\subsection{The threshold in score form}
+
+Write $\lambda=-t$ and $L_i(\lambda)$ for the loss \eqref{eq:score-loss} of calibration task $i$ with the set $C_{-\lambda}(x_i)$, with $\lambda_{\min}=-\infty$ giving $M(x_i)$ and $\lambda_{\max}=+\infty$ giving the full pool.
+
+\begin{proposition}[Monotonicity and right-continuity]\label{prop:monotone}
+Each $L_i(\lambda)$ is non-increasing in $\lambda$, takes values in $[0,1]$ and is right-continuous: for every $\lambda$,
+\begin{equation}\label{eq:right-continuous}
+\lim_{\lambda'\downarrow\lambda}L_i(\lambda')=L_i(\lambda).
+\end{equation}
+\end{proposition}
+\begin{proof}
+A larger $\lambda$ is a smaller threshold, so the set grows and the missed fraction cannot rise. For $\lambda'>\lambda$ close enough to $\lambda$, no score of task $i$ lies in $[-\lambda',-\lambda)$ because the scores are finitely many, so $\{u:s\ge-\lambda'\}=\{u:s\ge-\lambda\}$ and the losses agree. The equality uses the ties-in convention $s\ge t$ of \eqref{eq:set}; with $s>t$ the loss would be left-continuous instead, and the infimum in the rule of conformal risk control would not be attained.
+\end{proof}
+
+\begin{proposition}[Largest feasible score]\label{prop:largest}
+Let $\hat\lambda=\inf\{\lambda:\ \frac{n}{n+1}\hat R_n(\lambda)+\frac{1}{n+1}\le\alpha\}$, with $\hat\lambda=\lambda_{\max}$ when the set is empty, be the parameter of conformal risk control~\cite[Eq.~4]{angelopoulos2022crc}. When some element of $S$ is feasible,
+\begin{equation}\label{eq:equivalence}
+-\hat\lambda=\hat t=\max\bigl\{t\in S:\ \tilde R_n(t)\le\alpha\bigr\},\qquad S=\{+\infty\}\cup\{\sigma_{ij}\}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+By Proposition~\ref{prop:monotone} the corrected risk $\tilde R_n(-\lambda)$ is non-increasing and right-continuous in $\lambda$, and it is constant between consecutive points of $-S$, because each $L_i$ changes only at the scores of task $i$. The feasible set $F=\{\lambda:\tilde R_n(-\lambda)\le\alpha\}$ is therefore an interval $[\hat\lambda,\lambda_{\max}]$ closed at its left end. Its left end cannot lie strictly between two consecutive points of $-S$, because the risk there equals its value at the left point, which would then be feasible too. So $\hat\lambda\in-S$, and the left end of $F$ is the smallest feasible element of $-S$, that is, minus the largest feasible element of $S$.
+\end{proof}
+
+When no element of $S$ is feasible the method returns the full pool, which is the parameter $\hat\lambda=\lambda_{\max}$ of conformal risk control both when $F$ is empty and when $F=\{\lambda_{\max}\}$ (only the unranked units close the gap); when $1/(n+1)>\alpha$ the set is empty for every data set, which gives the minimum size \eqref{eq:minimum-n}. Proposition~\ref{prop:largest} also explains the outcome \emph{mandatory only}: $+\infty\in S$ is feasible exactly when the hits of the mandatory sets alone meet the target.
+
+\subsection{The guarantee and its conditions}
+
+\begin{theorem}[Conformal risk control~{\cite[Theorem~1]{angelopoulos2022crc}}]\label{thm:crc}
+Suppose the loss functions $L_1,\dots,L_{n+1}$ of the calibration tasks and the new task are exchangeable, non-increasing and right-continuous, bounded by $B$, and that $L_i(\lambda_{\max})\le\alpha$ for every $i$. Then
+\begin{equation}\label{eq:crc-bound}
+\E\bigl[L_{n+1}(\hat\lambda)\bigr]\le\alpha,\qquad\text{so}\qquad \E\bigl[\text{recall of }C_{\hat t}(X_{n+1})\bigr]\ge1-\alpha.
+\end{equation}
+\end{theorem}
+
+Three conditions carry the result. Monotonicity and right-continuity hold by Proposition~\ref{prop:monotone}, and the bound $B=1$ holds because $L$ is a fraction. The condition $L_i(\lambda_{\max})\le\alpha$ requires that the full pool misses at most an $\alpha$ fraction of every task's applicable units. In rule selection the full pool misses exactly the applicable units whose scope the table judged to fail: scope errors. The original theorem excludes them by assumption; the following bound keeps them.
+
+\begin{proposition}[Pool that misses applicable units]\label{prop:incomplete}
+Under the conditions of Theorem~\ref{thm:crc} except $L_i(\lambda_{\max})\le\alpha$, let $\bar L^{\mathrm{full}}=\frac{1}{n+1}\sum_{i=1}^{n+1}L_i(\lambda_{\max})$ be the mean full-pool loss of the $n+1$ tasks. Then
+\begin{equation}\label{eq:incomplete}
+\E\bigl[L_{n+1}(\hat\lambda)\bigr]\le\alpha+\E\Bigl[\pos{\bar L^{\mathrm{full}}-\alpha}\Bigr]\le\alpha+\E\bigl[L_{n+1}(\lambda_{\max})\bigr].
+\end{equation}
+\end{proposition}
+\begin{proof}
+Define the oracle parameter $\lambda'=\inf\{\lambda:\frac{1}{n+1}\sum_{i=1}^{n+1}L_i(\lambda)\le\alpha\}$, with $\lambda'=\lambda_{\max}$ when the set is empty. It is a symmetric function of the $n+1$ losses. First, $\lambda'\le\hat\lambda$: if $\hat\lambda$ is feasible, then because $L_{n+1}\le B$,
+\begin{equation}\label{eq:oracle}
+\frac{1}{n+1}\sum_{i=1}^{n+1}L_i(\hat\lambda)\le\frac{1}{n+1}\Bigl(\sum_{i=1}^{n}L_i(\hat\lambda)+B\Bigr)=\tilde R_n(-\hat\lambda)\le\alpha,
+\end{equation}
+so $\hat\lambda$ lies in the oracle's feasible set; if $\hat\lambda=\lambda_{\max}$ the inequality is trivial. Monotonicity gives $L_{n+1}(\hat\lambda)\le L_{n+1}(\lambda')$. Second, by right-continuity the oracle average at $\lambda'$ is at most $\alpha$ when the oracle's set is not empty, and equals $\bar L^{\mathrm{full}}>\alpha$ when it is; in both cases it is at most $\alpha+\pos{\bar L^{\mathrm{full}}-\alpha}$. Exchangeability and the symmetry of $\lambda'$ give $\E[L_{n+1}(\lambda')]=\E[\frac{1}{n+1}\sum_{i=1}^{n+1}L_i(\lambda')]$, which proves the first inequality of \eqref{eq:incomplete}. The second follows from $\pos{y-\alpha}\le y$ and exchangeability of the full-pool losses.
+\end{proof}
+
+The extra term is the price of scope errors, and it vanishes when the scope table never excludes an applicable unit. On the synthetic corpus the full-pool loss is 0.000 on both sides of the split (Table~\ref{tab:corpus}), so Theorem~\ref{thm:crc} applies as stated. On a real corpus, where scopes are written by people and can be wrong, \eqref{eq:incomplete} says how much of the target the scope errors consume, and the recorded full-pool risk of the calibration estimates it.
+
+\paragraph{No lower bound.} Angelopoulos et al.\ also give a lower bound $\E[L_{n+1}(\hat\lambda)]\ge\alpha-2B/(n+1)$ under additional conditions, among them that the losses are i.i.d.\ and that their jumps are controlled. Fused rank scores violate the second: every unit at the same single-component rank has the same score, so one step of the threshold can cover several applicable units of several tasks at once. The method therefore claims only the upper bound on the loss, and the realized loss can sit well below $\alpha$; Section~\ref{sec:results} shows this for small calibration sets.
+
+\subsection{Weights, drift and where the guarantee stops}
+
+Exchangeability fails on rule corpora in a known direction. The new task is later than every calibration task; rules created after the calibration apply to it but appear in no calibration loss; and the mix of repositories, task types and situations moves. Two results describe what remains of the guarantee. If the shift is a covariate shift with a known likelihood ratio, weighting the calibration losses by that ratio as in \eqref{eq:weighted} restores the bound~\cite{tibshirani2019covariate,angelopoulos2022crc}. Without a likelihood ratio, Barber et al.\ show for weighted conformal prediction with fixed weights that the loss of coverage is at most the weighted sum of total-variation distances between each calibration point and the test point~\cite{barber2023beyond}, and Angelopoulos et al.\ give a bound of the same total-variation type for risk control~\cite[Proposition~3]{angelopoulos2022crc}. Recency and window weights depend only on timestamps and are fixed before the losses are seen, so they fit the fixed-weight view: they can reduce the bound only if recent calibration tasks are closer in distribution to the new task than older ones. They are not likelihood ratios, the total-variation distances are unknown, and the paper claims no guarantee for the weighted thresholds. The evaluation instead measures the realized effect of drift: the gap between the temporal split and random grouped splits, the recall of the cold-start tasks whose applicable rules were created after the cutoff, and the recall by month after the cutoff.
+
+\subsection{Properties of the preflight}
+
+\begin{proposition}[Preflight]\label{prop:preflight}
+Let $o(B)\in\{1,2,3,4\}$ index the outcome (fits, split required, compressed, escalate) of Algorithm~\ref{alg:preflight} at limit $B$ for a fixed query and set. Then:
+\begin{enumerate}
+\item every unit of $M(x)$ is delivered in every outcome, in full text except when every unit is compressed;
+\item the outcome is monotone in the limit:
+\begin{equation}\label{eq:monotone-budget}
+B\le B'\ \Longrightarrow\ o(B)\ge o(B'),
+\end{equation}
+so a task that escalates at $B'$ escalates at every smaller limit, and a set that fits at $B$ fits at every larger one;
+\item along action classes, and along a single-valued dimension for every member whose entry on it is empty or contains an exact value, every member of the set whose scope does not fail on the query is kept by at least one part of a split.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(1) holds by construction of each branch. (2) Each branch condition compares with $B$ a quantity that does not depend on $B$: $T_{\mathrm{full}}$, the largest part of a dimension, $T_{\mathrm{cand}}$ and $T_{\mathrm{all}}$. A condition that holds at $B$ holds at every $B'\ge B$, and the outcome is the first condition that holds, so raising the limit can only move the outcome to an earlier branch. (3) An empty entry holds on every part. An action-class entry of a member intersects the classes of the query (or is a non-empty subset of the six classes when the query leaves them open), so it holds on the part of a class in the intersection, and the other dimensions are unchanged. An exact value on a single-valued dimension is named by the member itself, so the part with that value exists and the entry holds there.
+\end{proof}
+
+The exception in item (3) is real. A repository entry made only of glob patterns names no value, and the part for any other value is the literal \texttt{*}, which a pattern such as \texttt{ingest-*} does not match. Such a member is kept by some part only when another unit at stake names a repository that the pattern matches; otherwise a split along repositories leaves it out of every part. The split outcome delivers $M(x)$ alone and records the dimensions and the tokens of every part, so the omission is never silent, but an operator who splits along repositories should check glob-only members by hand.

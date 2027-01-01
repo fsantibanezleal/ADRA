@@ -1,0 +1,51 @@
+\section{System architecture}
+\label{sec:architecture}
+
+ADRA is a Python library with a command-line interface; it has no server of its own and keeps its state in run records on disk.
+Figure~\ref{fig:architecture} shows its parts and the data that flows between them.
+Three inputs feed a run: connectors that read the outside world, the rules of the team (the built-in rubric plus any rules packs), and the model seam that gives each role of the loop a chat model.
+Three processing layers use them: the review loop, the rule-assembly layer and the plan-first gate.
+One output leaves every run: the event stream of the run contract, written to a sealed record and read by the run store and by any consumer of the run API.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.pdf}
+\caption{Data flow of ADRA: connectors, rules and the model seam feed the review loop, the rule-assembly layer and the plan-first gate; every step of a run is an event of the run contract, sealed into a record that the run store and the run API consumers read.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Inputs: connectors, rules and the model seam}
+\label{sec:architecture-inputs}
+
+A connector implements a small protocol for repositories (pull requests with their threads, iterations, diffs and checks) and for data providers (read-only probes), with an offline emulator that serves fixed pull requests, a read-only warehouse and in-memory writes, and adapters for GitHub and Azure DevOps.
+Connectors are read-only by default.
+A repository write (a comment, a vote, a completion) is refused without \texttt{allow\_external} and a credential, and no skill ever calls one: a run proposes draft comments and the caller posts them behind its own gate.
+A data connector sends no query unless \texttt{allow\_external} is set, a read guard refuses any text that is not a single read statement whatever that setting says, and only a caller that passes \texttt{allow\_write} in code lifts the guard, which no code path of the package does.
+The rules of a run are the built-in rubric, 44 items in release 0.8.0 (Appendix~\ref{sec:appendix-rubric}), plus the items, filters, prompts, standards, language policy and playbooks of the rules packs the run loads.
+The model seam is a single \texttt{ChatModel} interface with one model per role, plan, generate, critic, judge and refute, each configurable separately so that, for example, the critic or the refuter can come from a different model family than the generator.
+When no provider key is configured every role resolves to the offline mock provider, the run says so in its first event, and every model-backed component that cannot run on the mock is reported as omitted or not run instead of being skipped silently.
+
+\subsection{Processing: skills, the loop and the context layer}
+\label{sec:architecture-processing}
+
+A skill is a pair of an intake schema and a specialisation of the loop: which grounding tools run, which rubric items apply and how the draft is written.
+The built-in skills are code review, pull-request evaluation, experiment, improvement, documentation and decision support; playbooks in a rules pack add skills such as data validation, production health and cost review without code.
+The loop runs the nodes intake, plan, ground, generate, critic, revise and finalize in the order of Algorithm~\ref{alg:loop}; grounding tools are local commands and connector reads with a command policy and a timeout.
+The context layer is called by the commands \texttt{adra context select} and \texttt{adra context evaluate}, and the plan gate by \texttt{adra context gate} and \texttt{adra context check-call}; both are pure computations over their contract inputs, with no network access except the one-time download of the embedding model, and \texttt{check\_call} reads no clock and calls no model, so a pre-tool-use hook can call it on every tool call.
+The judge is outside the loop: it scores and compares finished runs and never decides a run.
+
+\subsection{Outputs: the event stream, the record and the run API}
+\label{sec:architecture-outputs}
+
+A run is started from Python with \texttt{start\_run} (asynchronous), \texttt{start\_run\_sync} or \texttt{run\_skill}, which returns the result directly, or from a terminal with \texttt{python -m adra run}.
+The handle of a running run yields its events as they happen; every event goes to the sinks the caller registered and to the record file, one JSON line per event, and the record is sealed at the end with the hash of its lines, so that the run store can verify later that no line was changed.
+The command exits with status 0 when the run is accepted, 2 when it escalates, 1 when it fails and 130 when it is cancelled.
+Figure~\ref{fig:run-timeline} shows the 22 events of the offline review run on pull request 101 of the emulator, recomputed with the published package: the intake reads the pull request, the plan is fixed, the ground node runs five tools (the language and leak scan of the added lines, test discovery, the deletion scan, the engineering scan and the exact continuous-integration command), the generate and critic nodes each call the mock model once, and the critic reports five blocking findings, four \textsc{blocker} and one \textsc{major}, all produced by grounding tools: the leak of an authorship trailer in the added lines, a test file that continuous integration never collects, and a reproduced test command that ran zero tests and collected no coverage data.
+Because every blocking finding comes from a tool, the run escalates after one critic pass without a revision round, which is the grounded escalation rule of Equation~\eqref{eq:decision} at work.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/run_timeline.pdf}
+\caption{Event sequence of the offline review run on emulator pull request 101 with the mock provider: each marker is one event of the run contract, placed on the node that emitted it; tool results carry the tool name.}
+\label{fig:run-timeline}
+\end{figure}

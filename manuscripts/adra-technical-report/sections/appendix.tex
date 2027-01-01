@@ -1,0 +1,32 @@
+\section{Parameters and their sources}
+\label{sec:appendix-parameters}
+
+Table~\ref{tab:parameters} collects every parameter value quoted in the methods and the protocol, with the part of the system it belongs to and where its value was read.
+A value marked as a package default was read from the published package adra 0.8.0 by \texttt{figures/compute\_artifacts.py}, from the settings object, the method specification, the conformal parameters, the harness module or the gate module, and written to \texttt{figures/data/defaults.json}; a value marked as results was read from the parameters section of the committed results file.
+The two sources agree wherever both hold a value, which the recomputation of Section~\ref{sec:validation-recompute} confirms indirectly, since it reruns the harness with the package defaults and reproduces the committed file.
+No parameter of the table was tuned on the held-out tasks: the selection and gating parameters are the defaults of the package, the conformal thresholds are calibrated on the calibration tasks only, and the criterion thresholds are constants of the harness.
+The two token budgets of 4000 and 8000 estimated tokens are parameters of the results, and Figure~\ref{fig:recall-tokens} shows every arm across the whole range of costs, so no conclusion of the report rests on the two budgets alone.
+
+\input{generated/parameters}
+
+\section{The built-in rubric}
+\label{sec:appendix-rubric}
+
+Table~\ref{tab:rubric} lists the 44 built-in rubric items of adra 0.8.0 that the critic of Section~\ref{sec:method-critic} checks, with the identifier a finding carries, the title, the severity, the category, the kind of check and the skills the item applies to.
+A deterministic item is checked by a tool or by the critic's own scan of the draft and can never be overruled by a model; a semantic item is checked by the critic model, and a finding it produces must survive the refutation gate when that gate is on.
+The items encode failure modes of engineering work in a form that names no client and no system: a hidden deletion, a stale merge base, a test file that continuous integration never collects, a schema change applied by hand, a timezone-naive timestamp, a temporal split that leaks the future, a claim of missing access made without the probes that would establish it.
+A rules pack can add items, disable built-in ones or change their severity, and the run records which pack supplied each item, so the rubric of a given run is always known from its record.
+The table is generated from the package by \texttt{figures/compute\_artifacts.py} and \texttt{figures/make\_tables.py}, so it lists exactly the items the published package checks.
+
+\input{generated/rubric}
+
+\section{Paired comparisons of the selection arms}
+\label{sec:appendix-paired}
+
+Table~\ref{tab:paired} lists the paired bootstrap comparisons of the selection arms that the harness computes on the held-out tasks: the difference of recall between two arms at 4000 tokens and at matched mean tokens, with the 95\% percentile interval over 2000 resamples of the 270 tasks.
+The pairs answer the questions of Section~\ref{sec:results-selection}: what the scope layer adds to each text ranking, what each component of the hybrid arm contributes, how the text rankings compare with the static set and with the scope table, and how the hybrid arm compares with BM25.
+Each pair is computed on the same resampled tasks for both arms, so the interval of a difference is narrower than the intervals of the two recalls would suggest.
+Six rows are identically zero by construction rather than by measurement: in two, the recall of the static set does not change with the scope layer, whose filter removes the instruction files that fail on a scope dimension the static set does not read, 539 tokens per held-out task on average, without removing an applicable rule; in the other four, the arms without the reranker equal the full arms because the reranker was omitted for lack of a model.
+The comparisons on the whole corpus and on the cold-start subset are in the results file, with the same structure.
+
+\input{generated/paired}

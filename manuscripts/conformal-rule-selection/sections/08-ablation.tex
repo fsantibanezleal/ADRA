@@ -1,0 +1,19 @@
+\section{Ablation}\label{sec:ablation}
+
+Table~\ref{tab:ablation} removes or replaces one component of the method at a time at $\alpha=0.1$ on the test side. The rows separate the four components the method combines: the scope layer, the calibrated threshold, the weighting for drift and the preflight. Differences are paired bootstrap 95\,\% intervals of the variant minus the full method, on the same 270 tasks, except where a row says it is not paired.
+
+\begin{table}[t]
+\centering
+\caption{Ablation at $\alpha=0.1$ on the 270 test tasks. Each row removes or replaces one component of the full method; the last column is the paired bootstrap 95\,\% interval of the variant's recall minus the full method's, or the number of tasks in which truncation drops an applicable rule without a record.}
+\label{tab:ablation}
+\small
+\resizebox{\textwidth}{!}{\input{figures/generated/tab-ablation.tex}}
+\end{table}
+
+\paragraph{Scope layer.} Removing the scope layer and calibrating the threshold on the hybrid score over the whole corpus (E4) keeps the guarantee but changes everything else. The threshold falls to $\hat t=0.00303$, the set grows to 273 units and 19{,}950 mean tokens, and the recall drops to 0.853 [0.839, 0.866], $-0.033$ [$-0.047$, $-0.018$] against the full method for 14{,}169 more tokens. Without the scope layer the target is met only by taking most of the corpus, because the near-duplicate variants of other repositories and workspaces compete with the applicable units for every rank. The scope table alone, the other half of the decomposition, reaches 0.826 [0.801, 0.851] at the 8{,}000-token limit with 4{,}739 mean tokens; it finds the scope rules, but it never reads the task text, so it cannot tell which situation rules apply among those whose scope holds.
+
+\paragraph{Calibrated threshold.} Replacing the threshold with a fixed depth of the same scope-gated ranking at the same mean tokens changes recall by $+0.0060$ [$-0.0001$, $+0.0119$]: the fixed depth is at least as good. Removing both the threshold and the scope layer, that is, cutting hybrid retrieval without the scope layer at the same tokens, costs $-0.524$ [$-0.544$, $-0.503$]. The decomposition is therefore lopsided: essentially all of the 0.524 gain of prediction P2 comes from the scope layer, and none from the threshold. The same conclusion holds without the scope layer: there the threshold and the fixed depth differ by $-0.0008$ [$-0.0051$, $+0.0037$] at 19{,}950 tokens.
+
+\paragraph{Weighting.} Recency weights add 0.0106 [0.0069, 0.0145] recall and the window 0.0022 [0.0008, 0.0041], each by enlarging the set (175 and 58 more tokens). Neither changes the comparison with the fixed depth at matched tokens, where both stay slightly negative with intervals below zero (Table~\ref{tab:matched}). The weights move the operating point along the ranking curve; they do not lift the curve.
+
+\paragraph{Preflight.} The preflight is not a recall device, and the ablation measures what it changes in the delivered context. At 4{,}000 tokens, truncation delivers 0.800 [0.781, 0.820] of the applicable rules in full text and silently loses at least one rule of the set in 158 tasks; the preflight has 0.872 [0.852, 0.892] of the applicable rules present, compressed to statement lines, and no rule leaves the set without a recorded outcome. At 8{,}000 tokens the two are close, 0.884 against 0.867, with 2 tasks of silent loss for truncation. The preflight is the component that turns the recall statement of the threshold into a statement about the delivered context: without it, the recall measured on the set would not be the recall the agent receives whenever the set exceeds the limit.

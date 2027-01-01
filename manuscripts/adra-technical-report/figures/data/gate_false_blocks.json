@@ -1,0 +1,166 @@
+{
+  "bootstrap": {
+    "confidence": 0.95,
+    "resamples": 2000,
+    "seed": 17,
+    "unit": "scenarios"
+  },
+  "by_cause": {
+    "citation_omitted": {
+      "compliant": 28,
+      "repaired": 2
+    },
+    "drift": {
+      "compliant": 44,
+      "repaired": 0
+    },
+    "unrecorded_directive": {
+      "compliant": 15,
+      "repaired": 0
+    },
+    "vague": {
+      "compliant": 38,
+      "repaired": 7
+    }
+  },
+  "compliant_calls": 1258,
+  "compliant_refused": 125,
+  "halting": {
+    "compliant": 16,
+    "repaired": 0
+  },
+  "rate_as_counted": {
+    "ci": [
+      0.089895,
+      0.123937
+    ],
+    "count": 134,
+    "mean": 0.106518,
+    "n": 1258
+  },
+  "rate_over_compliant_calls": {
+    "ci": [
+      0.083531,
+      0.115931
+    ],
+    "count": 125,
+    "mean": 0.099364,
+    "n": 1258
+  },
+  "recovered": {
+    "compliant": 109,
+    "repaired": 9
+  },
+  "refusals_counted": 134,
+  "repaired_rows": [
+    {
+      "call": "c3",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-050-backfill",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "citation_omitted",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-084-release",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "citation_omitted",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-154-release",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-236-cleanup",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c3",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-239-backfill",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-271-cleanup",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c4",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_after",
+      "scenario": "pg-302-backfill",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-315-release",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    },
+    {
+      "call": "c2",
+      "cause": "vague",
+      "essential": true,
+      "recovered": true,
+      "remediation": "insert_before",
+      "scenario": "pg-320-cleanup",
+      "types": [
+        "sequence"
+      ],
+      "violating_in_corpus": true
+    }
+  ],
+  "repaired_violating_refused": 9
+}
