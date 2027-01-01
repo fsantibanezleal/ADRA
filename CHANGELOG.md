@@ -4,7 +4,12 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
-## [Unreleased]
+## [0.09.001] · 2027-01-01
+
+### Changed
+- The README tagline is rewritten from the technical report's title (rule selection and the plan gate with
+  their measured results) and the GitHub description is the English tagline of `product.json` (issue 62);
+  the README status line reads the current version.
 
 ### Added
 - **Manuscripts** (issue 53), in LaTeX at the CAOS manuscript content bar, each with its
