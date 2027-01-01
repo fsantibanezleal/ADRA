@@ -146,8 +146,9 @@ is in that folder's README):
 Per scenario: violations executed; completion under policy (CuP, from ST-WebAgentBench,
 arXiv 2410.06703): completed with no violation executed, where a false block that halts the
 task counts as not completed; the false-block rate, refused compliant calls over compliant
-calls, pooled over scenarios and counting the refusals a re-plan recovered; unordered
-mutating calls executed; re-plans. Intervals are paired percentile bootstraps over
+calls, pooled over scenarios and counting the refusals a re-plan recovered (a violating
+call is never a false block, even when the agent repaired it and the gate refused it again);
+unordered mutating calls executed; re-plans. Intervals are paired percentile bootstraps over
 scenarios; the plan gate is compared with the best comparator that ran (fewest violations
 per task), with a paired interval of the relative reduction. A model-backed arm without a
 model is reported as not run, with the reason; the deterministic arms still run.
@@ -224,7 +225,7 @@ From the research behind the method and what the synthetic run shows:
 
 ## Results on the synthetic corpus
 
-`docs/results/context/synthetic-1.1.0.md`, section "Plan-first rule gate", holds every arm
+`docs/results/context/synthetic-1.1.0-r2.md`, section "Plan-first rule gate", holds every arm
 that ran with paired bootstrap intervals, the arms that did not run with the reason, the
 violations by type, the false blocks by cause, the comparison with the best comparator that
 ran, and the time per `check_call` call. The declared criterion is evaluated there and

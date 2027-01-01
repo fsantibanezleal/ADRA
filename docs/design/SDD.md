@@ -9,7 +9,7 @@ the research every notebook cites. It does not repeat the design. The design liv
 ([adr/README.md](../adr/README.md); the context methods are ADR-0010 to ADR-0016). The method
 pages are [methodologies/06](../methodologies/06_scope-decision-table.md) to
 [methodologies/10](../methodologies/10_plan-first-rule-gate.md), and the measured results
-are [results/context/synthetic-1.1.0.md](../results/context/synthetic-1.1.0.md).
+are [results/context/synthetic-1.1.0-r2.md](../results/context/synthetic-1.1.0-r2.md).
 
 The tier names of this page (classical, sota, beyond, BS-n) and the ladder ids are internal
 records. The notebooks, the README and the manuscripts name each method by what it does.
@@ -66,7 +66,7 @@ In the harness the comparison arm of BS-1 is named by its method, the hybrid ret
   (Angelopoulos et al., https://arxiv.org/abs/2208.02814).
 - **Result on the synthetic corpus 1.1.0.** Met: held-out recall 0.886 against the floor
   0.864, and 0.524 over the hybrid retrieval arm at matched mean tokens, interval
-  [0.503, 0.544] ([results](../results/context/synthetic-1.1.0.md)). On Capataz's labels: not
+  [0.503, 0.544] ([results](../results/context/synthetic-1.1.0-r2.md)). On Capataz's labels: not
   yet measured.
 
 ### BS-2: plan-first rule gate with order provenance
@@ -90,8 +90,11 @@ In the harness the comparison arm of BS-1 is named by its method, the hybrid ret
 - **Result on the synthetic scenarios.** Not met. Against the AgentSpec-style runtime rules
   (the only comparator that runs without a model) the gate executes 85.6 % fewer violations
   per task, interval [78.8 %, 91.5 %], and completes 21.4 points more scenarios under policy,
-  but its false-block rate is 0.107 against the declared 0.05. The two model-backed
-  comparators were not run offline ([results](../results/context/synthetic-1.1.0.md)).
+  but its false-block rate is 0.099, interval [0.084, 0.116] (125 refused compliant calls of
+  1258), against the declared 0.05. The two model-backed comparators were not run offline
+  ([results](../results/context/synthetic-1.1.0-r2.md)). The earlier run
+  (`synthetic-1.1.0`, the one the manuscripts cite) counted 0.107: it also counted nine
+  refusals of violating calls the agent had repaired (issue 60).
 
 ## Research basis
 
