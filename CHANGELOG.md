@@ -4,6 +4,25 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
+## [0.09.004] · 2027-01-01
+
+### Fixed
+- **Plan-gate false-block count** (issue 60): the evaluation harness counts a refusal as a false
+  block only when the refused call's ground truth has no violation, the declared definition
+  (refused compliant calls over compliant calls). A violating call the scripted agent had repaired
+  (its missing prerequisite or follow-up inserted) and the gate refused again was counted before:
+  nine calls on the corpus 1.1.0. The new results `docs/results/context/synthetic-1.1.0-r2` (same
+  corpus, seed, split and arms) give 125 false blocks of 1258 compliant calls, 0.099 [0.084, 0.116],
+  where `synthetic-1.1.0` gave 0.107; the criterion stays not met against 0.05, and no other figure
+  changes. `tests/context/test_plan_gate_arms.py` covers the count; the README, the SDD, the method
+  pages 08 and 10 and the data READMEs cite the new results. The manuscripts keep the earlier run.
+  Method page 08 states the naming rule for a results file rerun on the same corpus after a harness
+  correction (`-r<n>`).
+- **Tests that read the changelog**: four tests read the `[Unreleased]` section, which the 0.09.000
+  release renamed, so the local suite failed them since; they now read the section of the release that
+  recorded the change (the guard in 0.09.000, the deprecated private names by their `Deprecated` heading).
+  The whole suite passes: 1143 passed, 2 skipped.
+
 ## [0.09.003] · 2027-01-01
 
 ### Changed

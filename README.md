@@ -7,10 +7,10 @@
 > runs with a **blocking adversarial critic** and a **sealed run record**, and the selection
 > and gating of a team's rules: **conformal rule selection** meets its held-out recall floor,
 > and a **plan-first rule gate** executes 86 % fewer violations than per-call runtime rules on
-> a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit. It escalates to
+> a synthetic corpus, with a false-block rate of 9.9 %, above its 5 % limit. It escalates to
 > a human where a senior engineer would, and runs **offline with no API key**.
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.003`
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.004`
 
 ---
 
@@ -267,7 +267,7 @@ python -m adra context select --method conformal --alpha 0.1 --query query.json
 python -m adra context gate --plan plan.json --rules rules.json --orders orders.json \
     --approved-out approved.json
 python -m adra context check-call --plan approved.json --call call.json
-python -m adra context evaluate --out docs/results/context/synthetic-1.1.0.json
+python -m adra context evaluate --out docs/results/context/synthetic-1.1.0-r2.json
 ```
 
 `select` exits 0 when the rules were selected and 2 when it failed closed; `gate` exits 0
@@ -282,9 +282,11 @@ Method pages: [`docs/methodologies/06_scope-decision-table.md`](docs/methodologi
 [`docs/methodologies/09_conformal-rule-selection.md`](docs/methodologies/09_conformal-rule-selection.md) and
 [`docs/methodologies/10_plan-first-rule-gate.md`](docs/methodologies/10_plan-first-rule-gate.md);
 results: [`docs/results/context/synthetic-1.0.0.md`](docs/results/context/synthetic-1.0.0.md) and
-[`docs/results/context/synthetic-1.1.0.md`](docs/results/context/synthetic-1.1.0.md) (synthetic
-data: they show how the methods behave on this corpus, not what they achieve on a real one);
-decisions: ADR-0010 to ADR-0016.
+[`docs/results/context/synthetic-1.1.0-r2.md`](docs/results/context/synthetic-1.1.0-r2.md) (synthetic
+data: they show how the methods behave on this corpus, not what they achieve on a real one; the
+earlier run on the corpus 1.1.0, [`synthetic-1.1.0.md`](docs/results/context/synthetic-1.1.0.md),
+which the manuscripts cite, also counted nine refusals of repaired violating calls as false
+blocks); decisions: ADR-0010 to ADR-0016.
 
 ## Connectors & emulator
 
@@ -417,14 +419,14 @@ rule-assembly methods of `adra.context` (the scope decision table, hybrid retrie
 conformal rule selection with a fail-closed budget preflight and the plan-first rule gate) with
 their evaluation harness, twenty notebooks and three Zenodo records (see Manuscripts).
 
-Measured on the synthetic corpus 1.1.0 ([results](docs/results/context/synthetic-1.1.0.md)):
+Measured on the synthetic corpus 1.1.0 ([results](docs/results/context/synthetic-1.1.0-r2.md)):
 conformal selection meets its held-out recall floor against the hybrid arm without its model
 components, and the plan gate executes 86 % fewer violations than per-call runtime rules with a
-false-block rate of 10.7 %, above its 5 % limit.
+false-block rate of 9.9 % (125 refused compliant calls of 1258), above its 5 % limit.
 
 Open: the model-backed arms (the listwise reranker, contextual headers, the verifier and the
-post-draft critic comparators) have not run, the plan gate's false-block rate is above its limit
-(issue 60), and the Azure DevOps and Databricks connectors have no recorded live run. ADRA stays
+post-draft critic comparators) have not run, the plan gate's false-block rate is above its limit,
+and the Azure DevOps and Databricks connectors have no recorded live run. ADRA stays
 `0.x` while these are open.
 
 ## License

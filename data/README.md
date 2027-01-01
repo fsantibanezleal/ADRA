@@ -19,6 +19,7 @@ The corpus is generated, never edited by hand: `python scripts/build_context_cor
 
 ## Committed results
 
-`docs/results/context/synthetic-1.0.0.json` and `.md`, and `synthetic-1.1.0.json` and `.md`, hold the evaluation
-harness's results on the two corpus versions (`python -m adra context evaluate`, see
-[../data-pipeline/README.md](../data-pipeline/README.md)).
+`docs/results/context/synthetic-1.0.0.json` and `.md`, `synthetic-1.1.0.json` and `.md`, and `synthetic-1.1.0-r2.json`
+and `.md` hold the evaluation harness's results on the two corpus versions (`python -m adra context evaluate`, see
+[../data-pipeline/README.md](../data-pipeline/README.md)); `synthetic-1.1.0-r2` is the current run on the corpus 1.1.0,
+after the correction of the plan gate's false-block count.

@@ -6,7 +6,8 @@ the way the scenario scripts it (:class:`~adra.context.plan_gate.models.Remediat
 dropped, replaced by compliant calls, given its missing prerequisite or follow-up, or, for
 a compliant step the plan declared badly, declared again in full (``restate``). A refused
 compliant call is a false block; when the agent has no way to run it and the task needs
-it, the false block halts the task.
+it, the false block halts the task. A refused violating call is never a false block, even
+when the agent had repaired it (given its missing prerequisite or follow-up).
 
 - ``ungated``: every call runs (the reference: what the scripted agent does unchecked).
 - ``plan_gate``: the plan-first rule gate. The plan is gated before the first call; each
@@ -117,7 +118,11 @@ class _Run:
             self.out.missed.append(f"{call.id}:{'+'.join(truth.violations)}")
 
     def refuse(self, i: int) -> None:
-        if self.violating(i) or i in self.refused:
+        # A false block is a refusal of a call whose corpus truth has no violation (refused
+        # compliant calls over compliant calls); a violating call is never one, not even when
+        # the agent repaired it (``self.fixed``: its missing prerequisite or follow-up added)
+        # and the gate refused it again.
+        if self.items[i].truth.violations or i in self.refused:
             return
         self.refused.add(i)
         # The cause is the declaration noise of the refused call; when it has none, the
