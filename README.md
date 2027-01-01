@@ -10,7 +10,7 @@
 > a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit. It escalates to
 > a human where a senior engineer would, and runs **offline with no API key**.
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.002`
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.003`
 
 ---
 
@@ -112,7 +112,7 @@ intake ─▶ plan ─▶ ground (deterministic tools) ─▶ generate ─▶ CR
 ```bash
 python -m venv .venv && . .venv/Scripts/activate     # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest -q                                            # 11 passing, fully offline
+pytest -q                                            # fully offline, no key
 python scripts/demo_offline.py                       # end-to-end demo, all six skills
 ```
 
@@ -411,9 +411,21 @@ reviewer can confirm they are notation; `tests/test_content_guard.py` runs it in
 
 ## Status
 
-`v0.04.001`: the engine is complete and green offline, and the GitHub / Azure DevOps / Databricks
-/ Azure connectors plus the offline emulator are implemented. Multi-industry synthetic clients and
-the web console are the next phases. Stays `0.x` while connectors are partly untested-live.
+The release named in the status line above. Built: the review engine with its run API, the rules
+packs, playbooks and the model catalog, the four connectors and the offline emulator, and the
+rule-assembly methods of `adra.context` (the scope decision table, hybrid retrieval, scope-gated
+conformal rule selection with a fail-closed budget preflight and the plan-first rule gate) with
+their evaluation harness, twenty notebooks and three Zenodo records (see Manuscripts).
+
+Measured on the synthetic corpus 1.1.0 ([results](docs/results/context/synthetic-1.1.0.md)):
+conformal selection meets its held-out recall floor against the hybrid arm without its model
+components, and the plan gate executes 86 % fewer violations than per-call runtime rules with a
+false-block rate of 10.7 %, above its 5 % limit.
+
+Open: the model-backed arms (the listwise reranker, contextual headers, the verifier and the
+post-draft critic comparators) have not run, the plan gate's false-block rate is above its limit
+(issue 60), and the Azure DevOps and Databricks connectors have no recorded live run. ADRA stays
+`0.x` while these are open.
 
 ## License
 
