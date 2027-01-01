@@ -74,7 +74,9 @@ def test_the_public_names_are_documented() -> None:
 
 def test_the_changelog_records_the_deprecated_aliases() -> None:
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    unreleased = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    assert "Deprecated" in unreleased
-    for name in ("_DATA", "_REPO", "_SECRETS"):
-        assert f"`{name}`" in unreleased, name
+    # The release that deprecated the private names records them under its own "Deprecated"
+    # heading; the section is found by its content, not by its name, so it survives the
+    # release that turns "Unreleased" into a version.
+    sections = text.split("\n## [")[1:]
+    deprecated = [s.split("### Deprecated", 1)[1].split("\n### ", 1)[0] for s in sections if "### Deprecated" in s]
+    assert any(all(f"`{name}`" in block for name in ("_DATA", "_REPO", "_SECRETS")) for block in deprecated)

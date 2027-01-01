@@ -36,6 +36,6 @@ python scripts/build_context_corpus.py            # rebuild the bundled corpus (
 python scripts/build_context_corpus.py --check    # exit 1 when a committed corpus file differs
 ```
 
-The bundled corpus is `adra/data/context_corpus/` ([../data/README.md](../data/README.md)); the committed results
-are `docs/results/context/synthetic-1.1.0.json` and `.md`. An arm that needs a chat model and has none configured
-is recorded as not run, with the reason, never measured on the offline mock provider.
+The bundled corpus is `adra/data/context_corpus/` ([../data/README.md](../data/README.md)); the current committed
+results are `docs/results/context/synthetic-1.1.0-r2.json` and `.md`. An arm that needs a chat model and has none
+configured is recorded as not run, with the reason, never measured on the offline mock provider.

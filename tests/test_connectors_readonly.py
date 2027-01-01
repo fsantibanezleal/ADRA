@@ -579,7 +579,7 @@ def test_the_docs_describe_the_guard_as_built() -> None:
                    "externaldata", "cluster()", "~~~"):
         assert needle in posture, needle
     assert "a statement whose meaning depends on the dialect is refused" not in posture
-    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    changelog = read("CHANGELOG.md").split("## [0.09.000]", 1)[1].split("\n## [", 1)[0]  # the release that built the guard
     for needle in ("/*+", "http_request", "externaldata", "~~~", "ValueError"):
         assert needle in changelog, needle
 
@@ -760,7 +760,7 @@ def test_the_docs_describe_the_comment_and_control_rules() -> None:
             assert needle in text, needle
     for needle in ("remote_query", "list_secrets", "arg()", "r'...'"):
         assert needle in posture, needle
-    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    changelog = read("CHANGELOG.md").split("## [0.09.000]", 1)[1].split("\n## [", 1)[0]  # the release that built the guard
     for needle in ("remote_query", "list_secrets", "arg()", "control character", "r'...'"):
         assert needle in changelog, needle
 
@@ -928,7 +928,7 @@ def test_the_docs_describe_the_second_re_review_rules() -> None:
 
     module = read("adra/connectors/readonly.py")
     posture = read("docs/security/01_read-only-default.md")
-    changelog = read("CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    changelog = read("CHANGELOG.md").split("## [0.09.000]", 1)[1].split("\n## [", 1)[0]  # the release that built the guard
     assert "a ``//`` comment ends at a carriage return" not in module
     for text in (posture, changelog):
         assert "a `//` comment ends at a carriage return" not in text
