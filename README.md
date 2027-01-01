@@ -3,14 +3,14 @@
 [![License](https://img.shields.io/github/license/fsantibanezleal/ADRA)](LICENSE)
 [![Version](https://img.shields.io/github/v/tag/fsantibanezleal/ADRA?label=version&sort=semver)](https://github.com/fsantibanezleal/ADRA/tags)
 
-> A **client-agnostic, deterministic-first, adversarial-validation engine** that supports
-> the software lifecycle: it reviews PRs, designs and runs validation/refutation
-> experiments, writes documentation back, and **escalates to a human** exactly where a
-> senior engineer would. Governed by a **blocking adversarial critic**, grounded by
-> **deterministic tools**, with **immutable provenance**; a bias-mitigated judge compares
-> finished runs outside the loop. Runs **offline with no API key**.
+> **Grounded review runs and rule assembly for engineering agents.** Tool-grounded review
+> runs with a **blocking adversarial critic** and a **sealed run record**, and the selection
+> and gating of a team's rules: **conformal rule selection** meets its held-out recall floor,
+> and a **plan-first rule gate** executes 86 % fewer violations than per-call runtime rules on
+> a synthetic corpus, with a false-block rate of 10.7 %, above its 5 % limit. It escalates to
+> a human where a senior engineer would, and runs **offline with no API key**.
 
-`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.04.001`
+`pip install adra` · Python ≥ 3.11 · Apache-2.0 · status: `v0.09.001`
 
 ---
 
