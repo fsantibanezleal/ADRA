@@ -14,7 +14,7 @@
       "judge": "mock:claude-haiku-5-5",
       "refute": "mock:claude-haiku-5-5"
     },
-    "adra_version": "0.9.2",
+    "adra_version": "0.9.3",
     "contract_version": "1.2.0",
     "settings": {
       "provider": "mock",

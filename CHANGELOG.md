@@ -4,6 +4,14 @@ All notable changes to ADRA are documented here. Versions use the `X.XX.XXX` dis
 format (PEP 440 package version in `pyproject.toml` is the normalized equivalent).
 Stays `0.x` while connectors are partly untested-live.
 
+## [0.09.003] · 2027-01-01
+
+### Changed
+- **README status** (issue 68): the Status section is re-derived from the current release (the
+  review engine, the rule-assembly methods with their measured results on the synthetic corpus 1.1.0,
+  and the open method work) instead of the v0.04.001 text, and the Quickstart no longer states a test
+  count.
+
 ## [0.09.002] · 2027-01-01
 
 ### Changed
